@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run a go command inside the dev container (cgo + libfdb_c + local FDB cluster).
+# Usage: scripts/dgo test ./internal/engine/...
+# The repo is mounted at /src; the current host subdirectory is preserved.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+rel=${PWD#"$root"}
+exec docker exec -i -w "/src$rel" dynafdb-dev go "$@"

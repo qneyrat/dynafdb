@@ -1,0 +1,19 @@
+name: dynafdb
+services:
+  dev:
+    build: .
+    image: dynafdb-dev:7.4.8
+    container_name: dynafdb-dev
+    environment:
+      FDB_PROCS: "3"
+      GOCACHE: /cache/go-build
+      GOMODCACHE: /cache/go-mod
+    volumes:
+      - ../..:/src
+      - fdb-data:/var/lib/foundationdb
+      - go-cache:/cache
+    ports:
+      - "8000:8000"
+volumes:
+  fdb-data:
+  go-cache:
