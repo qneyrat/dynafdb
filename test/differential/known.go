@@ -1,0 +1,306 @@
+package differential
+
+import (
+	"encoding/json"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Known returns the reason when a difference is one of the deliberate
+// differences with DynamoDB Local (documented in the packages' doc.go and
+// in docs/dev.md), or "" when it is unexplained. Each rule is narrow: it
+// names the operation, the path and the direction of the difference.
+func Known(r Result, d Diff) string {
+	for _, k := range knownRules {
+		if k.match(r, d) {
+			return k.reason
+		}
+	}
+	return ""
+}
+
+type knownRule struct {
+	reason string
+	match  func(r Result, d Diff) bool
+}
+
+func body(op *Op) map[string]any {
+	var m map[string]any
+	_ = json.Unmarshal(op.Body, &m)
+	return m
+}
+
+var (
+	reIndexStats = regexp.MustCompile(`(GlobalSecondaryIndexes|LocalSecondaryIndexes)\[\d+\]\.(ItemCount|IndexSizeBytes)$`)
+	reCapPath    = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits)$`)
+	reCapTxn     = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
+	reCapWrite   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|GlobalSecondaryIndexes(\.[^.]+(\.CapacityUnits)?)?)$`)
+	reOnDemand   = regexp.MustCompile(`GlobalSecondaryIndexes\[\d+\]\.OnDemandThroughput$`)
+)
+
+var knownRules = []knownRule{
+	{"index ItemCount and IndexSizeBytes are not maintained (always 0, catalog doc.go)", func(r Result, d Diff) bool {
+		return reIndexStats.MatchString(d.Path) && canon(d.Ours) == "0"
+	}},
+	{"DeleteTable answers DELETING (real service), DynamoDB Local ACTIVE (docs/dev.md)", func(r Result, d Diff) bool {
+		return r.Op.Target == "DeleteTable" && strings.HasSuffix(d.Path, "TableDescription.TableStatus") && d.Ours == "DELETING"
+	}},
+	{"DynamoDB Local returns ConsumedCapacity for a DeleteItem of a missing item even unrequested (docs/dev.md)", func(r Result, d Diff) bool {
+		if r.Op.Target != "DeleteItem" || d.Path != "ConsumedCapacity" || d.Ours != nil {
+			return false
+		}
+		rcc, _ := body(r.Op)["ReturnConsumedCapacity"].(string)
+		return rcc == "" || rcc == "NONE"
+	}},
+	{"DynamoDB Local charges 2 WCU for a DeleteRequest of a missing item in BatchWriteItem, we charge 1 (package capacity)", func(r Result, d Diff) bool {
+		if r.Op.Target != "BatchWriteItem" {
+			return false
+		}
+		m := reCapPath.FindStringSubmatch(d.Path)
+		if m == nil {
+			return false
+		}
+		a, okA := d.Oracle.(float64)
+		b, okB := d.Ours.(float64)
+		if !okA || !okB || a <= b {
+			return false
+		}
+		// The table of this entry, from our answer (sorted by table name).
+		res, _ := r.Ours.(map[string]any)
+		caps, _ := res["ConsumedCapacity"].([]any)
+		var i int
+		for j := range m[1] {
+			i = i*10 + int(m[1][j]-'0')
+		}
+		if i >= len(caps) {
+			return false
+		}
+		table, _ := caps[i].(map[string]any)["TableName"].(string)
+		reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
+		deletes := 0
+		for name, l := range reqs {
+			if slot := strings.TrimPrefix(strings.Trim(name, "@"), "T"); !strings.HasSuffix(table, "_t"+slot) {
+				continue
+			}
+			ws, _ := l.([]any)
+			for _, w := range ws {
+				if _, ok := w.(map[string]any)["DeleteRequest"]; ok {
+					deletes++
+				}
+			}
+		}
+		return a-b <= float64(deletes)
+	}},
+	{"a GSI created by UpdateTable on DynamoDB Local shows OnDemandThroughput -1/-1, one created by CreateTable does not; not reproduced (unverified on the real service)", func(r Result, d Diff) bool {
+		return reOnDemand.MatchString(d.Path) && d.Ours == nil
+	}},
+	{"BatchWriteItem with invalid items in several tables: which table DynamoDB Local reports first depends on its internal map order", func(r Result, d Diff) bool {
+		if r.Op.Target != "BatchWriteItem" || d.Path != "message" || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "ValidationException" {
+			return false
+		}
+		reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
+		return len(reqs) > 1
+	}},
+	{"TransactWriteItems: DynamoDB Local stops at an Update of a key attribute and lists that reason alone; we list one reason per action (package txn doc.go)", func(r Result, d Diff) bool {
+		if r.Op.Target != "TransactWriteItems" || errType(r.Oracle) != "TransactionCanceledException" || (d.Path != "CancellationReasons" && d.Path != "message" && d.Path != "error") {
+			return false
+		}
+		m, _ := r.Oracle.(map[string]any)
+		l, _ := m["CancellationReasons"].([]any)
+		if len(l) != 1 {
+			return false
+		}
+		msg, _ := l[0].(map[string]any)["Message"].(string)
+		return strings.Contains(msg, "This attribute is part of the key")
+	}},
+	{"TransactWriteItems: DynamoDB Local runs each action (UpdateExpression run-time errors) before validating the keys of the next ones; we validate every action first", func(r Result, d Diff) bool {
+		if r.Op.Target != "TransactWriteItems" || d.Path != "message" || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "ValidationException" {
+			return false
+		}
+		switch d.Oracle {
+		case "The provided expression refers to an attribute that does not exist in the item",
+			"An operand in the update expression has an incorrect data type",
+			"The document path provided in the update expression is invalid for update":
+			return true
+		}
+		return false
+	}},
+	{"DynamoDB Local failed on its own (500, or a lost table); the episode is aborted", func(r Result, d Diff) bool {
+		return r.Abort != ""
+	}},
+	{"out of this domain: DeleteTable answers ItemCount and TableSizeBytes 0, DynamoDB Local the last values (catalog)", func(r Result, d Diff) bool {
+		return r.Op.Target == "DeleteTable" && (d.Path == "TableDescription.ItemCount" || d.Path == "TableDescription.TableSizeBytes") && canon(d.Ours) == "0"
+	}},
+	{"DynamoDB Local charges a GSI with a sort key for items that carry only one of its two key attributes (not in the index; package index doc.go)", func(r Result, d Diff) bool {
+		if len(r.Op.RangeGSIs) == 0 || !reCapWrite.MatchString(d.Path) {
+			return false
+		}
+		a, _ := d.Oracle.(float64)
+		b, _ := d.Ours.(float64)
+		if d.Ours != nil && a <= b {
+			return false
+		}
+		for _, g := range r.Op.RangeGSIs {
+			for _, it := range append(append([]any{}, r.Before...), r.After...) {
+				if partialKey(it, g) {
+					return true
+				}
+			}
+		}
+		return false
+	}},
+	{"TransactWriteItems with two actions on one item: DynamoDB Local evaluates a failing ConditionCheck first and cancels; we reject the request as documented (ValidationException)", func(r Result, d Diff) bool {
+		m, _ := r.Ours.(map[string]any)
+		return r.Op.Target == "TransactWriteItems" && errType(r.Oracle) == "TransactionCanceledException" && m["message"] == "Transaction request cannot include multiple operations on one item"
+	}},
+	{"TransactGetItems key errors: DynamoDB Local sends the key message without CancellationReasons, we send a ValidationError reason (package txn doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "TransactGetItems" && errType(r.Oracle) == "TransactionCanceledException" && errType(r.Ours) == "TransactionCanceledException" &&
+			(d.Path == "message" || d.Path == "CancellationReasons")
+	}},
+	{"IdempotentParameterMismatchException: DynamoDB Local's message is empty, we send the real service's text (package txn doc.go)", func(r Result, d Diff) bool {
+		return d.Path == "message" && errType(r.Oracle) == "IdempotentParameterMismatchException" && errType(r.Ours) == "IdempotentParameterMismatchException" && d.Oracle == ""
+	}},
+	{"Scan on an index: we charge the projected entries and the base-item fetches, DynamoDB Local whole items (package engine doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "Scan" && body(r.Op)["IndexName"] != nil && strings.HasPrefix(d.Path, "ConsumedCapacity")
+	}},
+	{"out of this domain (reported): UpdateItem checks a key attribute update before the condition, DynamoDB Local after it", func(r Result, d Diff) bool {
+		m, _ := r.Ours.(map[string]any)
+		msg, _ := m["message"].(string)
+		return r.Op.Target == "UpdateItem" && errType(r.Oracle) == "ConditionalCheckFailedException" && strings.Contains(msg, "This attribute is part of the key")
+	}},
+	{"parallel Scan: items fall into segments by hash, which differs from DynamoDB Local's, so the per-segment page minimums differ", func(r Result, d Diff) bool {
+		return r.Op.Kind == KindScanAll && r.Op.Segments > 0 && strings.HasPrefix(d.Path, "ConsumedCapacity")
+	}},
+	{"Scan with Limit: the scan order differs (hash), so items group into other pages and the per-page rounding of read units differs", func(r Result, d Diff) bool {
+		if r.Op.Kind != KindScanAll || r.Op.Segments > 0 || body(r.Op)["Limit"] == nil || !strings.HasPrefix(d.Path, "ConsumedCapacity") {
+			return false
+		}
+		a, _ := d.Oracle.(float64)
+		b, _ := d.Ours.(float64)
+		m, _ := r.Ours.(map[string]any)
+		pages, _ := m["Pages"].(float64)
+		return a-b <= pages*0.5 && b-a <= pages*0.5
+	}},
+	{"Query: one side ends with an empty page; DynamoDB Local returns a LastEvaluatedKey at the end of an equality range and omits it at some other far bounds, we omit it whenever no further key can match (package engine doc.go)", func(r Result, d Diff) bool {
+		if r.Op.Kind != KindQueryAll || (d.Path != "Pages" && !strings.HasPrefix(d.Path, "ConsumedCapacity")) {
+			return false
+		}
+		a, _ := r.Oracle.(map[string]any)
+		b, _ := r.Ours.(map[string]any)
+		pa, _ := a["Pages"].(float64)
+		pb, _ := b["Pages"].(float64)
+		if pa-pb != 1 && pb-pa != 1 {
+			return false
+		}
+		for _, k := range []string{"Items", "Count", "ScannedCount"} {
+			if canon(a[k]) != canon(b[k]) {
+				return false
+			}
+		}
+		if d.Path == "Pages" {
+			return true
+		}
+		// The capacity lists differ by the extra page's entry only.
+		ca, _ := a["ConsumedCapacity"].([]any)
+		cb, _ := b["ConsumedCapacity"].([]any)
+		long, short := ca, cb
+		if len(cb) > len(ca) {
+			long, short = cb, ca
+		}
+		return len(long) == len(short)+1 && canon(long[:len(short)]) == canon(short)
+	}},
+	{"UpdateItem: DynamoDB Local stores an LSI sort key of the wrong type, we refuse it with the PutItem message (package index doc.go)", func(r Result, d Diff) bool {
+		m, _ := r.Ours.(map[string]any)
+		return r.Op.Target == "UpdateItem" && errType(r.Oracle) == "" && m["message"] == "One or more parameter values were invalid: Type mismatch for Index Key"
+	}},
+	{"DynamoDB Local shows the stream of a deleted table (DISABLED) on a new table of the same name without stream", func(r Result, d Diff) bool {
+		m, _ := r.Ours.(map[string]any)
+		o, _ := r.Oracle.(map[string]any)
+		st, _ := o["Stream"].(map[string]any)
+		return r.Op.Kind == KindStream && r.Op.NeverStream && m["stream"] == "none" && st["StreamStatus"] == "DISABLED"
+	}},
+	{"TTL deletion record: DynamoDB Local sends eventName UNKNOWN_TO_SDK_VERSION without userIdentity; we send REMOVE with userIdentity Service/dynamodb.amazonaws.com, as the real service documents", func(r Result, d Diff) bool {
+		if r.Op.Kind != KindStream {
+			return false
+		}
+		switch {
+		case strings.HasSuffix(d.Path, ".eventName"):
+			return d.Oracle == "UNKNOWN_TO_SDK_VERSION" && d.Ours == "REMOVE"
+		case strings.HasSuffix(d.Path, ".userIdentity"):
+			return d.Oracle == nil && canon(d.Ours) == `{"PrincipalId":"dynamodb.amazonaws.com","Type":"Service"}`
+		}
+		return false
+	}},
+	{"out of this domain (reported): DynamoDB Local keeps the scale of arithmetic results (4.0, 0.0); stored numbers are normalized by both (4, 0)", func(r Result, d Diff) bool {
+		a, okA := d.Oracle.(string)
+		b, okB := d.Ours.(string)
+		return okA && okB && strings.HasSuffix(d.Path, ".N") && strings.Contains(a, ".") && trimZeros(a) == b
+	}},
+	{"BatchGetItem with invalid keys in several tables: which table DynamoDB Local reports first depends on its internal map order", func(r Result, d Diff) bool {
+		if r.Op.Target != "BatchGetItem" || !strings.HasSuffix(d.Path, "message") || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "ValidationException" {
+			return false
+		}
+		reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
+		return len(reqs) > 1
+	}},
+	{"TransactWriteItems capacity with several actions on a table, or a Delete of a missing item: DynamoDB Local aggregates per-item units in its own way (often once for equal amounts or for new items, not by value alone: probed 2026-12-21) and charges 1, not 2, for a Delete of a missing item; we charge every item (package txn doc.go)", func(r Result, d Diff) bool {
+		m := reCapTxn.FindStringSubmatch(d.Path)
+		if r.Op.Target != "TransactWriteItems" || m == nil {
+			return false
+		}
+		a, okA := d.Oracle.(float64)
+		b, okB := d.Ours.(float64)
+		if !okA || !okB || a >= b {
+			return false
+		}
+		res, _ := r.Ours.(map[string]any)
+		caps, _ := res["ConsumedCapacity"].([]any)
+		i, _ := strconv.Atoi(m[1])
+		if i >= len(caps) {
+			return false
+		}
+		table, _ := caps[i].(map[string]any)["TableName"].(string)
+		items, _ := body(r.Op)["TransactItems"].([]any)
+		if len(r.Before) != len(items) {
+			return false
+		}
+		actions, deletes := 0, 0
+		for j, it := range items {
+			for kind, act := range it.(map[string]any) {
+				name, _ := act.(map[string]any)["TableName"].(string)
+				if slot := strings.TrimPrefix(strings.Trim(name, "@"), "T"); !strings.HasSuffix(table, "_t"+slot) {
+					continue
+				}
+				actions++
+				if kind == "Delete" && r.Before[j] == nil {
+					deletes++
+				}
+			}
+		}
+		return a > 0 && (actions > 1 || deletes > 0)
+	}},
+}
+
+func partialKey(item any, g [2]string) bool {
+	m, ok := item.(map[string]any)
+	if !ok {
+		return false
+	}
+	_, h := m[g[0]]
+	_, s := m[g[1]]
+	return h != s
+}
+
+// trimZeros removes the trailing fractional zeros of a decimal ("4.0" ->
+// "4", "-1.50" -> "-1.5", "0.0" -> "0").
+func trimZeros(s string) string {
+	if !strings.Contains(s, ".") || strings.ContainsAny(s, "eE") {
+		return s
+	}
+	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	if s == "-0" || s == "" {
+		return "0"
+	}
+	return s
+}

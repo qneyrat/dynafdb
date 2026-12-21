@@ -18,10 +18,12 @@
 // appends an AV.
 //
 // Decoding stores numbers in canonical form (number.Parse then Canonical) and
-// keeps set and list order. Encoding sorts map keys and item attributes, keeps
-// set order, writes nil L, M and B as [], {} and "", a nil Item as null.
-// DynamoDB Local returns sets sorted; real DynamoDB gives no order, so we keep
-// the client's.
+// keeps set and list order. Encoding sorts map keys and item attributes,
+// writes number sets in ascending numeric order and string sets in byte
+// order (Amazon DynamoDB, measured by the ExtendDB suite, and DynamoDB
+// Local), keeps the order of binary sets (Local sorts them by signed bytes,
+// unverified on the real service), writes nil L, M and B as [], {} and "", a
+// nil Item as null.
 //
 // Decoding first reads the whole JSON, then validates. Reading fails with an
 // *Error of Code CodeSerialization and Reason ReasonSyntax on malformed JSON,

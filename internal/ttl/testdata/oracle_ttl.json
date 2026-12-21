@@ -1,0 +1,694 @@
+[
+ {
+  "n": 0,
+  "op": "DescribeTimeToLive",
+  "request": {},
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
+ },
+ {
+  "n": 1,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": null
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
+ },
+ {
+  "n": 2,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": ""
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
+ },
+ {
+  "n": 3,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "ab"
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
+ },
+ {
+  "n": 4,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "nope_missing"
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException",
+  "message": "Cannot do operations on a non-existent table"
+ },
+ {
+  "n": 5,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveDescription": {
+    "TimeToLiveStatus": "DISABLED"
+   }
+  }
+ },
+ {
+  "n": 6,
+  "op": "UpdateTimeToLive",
+  "request": {},
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
+ },
+ {
+  "n": 7,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
+ },
+ {
+  "n": 8,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "ab"
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
+ },
+ {
+  "n": 9,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "ab",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
+ },
+ {
+  "n": 10,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "nope_missing"
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException",
+  "message": "Cannot do operations on a non-existent table"
+ },
+ {
+  "n": 11,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "nope_missing",
+   "TimeToLiveSpecification": {}
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException",
+  "message": "Cannot do operations on a non-existent table"
+ },
+ {
+  "n": 12,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "nope_missing",
+   "TimeToLiveSpecification": {
+    "AttributeName": "",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException",
+  "message": "Cannot do operations on a non-existent table"
+ },
+ {
+  "n": 13,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "nope_missing",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException",
+  "message": "Cannot do operations on a non-existent table"
+ },
+ {
+  "n": 14,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLiveSpecification cannot be null"
+ },
+ {
+  "n": 15,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": null
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLiveSpecification cannot be null"
+ },
+ {
+  "n": 16,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {}
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 17,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 18,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 19,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl"
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 20,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": null
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 21,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": null,
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 22,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is already disabled"
+ },
+ {
+  "n": 23,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is already disabled"
+ },
+ {
+  "n": 24,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is already disabled"
+ },
+ {
+  "n": 25,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive"
+ },
+ {
+  "n": 26,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive"
+ },
+ {
+  "n": 27,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive"
+ },
+ {
+  "n": 28,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": true
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": true,
+    "AttributeName": "ttl"
+   }
+  }
+ },
+ {
+  "n": 29,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveDescription": {
+    "TimeToLiveStatus": "ENABLED",
+    "AttributeName": "ttl"
+   }
+  }
+ },
+ {
+  "n": 30,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is already enabled"
+ },
+ {
+  "n": 31,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "other",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is active on a different AttributeName"
+ },
+ {
+  "n": 32,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "other",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is active on a different AttributeName"
+ },
+ {
+  "n": 33,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive"
+ },
+ {
+  "n": 34,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is active on a different AttributeName"
+ },
+ {
+  "n": 35,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "Enabled": true
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive"
+ },
+ {
+  "n": 36,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is active on a different AttributeName"
+ },
+ {
+  "n": 37,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {}
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "AttributeName cannot be null when time to live is being enabled"
+ },
+ {
+  "n": 38,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": false
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": false,
+    "AttributeName": "ttl"
+   }
+  }
+ },
+ {
+  "n": 39,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveDescription": {
+    "TimeToLiveStatus": "DISABLED"
+   }
+  }
+ },
+ {
+  "n": 40,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ttl",
+    "Enabled": false
+   }
+  },
+  "status": 400,
+  "type": "ValidationException",
+  "message": "TimeToLive is already disabled"
+ },
+ {
+  "n": 41,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "Enabled": true
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": true,
+    "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  }
+ },
+ {
+  "n": 42,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveDescription": {
+    "TimeToLiveStatus": "ENABLED",
+    "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  }
+ },
+ {
+  "n": 43,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "Enabled": false
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": false,
+    "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  }
+ },
+ {
+  "n": 44,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "Enabled": true
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": true,
+    "AttributeName": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   }
+  }
+ },
+ {
+  "n": 45,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "Enabled": false
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": false,
+    "AttributeName": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   }
+  }
+ },
+ {
+  "n": 46,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "pk",
+    "Enabled": true
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": true,
+    "AttributeName": "pk"
+   }
+  }
+ },
+ {
+  "n": 47,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveDescription": {
+    "TimeToLiveStatus": "ENABLED",
+    "AttributeName": "pk"
+   }
+  }
+ },
+ {
+  "n": 48,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "pk",
+    "Enabled": false
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": false,
+    "AttributeName": "pk"
+   }
+  }
+ },
+ {
+  "n": 49,
+  "op": "UpdateTimeToLive",
+  "request": {
+   "TableName": "probe_ttl",
+   "TimeToLiveSpecification": {
+    "AttributeName": "a.b",
+    "Enabled": true
+   }
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveSpecification": {
+    "Enabled": true,
+    "AttributeName": "a.b"
+   }
+  }
+ },
+ {
+  "n": 50,
+  "op": "DescribeTimeToLive",
+  "request": {
+   "TableName": "probe_ttl"
+  },
+  "status": 200,
+  "response": {
+   "TimeToLiveDescription": {
+    "TimeToLiveStatus": "ENABLED",
+    "AttributeName": "a.b"
+   }
+  }
+ }
+]

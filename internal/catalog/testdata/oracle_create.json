@@ -1,0 +1,5130 @@
+[
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "noname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ]
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "shortname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "ab"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "badchar",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "ab$c"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "longname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "name255",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.418
+    },
+    "CreationDateTime": 1797857435.418,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "TableName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "No Attribute Schema Defined",
+  "name": "noAD",
+  "op": "CreateTable",
+  "request": {
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Attribute Schema Defined",
+  "name": "emptyAD",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No defined key schema.  A key schema containing at least a hash key must be defined for all tables",
+  "name": "noKS",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No defined key schema.  A key schema containing at least a hash key must be defined for all tables",
+  "name": "emptyKS",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "ks3",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "x",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    },
+    {
+     "AttributeName": "x",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Hash Key specified in schema.  All Dynamo DB tables must have exactly one hash key",
+  "name": "ks_range_only",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Too many hash keys specified.  All Dynamo DB tables must have exactly one hash key",
+  "name": "ks_two_hash",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "ks_range_first",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    },
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "ks_same_attr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "pk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Range Key not specified in Attribute Definitions.  Type unknown.",
+  "name": "ks_missing_def",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of attributes in key schema must match the number of attributes defined in attribute definitions.",
+  "name": "ad_unused",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot have two attributes with the same name",
+  "name": "ad_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Member must satisfy enum value set: [B, N, S]",
+  "name": "ad_badtype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "BOOL"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute name must be specified.",
+  "name": "ad_noname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid Attribute value. Must contain exactly one of the supported datatypes.",
+  "name": "ad_notype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute name must be specified.",
+  "name": "ks_noname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more keys is not specified as being hash or range.",
+  "name": "ks_notype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Hash Key specified in schema.  All Dynamo DB tables must have exactly one hash key",
+  "name": "ks_badtype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "FOO"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive",
+  "name": "ad_emptyname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No provisioned throughput specified for the table",
+  "name": "prov_no_pt",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No provisioned throughput specified for the table",
+  "name": "nobm_no_pt",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "ppr_with_pt",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 1,
+    "WriteCapacityUnits": 1
+   },
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.438
+    },
+    "CreationDateTime": 1797857435.438,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Table read and write throughput must be at least 1, and cannot be null",
+  "name": "pt_zero",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 0,
+    "WriteCapacityUnits": 1
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Table read and write throughput must be at least 1, and cannot be null",
+  "name": "pt_zero_w",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 1,
+    "WriteCapacityUnits": 0
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Table read and write throughput must be at least 1, and cannot be null",
+  "name": "pt_missing_r",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "WriteCapacityUnits": 1
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot increase provisioned throughput to more than 40,000 units per table",
+  "name": "pt_huge",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 40001,
+    "WriteCapacityUnits": 1
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Table read and write throughput must be at least 1, and cannot be null",
+  "name": "pt_neg",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": -1,
+    "WriteCapacityUnits": 1
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid StreamViewType: Stream ViewType must not be null or empty when enabling streams.",
+  "name": "stream_enabled_noview",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "StreamSpecification": {
+    "StreamEnabled": true
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid StreamViewType: Stream StreamEnabled was false but a StreamViewType was present.",
+  "name": "stream_disabled_view",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "StreamSpecification": {
+    "StreamEnabled": false,
+    "StreamViewType": "KEYS_ONLY"
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Stream StreamEnabled was null",
+  "name": "stream_noenabled",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "StreamSpecification": {
+    "StreamViewType": "KEYS_ONLY"
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "stream_disabled",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "StreamSpecification": {
+    "StreamEnabled": false
+   },
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.448
+    },
+    "CreationDateTime": 1797857435.448,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "tags_empty_key",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1",
+   "Tags": [
+    {
+     "Key": "",
+     "Value": "v"
+    }
+   ]
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.45
+    },
+    "CreationDateTime": 1797857435.45,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "tags_nokey",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1",
+   "Tags": [
+    {
+     "Value": "v"
+    }
+   ]
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.452
+    },
+    "CreationDateTime": 1797857435.452,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "tags_novalue",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1",
+   "Tags": [
+    {
+     "Key": "k"
+    }
+   ]
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.455
+    },
+    "CreationDateTime": 1797857435.455,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "sse",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "SSESpecification": {
+    "Enabled": true
+   },
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.457
+    },
+    "CreationDateTime": 1797857435.457,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Member must satisfy enum value set: [B, N, S]",
+  "name": "ad_type_lowercase",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "s"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "ok_both",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.46
+    },
+    "CreationDateTime": 1797857435.46,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LocalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/lsi1",
+      "IndexName": "lsi1",
+      "IndexSizeBytes": 0,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "a",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2",
+    "TableName": "probe_t2",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Local Secondary indices are not allowed on hash tables, only hash and range tables",
+  "name": "lsi_no_rangekey_table",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Local Secondary indices must have the same hash key as the main table",
+  "name": "lsi_other_hash",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Local secondary indices must have a range key",
+  "name": "lsi_no_range",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Indexes must have a projection specified",
+  "name": "lsi_noproj",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ]
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "lsi_badname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "ab",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two local secondary indices have the same name",
+  "name": "lsi_dupname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Local Secondary Indices AND Global Secondary Indices must have different names",
+  "name": "lsi_gsi_dupname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "xx1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "xx1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot have more than 5 local secondary indexes per table",
+  "name": "lsi_6",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi0",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "lsi2",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "lsi3",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "lsi4",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "lsi5",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of attributes in key schema must match the number of attributes defined in attribute definitions.",
+  "name": "lsi_empty",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "GSI list is empty/invalid",
+  "name": "gsi_empty",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Local Secondary Index range key not specified in Attribute Definitions.Type unknown.",
+  "name": "lsi_undefined_attr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute zz is not defined in AttributeDefinitions",
+  "name": "gsi_undefined_attr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "zz",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Indexes must have a projection specified",
+  "name": "gsi_noproj",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ]
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Indexes must have a projection specified",
+  "name": "gsi_proj_notype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {}
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "If Projection type INCLUDE is specified, some non-key attributes to include in the projection must be specified as well",
+  "name": "gsi_include_nonkey_missing",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No attributes should be specified to be projected unless projection type is INCLUDE",
+  "name": "gsi_all_with_nonkey",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "x"
+      ],
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No attributes should be specified to be projected unless projection type is INCLUDE",
+  "name": "gsi_keysonly_with_nonkey",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "x"
+      ],
+      "ProjectionType": "KEYS_ONLY"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot have two attributes with the same name",
+  "name": "gsi_include_dup_nonkey",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "x",
+       "x"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "gsi_include_key_in_nonkey",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "pk"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.479
+    },
+    "CreationDateTime": 1797857435.479,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "NonKeyAttributes": [
+        "pk"
+       ],
+       "ProjectionType": "INCLUDE"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2",
+    "TableName": "probe_t2",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "If Projection type INCLUDE is specified, some non-key attributes to include in the projection must be specified as well",
+  "name": "gsi_include_empty_nonkey",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Projection type must be INCLUDE, ALL, or KEYS_ONLY",
+  "name": "gsi_badprojtype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "FOO"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "gsi_pt_in_ppr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     },
+     "ProvisionedThroughput": {
+      "ReadCapacityUnits": 1,
+      "WriteCapacityUnits": 1
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.484
+    },
+    "CreationDateTime": 1797857435.484,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 1,
+       "WriteCapacityUnits": 1
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2",
+    "TableName": "probe_t2",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "No provisioned throughput specified for the global secondary index",
+  "name": "gsi_no_pt_in_prov",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 1,
+    "WriteCapacityUnits": 1
+   },
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "GlobalSecondaryIndex count exceeds the per-table limit",
+  "name": "gsi_21",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi00",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi01",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi02",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi03",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi04",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi05",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi06",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi07",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi08",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi09",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi10",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi11",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi12",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi13",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi14",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi15",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi16",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi17",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi18",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi19",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi20",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of attributes in key schema must match the number of attributes defined in attribute definitions.",
+  "name": "gsi_hash_only_same_as_table",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two global secondary indices have the same name",
+  "name": "gsi_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No defined key schema.  A key schema containing at least a hash key must be defined for all tables",
+  "name": "gsi_noks",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "gsi_noname",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Hash Key specified in schema.  All Dynamo DB tables must have exactly one hash key",
+  "name": "gsi_range_only",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of attributes in key schema must match the number of attributes defined in attribute definitions.",
+  "name": "ad_extra_with_idx",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No more than 20 attributes per table can be projected into Local Secondary Indices",
+  "name": "nonkey_total_101",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "n0",
+       "n1",
+       "n2",
+       "n3",
+       "n4",
+       "n5",
+       "n6",
+       "n7",
+       "n8",
+       "n9",
+       "n10",
+       "n11",
+       "n12",
+       "n13",
+       "n14",
+       "n15",
+       "n16",
+       "n17",
+       "n18",
+       "n19",
+       "n20",
+       "n21",
+       "n22",
+       "n23",
+       "n24",
+       "n25",
+       "n26",
+       "n27",
+       "n28",
+       "n29",
+       "n30",
+       "n31",
+       "n32",
+       "n33",
+       "n34",
+       "n35",
+       "n36",
+       "n37",
+       "n38",
+       "n39",
+       "n40",
+       "n41",
+       "n42",
+       "n43",
+       "n44",
+       "n45",
+       "n46",
+       "n47",
+       "n48",
+       "n49",
+       "n50",
+       "n51",
+       "n52",
+       "n53",
+       "n54",
+       "n55",
+       "n56",
+       "n57",
+       "n58",
+       "n59",
+       "n60",
+       "n61",
+       "n62",
+       "n63",
+       "n64",
+       "n65",
+       "n66",
+       "n67",
+       "n68",
+       "n69",
+       "n70",
+       "n71",
+       "n72",
+       "n73",
+       "n74",
+       "n75",
+       "n76",
+       "n77",
+       "n78",
+       "n79",
+       "n80",
+       "n81",
+       "n82",
+       "n83",
+       "n84",
+       "n85",
+       "n86",
+       "n87",
+       "n88",
+       "n89",
+       "n90",
+       "n91",
+       "n92",
+       "n93",
+       "n94",
+       "n95",
+       "n96",
+       "n97",
+       "n98",
+       "n99",
+       "n100"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "nonkey_total_100",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "n0",
+       "n1",
+       "n2",
+       "n3",
+       "n4",
+       "n5",
+       "n6",
+       "n7",
+       "n8",
+       "n9",
+       "n10",
+       "n11",
+       "n12",
+       "n13",
+       "n14",
+       "n15",
+       "n16",
+       "n17",
+       "n18",
+       "n19",
+       "n20",
+       "n21",
+       "n22",
+       "n23",
+       "n24",
+       "n25",
+       "n26",
+       "n27",
+       "n28",
+       "n29",
+       "n30",
+       "n31",
+       "n32",
+       "n33",
+       "n34",
+       "n35",
+       "n36",
+       "n37",
+       "n38",
+       "n39",
+       "n40",
+       "n41",
+       "n42",
+       "n43",
+       "n44",
+       "n45",
+       "n46",
+       "n47",
+       "n48",
+       "n49",
+       "n50",
+       "n51",
+       "n52",
+       "n53",
+       "n54",
+       "n55",
+       "n56",
+       "n57",
+       "n58",
+       "n59",
+       "n60",
+       "n61",
+       "n62",
+       "n63",
+       "n64",
+       "n65",
+       "n66",
+       "n67",
+       "n68",
+       "n69",
+       "n70",
+       "n71",
+       "n72",
+       "n73",
+       "n74",
+       "n75",
+       "n76",
+       "n77",
+       "n78",
+       "n79",
+       "n80",
+       "n81",
+       "n82",
+       "n83",
+       "n84",
+       "n85",
+       "n86",
+       "n87",
+       "n88",
+       "n89",
+       "n90",
+       "n91",
+       "n92",
+       "n93",
+       "n94",
+       "n95",
+       "n96",
+       "n97",
+       "n98",
+       "n99"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.495
+    },
+    "CreationDateTime": 1797857435.495,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "NonKeyAttributes": [
+        "n0",
+        "n1",
+        "n2",
+        "n3",
+        "n4",
+        "n5",
+        "n6",
+        "n7",
+        "n8",
+        "n9",
+        "n10",
+        "n11",
+        "n12",
+        "n13",
+        "n14",
+        "n15",
+        "n16",
+        "n17",
+        "n18",
+        "n19",
+        "n20",
+        "n21",
+        "n22",
+        "n23",
+        "n24",
+        "n25",
+        "n26",
+        "n27",
+        "n28",
+        "n29",
+        "n30",
+        "n31",
+        "n32",
+        "n33",
+        "n34",
+        "n35",
+        "n36",
+        "n37",
+        "n38",
+        "n39",
+        "n40",
+        "n41",
+        "n42",
+        "n43",
+        "n44",
+        "n45",
+        "n46",
+        "n47",
+        "n48",
+        "n49",
+        "n50",
+        "n51",
+        "n52",
+        "n53",
+        "n54",
+        "n55",
+        "n56",
+        "n57",
+        "n58",
+        "n59",
+        "n60",
+        "n61",
+        "n62",
+        "n63",
+        "n64",
+        "n65",
+        "n66",
+        "n67",
+        "n68",
+        "n69",
+        "n70",
+        "n71",
+        "n72",
+        "n73",
+        "n74",
+        "n75",
+        "n76",
+        "n77",
+        "n78",
+        "n79",
+        "n80",
+        "n81",
+        "n82",
+        "n83",
+        "n84",
+        "n85",
+        "n86",
+        "n87",
+        "n88",
+        "n89",
+        "n90",
+        "n91",
+        "n92",
+        "n93",
+        "n94",
+        "n95",
+        "n96",
+        "n97",
+        "n98",
+        "n99"
+       ],
+       "ProjectionType": "INCLUDE"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2",
+    "TableName": "probe_t2",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "No more than 20 attributes per table can be projected into Local Secondary Indices",
+  "name": "lsi_include_and_gsi_include_sum_101",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "m0",
+       "m1",
+       "m2",
+       "m3",
+       "m4",
+       "m5",
+       "m6",
+       "m7",
+       "m8",
+       "m9",
+       "m10",
+       "m11",
+       "m12",
+       "m13",
+       "m14",
+       "m15",
+       "m16",
+       "m17",
+       "m18",
+       "m19",
+       "m20",
+       "m21",
+       "m22",
+       "m23",
+       "m24",
+       "m25",
+       "m26",
+       "m27",
+       "m28",
+       "m29",
+       "m30",
+       "m31",
+       "m32",
+       "m33",
+       "m34",
+       "m35",
+       "m36",
+       "m37",
+       "m38",
+       "m39",
+       "m40"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "n0",
+       "n1",
+       "n2",
+       "n3",
+       "n4",
+       "n5",
+       "n6",
+       "n7",
+       "n8",
+       "n9",
+       "n10",
+       "n11",
+       "n12",
+       "n13",
+       "n14",
+       "n15",
+       "n16",
+       "n17",
+       "n18",
+       "n19",
+       "n20",
+       "n21",
+       "n22",
+       "n23",
+       "n24",
+       "n25",
+       "n26",
+       "n27",
+       "n28",
+       "n29",
+       "n30",
+       "n31",
+       "n32",
+       "n33",
+       "n34",
+       "n35",
+       "n36",
+       "n37",
+       "n38",
+       "n39",
+       "n40",
+       "n41",
+       "n42",
+       "n43",
+       "n44",
+       "n45",
+       "n46",
+       "n47",
+       "n48",
+       "n49",
+       "n50",
+       "n51",
+       "n52",
+       "n53",
+       "n54",
+       "n55",
+       "n56",
+       "n57",
+       "n58",
+       "n59"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "badname_and_noAD",
+  "op": "CreateTable",
+  "request": {
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "x"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No defined key schema.  A key schema containing at least a hash key must be defined for all tables",
+  "name": "noAD_noKS",
+  "op": "CreateTable",
+  "request": {
+   "BillingMode": "PAY_PER_REQUEST",
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of attributes in key schema must match the number of attributes defined in attribute definitions.",
+  "name": "lsi_same_range_as_table",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "sk",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Hash Key not specified in Attribute Definitions.  Type unknown.",
+  "name": "hash_not_defined",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "x",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Range Key not specified in Attribute Definitions.  Type unknown.",
+  "name": "range_not_defined",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Attribute Schema Defined",
+  "name": "ks_name_empty_and_noAD",
+  "op": "CreateTable",
+  "request": {
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Hash Key specified in schema.  All Dynamo DB tables must have exactly one hash key",
+  "name": "badAD_and_badKS",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "X"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No provisioned throughput specified for the table",
+  "name": "lsi_and_pt_missing",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No provisioned throughput specified for the table",
+  "name": "stream_bad_and_pt_missing",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "StreamSpecification": {
+    "StreamEnabled": true
+   },
+   "TableName": "probe_t1"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "ok_simple",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.508
+    },
+    "CreationDateTime": 1797857435.508,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "ok_provisioned",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PROVISIONED",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 3,
+    "WriteCapacityUnits": 4
+   },
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "CreationDateTime": 1797857435.511,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:38:28.773",
+    "LatestStreamLabel": "2026-12-21T12:38:28.773",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 4
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "ok_stream",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "StreamSpecification": {
+    "StreamEnabled": true,
+    "StreamViewType": "NEW_AND_OLD_IMAGES"
+   },
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.528
+    },
+    "CreationDateTime": 1797857435.528,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:50:35.528",
+    "LatestStreamLabel": "2026-12-21T12:50:35.528",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "StreamSpecification": {
+     "StreamEnabled": true,
+     "StreamViewType": "NEW_AND_OLD_IMAGES"
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "ok_lsi_keysonly",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "KEYS_ONLY"
+     }
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.534
+    },
+    "CreationDateTime": 1797857435.534,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LocalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/lsi1",
+      "IndexName": "lsi1",
+      "IndexSizeBytes": 0,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "a",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "KEYS_ONLY"
+      }
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2",
+    "TableName": "probe_t2",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "ok_gsi_include",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gsi1",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "v",
+       "w"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "probe_t2"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.537
+    },
+    "CreationDateTime": 1797857435.537,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "NonKeyAttributes": [
+        "v",
+        "w"
+       ],
+       "ProjectionType": "INCLUDE"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t2",
+    "TableName": "probe_t2",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "ok_deletion_protection",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "DeletionProtectionEnabled": true,
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_t1"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.54
+    },
+    "CreationDateTime": 1797857435.54,
+    "DeletionProtectionEnabled": true,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1/stream/2026-12-21T12:50:35.528",
+    "LatestStreamLabel": "2026-12-21T12:50:35.528",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_t1",
+    "TableName": "probe_t1",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Cannot create preexisting table",
+  "name": "exists",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_dup"
+  },
+  "setup": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "probe_dup"
+  },
+  "status": 400,
+  "type": "ResourceInUseException"
+ }
+]

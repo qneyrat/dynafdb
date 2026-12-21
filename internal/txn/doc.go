@@ -1,0 +1,132 @@
+// Package txn implements TransactWriteItems and TransactGetItems (plan §2
+// palier 2, §4.7) on top of the engine's write path.
+//
+// # TransactWriteItems
+//
+// Up to 100 actions (Put, Update, Delete, ConditionCheck) on one or more
+// tables, applied in a single FoundationDB transaction:
+//
+//  1. Static validation, in DynamoDB Local's order (testdata/oracle_txn.json):
+//     the list (null, empty, more than 100), ClientRequestToken (36
+//     characters at most), one action per entry, TableName of every
+//     entry, the expressions of every entry (syntax, placeholders, unused
+//     placeholders: they win over everything below), the 400 KB size
+//     of each Put, the 4 MB payload (MaxPayload: item of a Put or key of
+//     the others, plus expressions, substituted names and values), a
+//     ClientRequestToken bound to another request
+//     (IdempotentParameterMismatchException, checkToken), the other
+//     required members (Item, Key, ConditionCheck's ConditionExpression,
+//     an Update's UpdateExpression when values are given), then entry by
+//     entry: table name and existence,
+//     ReturnValuesOnConditionCheckFailure, the engine's Prepare*
+//     (a ConditionCheck is a PrepareDelete turned into engine.WriteCheck)
+//     and the "multiple operations on one item" check (table ID and
+//     encoded key, so N 1 and 1.0 are the same item).
+//  2. fdbx.RunIdempotent: every action is checked (engine.Check reads
+//     the item, evaluates the condition, computes the update), then, if
+//     nothing failed, applied (engine.Apply: chunks, capacity, mutation
+//     hooks for indexes, TTL and streams, all with the same engine.Tx so
+//     stream records of one transaction get distinct record indexes).
+//     The consumed capacity is doubled per item (capacity.Transactional)
+//     and summed per table in the order tables are first written.
+//
+// Cancellation: when a condition is false, a key attribute has the wrong
+// scalar type, an Update sets a key attribute (after the item's own
+// condition), a secondary index key of the new item has the wrong type or
+// is too large (the index hook's ItemValidator; an empty one stays a
+// ValidationException) or an Update grows an item past 400 KB, nothing is applied
+// and TransactionCanceledException lists one reason per action, in order:
+// ConditionalCheckFailed ("The conditional request failed", with a final
+// period for a ConditionCheck, plus Item when
+// ReturnValuesOnConditionCheckFailure is ALL_OLD and the item exists),
+// ValidationError (with the message) or None. Every condition is
+// evaluated. Other run-time errors of an UpdateExpression (operand types,
+// missing attribute, invalid path, overflow) fail the whole request with
+// a ValidationException, as DynamoDB Local does.
+//
+// Conflicts: FoundationDB conflicts and other retryable errors are retried
+// by the fdbx loop, at most MaxAttempts (DefaultMaxAttempts) times; the
+// next attempt cancels the request with a TransactionConflict reason
+// ("Transaction is ongoing for the item") for every action, as we cannot
+// tell which item conflicted.
+//
+// # Idempotency (decision D11)
+//
+// Every TransactWriteItems has a marker, written in its transaction: the
+// token record when ClientRequestToken is given, an anonymous marker
+// (keys.MarkerKey with a fresh UUID) otherwise. The marker value is the
+// outcome (JSON): the loop ID, the request hash, the request time and the
+// consumed capacity per table, so after commit_unknown_result the next
+// attempt finds the marker and answers without applying twice.
+//
+// A failure decided by attempt 2 or later (condition false, conflict
+// limit, ...) is committed as the request's record too, with the error:
+// an earlier attempt that would commit late after commit_unknown_result
+// then conflicts on the marker key, so the failure answer stays true.
+//
+// # ClientRequestToken
+//
+// Tokens live in the cell-wide directory "txn" (Dir), not under a table:
+// a transaction spans tables. Key keys.TokenKey(<txn prefix>, token);
+// anonymous markers are keys.MarkerKey(<txn prefix>, id). A request
+// first reads its token record:
+//
+//   - absent, older than TokenTTL (10 minutes, request time), or holding
+//     a committed failure: the request runs and its success binds the
+//     token. A cancelled or invalid request does not bind it (DynamoDB
+//     Local: the same token then runs again).
+//   - same request hash: nothing is applied; the answer is the
+//     ConsumedCapacity of reading the items as they are now
+//     (Transactional(ReadUnits(size, true)) per item, a missing item 1),
+//     as DynamoDB Local answers, in the mode of the new request.
+//   - other hash: IdempotentParameterMismatchException.
+//
+// The hash (RequestHash) is SHA-256 of TransactItems re-encoded with
+// sorted keys and numbers as written: member and attribute order do not
+// matter; action order, expression text and number text ("1" vs "1.0")
+// do; ClientRequestToken, ReturnConsumedCapacity and
+// ReturnItemCollectionMetrics are not part of it (all observed on
+// DynamoDB Local). Two concurrent requests with the same token conflict
+// on the token key: one commits, the other retries and replays it.
+//
+// The periodic job KindTokenGC (GCHandler, every TokenGCEvery) clears the
+// tokens and markers committed more than TokenTTL ago.
+//
+// # TransactGetItems
+//
+// Up to 100 Get on one or more tables, read in one read-only transaction
+// (one read version: a consistent snapshot of every item), with
+// ProjectionExpression. Validation in DynamoDB Local's order: the list,
+// then Get by Get (null Get, null TableName "Requested resource not
+// found", null Key "Get Condition for key not in key list", table, then
+// projection, key, duplicates). Capacity: Transactional(ReadUnits(size,
+// true)) per item on its whole size, a missing item 1, summed per table.
+// The response may not exceed 4 MB: DynamoDB Local counts the projected
+// item sizes plus 4 bytes per Get ("Payload in response is too large.N").
+//
+// # Differences with DynamoDB Local (the quirk entries of
+// testdata/oracle_txn.json)
+//
+//   - Invalid ReturnValuesOnConditionCheckFailure in an action: Local
+//     accepts it; we answer the coral enum message with the member path
+//     (wording not verified on the real service).
+//   - Local stops at an Update of a key attribute and lists that reason
+//     alone; we validate every action and list one reason per action.
+//   - TransactGetItems key errors: Local answers TransactionCanceledException
+//     with the key message and no CancellationReasons; we answer a
+//     well-formed list with a ValidationError reason. A key value of a
+//     non-key type, an empty string or binary, or an oversized value is a
+//     plain ValidationException on both.
+//   - ItemCollectionMetrics: Local never returns it. With SIZE, we list
+//     the item collections (partition keys) written in tables with local
+//     secondary indexes, with SizeEstimateRangeGB [0, 1] (not measured).
+//   - Capacity: Local counts equal per-item amounts once per table and an
+//     unknown ReturnConsumedCapacity as an empty list (TransactWriteItems)
+//     or as INDEXES (TransactGetItems); we do not (see package capacity).
+//   - IdempotentParameterMismatchException: Local's message is empty; we
+//     send the real service's text.
+//
+// Real DynamoDB documents ValidationError reasons for the run-time
+// UpdateExpression errors we answer as ValidationException (following
+// Local), and TransactionConflict reasons naming the conflicting items.
+package txn

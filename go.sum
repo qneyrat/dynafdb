@@ -1,3 +1,5 @@
+github.com/apple/foundationdb/bindings/go v0.0.0-20260924201714-3ce230b69616 h1:MsuFFr1aXjGvAdMWdyHZ94MCDDDvDM/6ImGGxgOwvUE=
+github.com/apple/foundationdb/bindings/go v0.0.0-20260924201714-3ce230b69616/go.mod h1:OMVSB21p9+xQUIqlGizHPZfjK+SHws1ht+ZytVDoz9U=
 github.com/aws/aws-sdk-go-v2 v1.45.1 h1:iIoG3NaLhV6UZpPXyPXlDj2I9oS8tV/nMcMnITCC6Ks=
 github.com/aws/aws-sdk-go-v2 v1.45.1/go.mod h1:bttEH6JqnUL8LepvDVfdrds/fZ5bCIxzpe3abyUrhDU=
 github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.1 h1:pc138gM1CW+XPc60rEwUlwwuwWFQK16CI1T7v1F9Oec=

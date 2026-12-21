@@ -1,0 +1,411 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/apple/foundationdb/bindings/go/src/fdb"
+
+	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/capacity"
+	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/fdbx"
+	"github.com/qneyrat/dynafdb/internal/keys"
+	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/types"
+)
+
+// Limits of the batch operations.
+const (
+	MaxBatchGetKeys = 100
+	MaxBatchWrites  = 25
+	// BatchGetBytes bounds the items a BatchGetItem returns: once the item
+	// sizes read (whole items, whatever the projection, as DynamoDB Local
+	// counts them) would exceed 16 MB, the remaining keys go to
+	// UnprocessedKeys.
+	BatchGetBytes = 16 << 20
+	// batchTxBytes bounds the item bytes written by one transaction of
+	// BatchWriteItem: hooks add their own writes (stream images, index
+	// entries), and a transaction must stay below 10 MB.
+	batchTxBytes = 2 << 20
+)
+
+// Messages of the batch operations (DynamoDB Local).
+const (
+	MsgBatchGetEmpty     = "BatchGetItem must have some requests set"
+	MsgBatchGetTooMany   = "Too many items requested for the BatchGetItem call"
+	MsgBatchWriteEmpty   = "BatchWriteItem cannot have a null or no requests set"
+	MsgBatchWriteTooMany = "Too many items requested for the BatchWriteItem call"
+	MsgBatchDuplicates   = "Provided list of item keys contains duplicates"
+	msgBatchGetNoKeys    = "The list of keys in RequestItems for BatchGetItem is required: %s has empty list"
+	msgBatchWriteNoList  = "The batch write request list for a table cannot be null or empty: %s"
+)
+
+type batchGetTable struct {
+	name       string
+	t          *catalog.Table
+	req        api.KeysAndAttributes
+	proj       *Projector
+	keys       []types.Item
+	consistent bool
+}
+
+// BatchGetItem implements the BatchGetItem operation: every key is read in
+// one snapshot transaction (parallel reads); items beyond BatchGetBytes of
+// response are returned in UnprocessedKeys.
+func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*api.BatchGetItemOutput, error) {
+	if len(in.RequestItems) == 0 {
+		return nil, validation(MsgBatchGetEmpty)
+	}
+	// DynamoDB Local checks every table's name, key list and duplicate keys
+	// (as given) first, then the number of keys, the tables' existence, and
+	// each table's keys against its schema and its projection.
+	names := sortedNames(in.RequestItems)
+	// Before anything else: ExpressionAttributeNames without a
+	// ProjectionExpression in a table, then expression and legacy
+	// projections mixed across the tables (DynamoDB Local; ExtendDB suite,
+	// tests/test_batch_operations.py).
+	anyLegacy, anyExpr := false, false
+	for _, name := range names {
+		ka := in.RequestItems[name]
+		if len(ka.ExpressionAttributeNames) > 0 && ka.ProjectionExpression == nil {
+			return nil, validation(MsgNamesWithoutExpr)
+		}
+		anyLegacy = anyLegacy || len(ka.AttributesToGet) > 0
+		anyExpr = anyExpr || ka.ProjectionExpression != nil
+	}
+	if anyLegacy && anyExpr {
+		return nil, mixingError([]string{"AttributesToGet"}, []string{"ProjectionExpression"})
+	}
+	for _, name := range names {
+		ka := in.RequestItems[name]
+		if err := catalog.CheckTableName(&name); err != nil {
+			return nil, err
+		}
+		if len(ka.Keys) == 0 {
+			return nil, validation(fmt.Sprintf(msgBatchGetNoKeys, name))
+		}
+		for i := range ka.Keys {
+			for j := 0; j < i; j++ {
+				if types.EqualItems(ka.Keys[i], ka.Keys[j]) {
+					return nil, validation(MsgBatchDuplicates)
+				}
+			}
+		}
+	}
+	n := 0
+	for _, ka := range in.RequestItems {
+		n += len(ka.Keys)
+	}
+	if n > MaxBatchGetKeys {
+		return nil, validation(MsgBatchGetTooMany)
+	}
+	tables := make([]*batchGetTable, 0, len(names))
+	for _, name := range names {
+		ka := in.RequestItems[name]
+		t, err := e.TableForRequest(ctx, &name)
+		if err != nil {
+			return nil, err
+		}
+		tables = append(tables, &batchGetTable{name: name, t: t, req: ka, consistent: ka.ConsistentRead != nil && *ka.ConsistentRead})
+	}
+	for _, bt := range tables {
+		seen := map[string]bool{}
+		for _, k := range bt.req.Keys {
+			if err := checkKey(k, bt.t); err != nil {
+				return nil, err
+			}
+			p, err := keys.ItemPrefix(bt.t.Prefix, bt.t.KeySchema, k)
+			if err != nil {
+				return nil, clientError(err)
+			}
+			if seen[string(p)] {
+				return nil, validation(MsgBatchDuplicates)
+			}
+			seen[string(p)] = true
+			bt.keys = append(bt.keys, types.KeyOf(k, bt.t.KeySchema))
+		}
+		proj, err := PrepareProjection(bt.t, bt.req.ProjectionExpression, bt.req.AttributesToGet, bt.req.ExpressionAttributeNames)
+		if err != nil {
+			return nil, err
+		}
+		bt.proj = proj
+	}
+	stored, err := fdbx.Read(ctx, e.DB, func(tr fdb.ReadTransaction) ([][]Stored, error) {
+		fs := make([][]itemFuture, len(tables))
+		for i, bt := range tables {
+			cur, err := e.Catalog.Table(tr, bt.name)
+			if err != nil {
+				return nil, err
+			}
+			if cur.ID != bt.t.ID {
+				return nil, catalog.NotFound()
+			}
+			for _, k := range bt.keys {
+				f, err := startRead(tr.Snapshot(), cur, k)
+				if err != nil {
+					return nil, err
+				}
+				fs[i] = append(fs[i], f)
+			}
+		}
+		out := make([][]Stored, len(tables))
+		for i := range fs {
+			for _, f := range fs[i] {
+				s, err := f.get()
+				if err != nil {
+					return nil, err
+				}
+				out[i] = append(out[i], s)
+			}
+		}
+		return out, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &api.BatchGetItemOutput{Responses: map[string][]types.Item{}, UnprocessedKeys: map[string]api.KeysAndAttributes{}}
+	var tally capacity.Tally
+	total := 0
+	for i, bt := range tables {
+		items := []types.Item{}
+		var unprocessed []types.Item
+		c := tally.Table(bt.name)
+		for j, s := range stored[i] {
+			if s.Item == nil {
+				continue
+			}
+			if total+s.Size > BatchGetBytes {
+				unprocessed = append(unprocessed, bt.keys[j])
+				continue
+			}
+			total += s.Size
+			items = append(items, bt.proj.Apply(s.Item))
+			c.AddTable(capacity.ReadUnits(s.Size, bt.consistent))
+		}
+		out.Responses[bt.name] = items
+		if len(unprocessed) > 0 {
+			ka := bt.req
+			ka.Keys = unprocessed
+			out.UnprocessedKeys[bt.name] = ka
+		}
+	}
+	out.ConsumedCapacity = consumedList(&tally, in.ReturnConsumedCapacity)
+	return out, nil
+}
+
+// consumedList is ConsumedCapacity for the batch and transaction
+// operations: one entry per table.
+func consumedList(t *capacity.Tally, mode *api.ReturnConsumedCapacity) []api.ConsumedCapacity {
+	if mode == nil {
+		return nil
+	}
+	m, ok := capacity.ParseMode(string(*mode))
+	if !ok || m == capacity.ModeNone {
+		return nil
+	}
+	var out []api.ConsumedCapacity
+	for _, r := range t.Reports(m) {
+		cc := &api.ConsumedCapacity{TableName: api.Ptr(r.TableName), CapacityUnits: api.Ptr(r.CapacityUnits)}
+		if r.Table != nil {
+			cc.Table = &api.Capacity{CapacityUnits: api.Ptr(r.Table.CapacityUnits)}
+		}
+		if len(r.GlobalSecondaryIndexes) > 0 {
+			cc.GlobalSecondaryIndexes = map[string]api.Capacity{}
+			for k, v := range r.GlobalSecondaryIndexes {
+				cc.GlobalSecondaryIndexes[k] = api.Capacity{CapacityUnits: api.Ptr(v.CapacityUnits)}
+			}
+		}
+		if len(r.LocalSecondaryIndexes) > 0 {
+			cc.LocalSecondaryIndexes = map[string]api.Capacity{}
+			for k, v := range r.LocalSecondaryIndexes {
+				cc.LocalSecondaryIndexes[k] = api.Capacity{CapacityUnits: api.Ptr(v.CapacityUnits)}
+			}
+		}
+		out = append(out, *cc)
+	}
+	return out
+}
+
+// batchWrite is one validated request of a BatchWriteItem.
+type batchWrite struct {
+	table string
+	req   api.WriteRequest
+	op    *WriteOp
+	size  int
+}
+
+// BatchWriteItem implements the BatchWriteItem operation. Every request is
+// validated before anything is written; the writes then run in as many FDB
+// transactions as their size needs (batchTxBytes of items each). A
+// transaction that fails while another one committed leaves its requests in
+// UnprocessedItems, and so does a transaction that gave up on contention
+// even when none committed (contended).
+func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput) (*api.BatchWriteItemOutput, error) {
+	if len(in.RequestItems) == 0 {
+		return nil, validation(MsgBatchWriteEmpty)
+	}
+	n := 0
+	for _, l := range in.RequestItems {
+		n += len(l)
+	}
+	if n > MaxBatchWrites {
+		return nil, validation(MsgBatchWriteTooMany)
+	}
+	names := sortedNames(in.RequestItems)
+	tables := make(map[string]*catalog.Table, len(names))
+	for _, name := range names {
+		if err := catalog.CheckTableName(&name); err != nil {
+			return nil, err
+		}
+		if len(in.RequestItems[name]) == 0 {
+			return nil, validation(fmt.Sprintf(msgBatchWriteNoList, name))
+		}
+		t, err := e.TableForRequest(ctx, &name)
+		if err != nil {
+			return nil, err
+		}
+		tables[name] = t
+	}
+	var writes []batchWrite
+	for _, name := range names {
+		t := tables[name]
+		seen := map[string]bool{}
+		for _, r := range in.RequestItems[name] {
+			w := batchWrite{table: name, req: r}
+			switch {
+			case (r.PutRequest == nil) == (r.DeleteRequest == nil):
+				return nil, validation(types.MsgMultipleTypes)
+			case r.PutRequest != nil:
+				if r.PutRequest.Item == nil {
+					return nil, validation(types.MsgNullValue)
+				}
+				if len(r.PutRequest.Item) == 0 {
+					return nil, validation(MsgPutItemNull)
+				}
+				op, err := e.PreparePut(t, &api.PutItemInput{TableName: &name, Item: r.PutRequest.Item})
+				if err != nil {
+					return nil, err
+				}
+				w.op, w.size = op, types.ItemSize(op.Item)
+			default:
+				if r.DeleteRequest.Key == nil {
+					return nil, validation(types.MsgNullValue)
+				}
+				op, err := e.PrepareDelete(t, &api.DeleteItemInput{TableName: &name, Key: r.DeleteRequest.Key})
+				if err != nil {
+					return nil, err
+				}
+				w.op, w.size = op, types.ItemSize(op.Key)
+			}
+			p, err := keys.ItemPrefix(t.Prefix, t.KeySchema, w.op.Key)
+			if err != nil {
+				return nil, clientError(err)
+			}
+			if seen[string(p)] {
+				return nil, validation(MsgBatchDuplicates)
+			}
+			seen[string(p)] = true
+			writes = append(writes, w)
+		}
+	}
+
+	origin := OriginFromContext(ctx, "BatchWriteItem")
+	if origin.RequestID == "" {
+		origin.RequestID = protocol.NewUUID()
+	}
+	now := e.Now()
+	var (
+		tally     capacity.Tally
+		done      int
+		failed    []batchWrite
+		firstErr  error
+		protoErr  error
+		groupFrom = 0
+		groupSize = 0
+	)
+	var run func(ws []batchWrite)
+	run = func(ws []batchWrite) {
+		consumed, err := e.writeGroup(ctx, origin, now, ws)
+		if err != nil && len(ws) > 1 && fdbx.IsCode(err, fdbx.CodeTransactionTooLarge) {
+			h := len(ws) / 2
+			run(ws[:h])
+			run(ws[h:])
+			return
+		}
+		if err != nil {
+			if _, ok := protocol.AsError(err); ok && protoErr == nil {
+				protoErr = err
+			}
+			if firstErr == nil && !contended(err) {
+				firstErr = err
+			}
+			failed = append(failed, ws...)
+			return
+		}
+		done += len(ws)
+		for i, w := range ws {
+			tally.Table(w.table).Merge(consumed[i])
+		}
+	}
+	for i, w := range writes {
+		if groupSize > 0 && groupSize+w.size > batchTxBytes {
+			run(writes[groupFrom:i])
+			if protoErr != nil {
+				return nil, protoErr
+			}
+			groupFrom, groupSize = i, 0
+		}
+		groupSize += w.size
+	}
+	run(writes[groupFrom:])
+	if protoErr != nil {
+		return nil, protoErr
+	}
+	if done == 0 && firstErr != nil {
+		return nil, firstErr
+	}
+	out := &api.BatchWriteItemOutput{UnprocessedItems: map[string][]api.WriteRequest{}}
+	for _, w := range failed {
+		out.UnprocessedItems[w.table] = append(out.UnprocessedItems[w.table], w.req)
+	}
+	out.ConsumedCapacity = consumedList(&tally, in.ReturnConsumedCapacity)
+	return out, nil
+}
+
+// contended reports a group transaction that gave up on contention:
+// conflicts until the transaction timeout (not_committed), the timeout
+// itself, or a read version too old. Its requests go to UnprocessedItems,
+// also when no other group committed, rather than failing the request with
+// a 500 (found by test/differential's load test: 16 clients writing
+// batches of 8 hot items). The writes are unconditional and idempotent, so
+// a group that did commit before a timeout is safe to send again.
+func contended(err error) bool {
+	return fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
+}
+
+// writeGroup applies writes in one transaction (unconditional puts and
+// deletes returning nothing: idempotent, no marker needed).
+func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, ws []batchWrite) ([]capacity.Consumed, error) {
+	return fdbx.Run(ctx, e.DB, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
+		tx := NewTx(tr, origin, now)
+		res := make([]capacity.Consumed, len(ws))
+		for i, w := range ws {
+			ch, err := e.Check(ctx, tx, w.op)
+			if err != nil {
+				return nil, err
+			}
+			if ch.Failed {
+				return nil, errors.New("engine: unconditional batch write failed its condition")
+			}
+			r, err := e.Apply(ctx, tx, ch)
+			if err != nil {
+				return nil, err
+			}
+			res[i] = r.Consumed
+		}
+		return res, nil
+	})
+}

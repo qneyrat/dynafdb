@@ -359,6 +359,10 @@ func jsonDiff(path string, a, b any) string {
 		if !ok || len(bl) != len(a) {
 			return fmt.Sprintf("%s: want %v, got %v", path, a, b)
 		}
+		if strings.HasSuffix(path, ".NS") {
+			// Number sets are written in numeric order (package types).
+			a, bl = numericSorted(a), numericSorted(bl)
+		}
 		for i := range a {
 			if d := jsonDiff(fmt.Sprintf("%s[%d]", path, i), a[i], bl[i]); d != "" {
 				return d
@@ -371,6 +375,22 @@ func jsonDiff(path string, a, b any) string {
 		}
 		return ""
 	}
+}
+
+// numericSorted returns a copy of the number strings of l in numeric order.
+func numericSorted(l []any) []any {
+	out := slices.Clone(l)
+	slices.SortStableFunc(out, func(x, y any) int {
+		xs, _ := x.(string)
+		ys, _ := y.(string)
+		a, err1 := number.Parse(xs)
+		b, err2 := number.Parse(ys)
+		if err1 != nil || err2 != nil {
+			return 0
+		}
+		return a.Cmp(b)
+	})
+	return out
 }
 
 // sameNumberString reports whether a and b are the same DynamoDB number

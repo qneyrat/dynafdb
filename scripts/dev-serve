@@ -1,0 +1,53 @@
+#!/bin/sh
+# Build cmd/dynafdb in the dev container and run it there, in the background.
+#
+#   scripts/dev-serve [port] [dynafdb flags...]   start (default port 8000)
+#   scripts/dev-serve stop [port]                 stop
+#   scripts/dev-serve logs [port]                 follow the log
+#
+# Port 8000 is published on the host (http://localhost:8000); other ports are
+# reachable on the container IP (container ls). The server listens on
+# 0.0.0.0:<port>, cell "dev" and auth none unless overridden, e.g.
+#   scripts/dev-serve 8000 -auth sigv4 -cell mycell
+# Logs: /tmp/dynafdb-<port>.log inside the container.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+c=dynafdb-dev
+cmd=start
+case "${1:-}" in
+  stop|logs) cmd=$1; shift ;;
+esac
+port=8000
+case "${1:-}" in
+  ''|-*) ;;
+  *) port=$1; shift ;;
+esac
+bin=/tmp/dynafdb-$port
+log=/tmp/dynafdb-$port.log
+
+stop() {
+  container exec "$c" sh -c "pkill -f '^$bin ' || true; while pgrep -f '^$bin ' >/dev/null; do sleep 0.2; done"
+}
+
+case $cmd in
+  stop) stop; echo "stopped dynafdb on port $port"; exit 0 ;;
+  logs) exec container exec "$c" tail -f "$log" ;;
+esac
+
+stop
+(cd "$root" && scripts/dgo build -o "$bin" ./cmd/dynafdb)
+container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none $* >$log 2>&1" >/dev/null
+ip=$(container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}')
+url=http://$ip:$port
+[ "$port" = 8000 ] && url=http://localhost:8000
+i=0
+until curl -fs -o /dev/null "$url/"; do
+  i=$((i + 1))
+  if [ "$i" -gt 50 ]; then
+    echo "dynafdb did not start; log:" >&2
+    container exec "$c" cat "$log" >&2
+    exit 1
+  fi
+  sleep 0.2
+done
+echo "dynafdb serving on $url (log: container exec $c cat $log)"

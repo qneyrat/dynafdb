@@ -1,0 +1,1092 @@
+[
+ {
+  "name": "create",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 5,
+    "WriteCapacityUnits": 5
+   },
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:44:38.719",
+    "LatestStreamLabel": "2026-12-21T12:44:38.719",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 5,
+     "WriteCapacityUnits": 5
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Nothing to update",
+  "name": "nochange",
+  "op": "UpdateTable",
+  "request": {
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The requested throughput value equals the current value",
+  "name": "same_pt",
+  "op": "UpdateTable",
+  "request": {
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 5,
+    "WriteCapacityUnits": 5
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Table read and write throughput must be at least 1, and cannot be null",
+  "name": "pt_zero",
+  "op": "UpdateTable",
+  "request": {
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 0,
+    "WriteCapacityUnits": 5
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot increase provisioned throughput to more than 40,000 units per table",
+  "name": "pt_huge",
+  "op": "UpdateTable",
+  "request": {
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 40001,
+    "WriteCapacityUnits": 5
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Table read and write throughput must be at least 1, and cannot be null",
+  "name": "pt_missing_w",
+  "op": "UpdateTable",
+  "request": {
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 4
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "to_ppr",
+  "op": "UpdateTable",
+  "request": {
+   "BillingMode": "PAY_PER_REQUEST",
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:44:38.719",
+    "LatestStreamLabel": "2026-12-21T12:44:38.719",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "No provisioned throughput specified for the table",
+  "name": "to_prov_nopt",
+  "op": "UpdateTable",
+  "request": {
+   "BillingMode": "PROVISIONED",
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "to_prov",
+  "op": "UpdateTable",
+  "request": {
+   "BillingMode": "PROVISIONED",
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 2,
+    "WriteCapacityUnits": 3
+   },
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:44:38.719",
+    "LatestStreamLabel": "2026-12-21T12:44:38.719",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 2,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "pt_change",
+  "op": "UpdateTable",
+  "request": {
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 3,
+    "WriteCapacityUnits": 3
+   },
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:44:38.719",
+    "LatestStreamLabel": "2026-12-21T12:44:38.719",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "stream_on",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {
+    "StreamEnabled": true,
+    "StreamViewType": "KEYS_ONLY"
+   },
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:50:35.566",
+    "LatestStreamLabel": "2026-12-21T12:50:35.566",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "StreamSpecification": {
+     "StreamEnabled": true,
+     "StreamViewType": "KEYS_ONLY"
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Table already has an enabled stream",
+  "name": "stream_on_again",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {
+    "StreamEnabled": true,
+    "StreamViewType": "NEW_IMAGE"
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid StreamViewType: Stream StreamEnabled was false but a StreamViewType was present.",
+  "name": "stream_off_view",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {
+    "StreamEnabled": false,
+    "StreamViewType": "KEYS_ONLY"
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "stream_off",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {
+    "StreamEnabled": false
+   },
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:50:35.566",
+    "LatestStreamLabel": "2026-12-21T12:50:35.566",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Table has no stream to disable",
+  "name": "stream_off_again",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {
+    "StreamEnabled": false
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid StreamViewType: Stream ViewType must not be null or empty when enabling streams.",
+  "name": "stream_on_noview",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {
+    "StreamEnabled": true
+   },
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Stream StreamEnabled was null",
+  "name": "stream_null",
+  "op": "UpdateTable",
+  "request": {
+   "StreamSpecification": {},
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "dp_on",
+  "op": "UpdateTable",
+  "request": {
+   "DeletionProtectionEnabled": true,
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": true,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:50:35.566",
+    "LatestStreamLabel": "2026-12-21T12:50:35.566",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Resource cannot be deleted as it is currently protected against deletion. Disable deletion protection first.",
+  "name": "delete_protected",
+  "op": "DeleteTable",
+  "request": {
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "dp_off",
+  "op": "UpdateTable",
+  "request": {
+   "DeletionProtectionEnabled": false,
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:50:35.566",
+    "LatestStreamLabel": "2026-12-21T12:50:35.566",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Nothing to update",
+  "name": "gsi_empty_list",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Update global secondary index action is null",
+  "name": "gsi_empty_update",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [
+    {}
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid global secondary index name",
+  "name": "gsi_update_missing",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Update": {
+      "IndexName": "nope",
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 2,
+       "WriteCapacityUnits": 2
+      }
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Only one global secondary index update per index is allowed simultaneously.",
+  "name": "gsi_two_ops",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Delete": {
+      "IndexName": "gsi1"
+     }
+    },
+    {
+     "Delete": {
+      "IndexName": "gsi1"
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Attribute Schema Defined",
+  "name": "gsi_create_noad",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Create": {
+      "IndexName": "gsi1",
+      "KeySchema": [
+       {
+        "AttributeName": "g",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 1,
+       "WriteCapacityUnits": 1
+      }
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The request processing has failed because of an unknown error, exception or failure.",
+  "name": "gsi_create_nopt",
+  "op": "UpdateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    }
+   ],
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Create": {
+      "IndexName": "gsi1",
+      "KeySchema": [
+       {
+        "AttributeName": "g",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 500,
+  "type": "InternalFailure"
+ },
+ {
+  "name": "gsi_create",
+  "op": "UpdateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    }
+   ],
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Create": {
+      "IndexName": "gsi1",
+      "KeySchema": [
+       {
+        "AttributeName": "g",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 1,
+       "WriteCapacityUnits": 1
+      }
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "g",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "Backfilling": false,
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexStatus": "CREATING",
+      "KeySchema": [
+       {
+        "AttributeName": "g",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 1,
+       "WriteCapacityUnits": 1
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:50:35.566",
+    "LatestStreamLabel": "2026-12-21T12:50:35.566",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Attempt to change a resource which is still in use: Index is being created.",
+  "name": "gsi_create_dup",
+  "op": "UpdateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    }
+   ],
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Create": {
+      "IndexName": "gsi1",
+      "KeySchema": [
+       {
+        "AttributeName": "g",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 1,
+       "WriteCapacityUnits": 1
+      }
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ResourceInUseException"
+ },
+ {
+  "message": "Attempt to change a resource which is still in use: Index is being created but not backfilling.",
+  "name": "gsi_update_creating",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Update": {
+      "IndexName": "gsi1",
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 2,
+       "WriteCapacityUnits": 2
+      }
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ResourceInUseException"
+ },
+ {
+  "message": "Attempt to change a resource which is still in use: Index is being created.",
+  "name": "gsi_delete_creating",
+  "op": "UpdateTable",
+  "request": {
+   "GlobalSecondaryIndexUpdates": [
+    {
+     "Delete": {
+      "IndexName": "gsi1"
+     }
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ResourceInUseException"
+ },
+ {
+  "message": "Nothing to update",
+  "name": "ad_only",
+  "op": "UpdateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    }
+   ],
+   "TableName": "probe_ut"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot do operations on a non-existent table",
+  "name": "describe_missing",
+  "op": "DescribeTable",
+  "request": {
+   "TableName": "nonexist1"
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "describe_badname",
+  "op": "DescribeTable",
+  "request": {
+   "TableName": "x"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot do operations on a non-existent table",
+  "name": "update_missing",
+  "op": "UpdateTable",
+  "request": {
+   "BillingMode": "PAY_PER_REQUEST",
+   "TableName": "nonexist1"
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException"
+ },
+ {
+  "message": "Cannot do operations on a non-existent table",
+  "name": "delete_missing",
+  "op": "DeleteTable",
+  "request": {
+   "TableName": "nonexist1"
+  },
+  "status": 400,
+  "type": "ResourceNotFoundException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "delete_badname",
+  "op": "DeleteTable",
+  "request": {
+   "TableName": "ab"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Limit must be greater than or equal to 1",
+  "name": "list_limit0",
+  "op": "ListTables",
+  "request": {
+   "Limit": 0
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Limit in ListTables must be <= 100",
+  "name": "list_limit101",
+  "op": "ListTables",
+  "request": {
+   "Limit": 101
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+  "name": "list_badstart",
+  "op": "ListTables",
+  "request": {
+   "ExclusiveStartTableName": "a"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "delete",
+  "op": "DeleteTable",
+  "request": {
+   "TableName": "probe_ut"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "g",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797857435.559
+    },
+    "CreationDateTime": 1797857435.553,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "Backfilling": false,
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/index/gsi1",
+      "IndexName": "gsi1",
+      "IndexStatus": "CREATING",
+      "KeySchema": [
+       {
+        "AttributeName": "g",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 1,
+       "WriteCapacityUnits": 1
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "LatestStreamArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut/stream/2026-12-21T12:50:35.566",
+    "LatestStreamLabel": "2026-12-21T12:50:35.566",
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 3,
+     "WriteCapacityUnits": 3
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/probe_ut",
+    "TableName": "probe_ut",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ }
+]

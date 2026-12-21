@@ -1,0 +1,289 @@
+package server_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	ddb "github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+
+	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/engine"
+	"github.com/qneyrat/dynafdb/internal/fdbx/fdbtest"
+	"github.com/qneyrat/dynafdb/internal/server"
+)
+
+type txnCase struct {
+	Name     string          `json:"name"`
+	Op       string          `json:"op"`
+	Request  json.RawMessage `json:"request"`
+	Raw      *string         `json:"raw"`
+	Status   int             `json:"status"`
+	Response json.RawMessage `json:"response"`
+	Quirk    string          `json:"quirk"`
+}
+
+// expandRepeat turns {"__repeat__": [c, n]} back into the long string.
+func expandRepeat(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		if r, ok := x["__repeat__"].([]any); ok && len(x) == 1 {
+			return strings.Repeat(r[0].(string), int(r[1].(float64)))
+		}
+		for k, e := range x {
+			x[k] = expandRepeat(e)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = expandRepeat(e)
+		}
+	}
+	return v
+}
+
+func newHTTP(t *testing.T) string {
+	t.Helper()
+	ctx := context.Background()
+	db := fdbtest.Open(t)
+	cat, err := catalog.New(ctx, db, catalog.Config{Region: "ddblocal", Account: "000000000000"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := server.New(server.Config{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, cat, engine.New(cat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hs := httptest.NewServer(srv)
+	t.Cleanup(hs.Close)
+	return hs.URL
+}
+
+func post(t *testing.T, url, op string, body []byte) (int, map[string]any) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/x-amz-json-1.0")
+	req.Header.Set("X-Amz-Target", "DynamoDB_20120810."+op)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	var out map[string]any
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatalf("%s: %v: %s", op, err, b)
+	}
+	return resp.StatusCode, out
+}
+
+// normalize makes a response comparable with DynamoDB Local's: error type
+// without namespace, "message" whatever its case, ConsumedCapacity sorted
+// by table (Local's order is a hash order).
+func normalize(m map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range m {
+		switch k {
+		case "__type":
+			s := v.(string)
+			out[k] = s[strings.LastIndexByte(s, '#')+1:]
+		case "Message", "message":
+			out["message"] = v
+		case "ConsumedCapacity":
+			l, _ := v.([]any)
+			sort.Slice(l, func(i, j int) bool {
+				return l[i].(map[string]any)["TableName"].(string) < l[j].(map[string]any)["TableName"].(string)
+			})
+			out[k] = l
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func createTxnTables(t *testing.T, url string) {
+	t.Helper()
+	for _, body := range []string{
+		`{"TableName":"txn_a","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"BillingMode":"PAY_PER_REQUEST"}`,
+		`{"TableName":"txn_b","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"},{"AttributeName":"sk","KeyType":"RANGE"}],"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"},{"AttributeName":"sk","AttributeType":"N"}],"BillingMode":"PAY_PER_REQUEST"}`,
+		`{"TableName":"txn_l","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"},{"AttributeName":"sk","KeyType":"RANGE"}],"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"},{"AttributeName":"sk","AttributeType":"S"},{"AttributeName":"l","AttributeType":"S"}],"LocalSecondaryIndexes":[{"IndexName":"lix","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"},{"AttributeName":"l","KeyType":"RANGE"}],"Projection":{"ProjectionType":"ALL"}}],"BillingMode":"PAY_PER_REQUEST"}`,
+	} {
+		if st, out := post(t, url, "CreateTable", []byte(body)); st != 200 {
+			t.Fatalf("CreateTable: %d %v", st, out)
+		}
+	}
+}
+
+// quirkAnswers pins our answer (status, normalized body) to the cases
+// where DynamoDB Local answers otherwise (documented in internal/txn/doc.go).
+var quirkAnswers = map[string]string{
+	"bad ReturnValuesOnConditionCheckFailure": "400 {\"__type\":\"ValidationException\",\"message\":\"1 validation error detected: Value 'FOO' at 'transactItems.1.member.put.returnValuesOnConditionCheckFailure' failed to satisfy constraint: Member must satisfy enum value set: [ALL_OLD, NONE]\"}",
+	"bad ReturnConsumedCapacity":              "200 {}",
+	"key update second":                       "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
+	"key update + missing table":              "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Cannot do operations on a non-existent table\"}",
+	"key update + duplicate":                  "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
+	"key update + missing key":                "400 {\"__type\":\"ValidationException\",\"message\":\"One of the required keys was not given a value\"}",
+	"check fails + key update":                "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
+	"capacity kinds":                          "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":14,\"TableName\":\"txn_a\"},{\"CapacityUnits\":10,\"TableName\":\"txn_b\"}]}",
+	"LSI table":                               "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":2,\"Table\":{\"CapacityUnits\":2},\"TableName\":\"txn_a\"},{\"CapacityUnits\":10,\"LocalSecondaryIndexes\":{\"lix\":{\"CapacityUnits\":2}},\"Table\":{\"CapacityUnits\":8},\"TableName\":\"txn_l\"}],\"ItemCollectionMetrics\":{\"txn_l\":[{\"ItemCollectionKey\":{\"pk\":{\"S\":\"a\"}},\"SizeEstimateRangeGB\":[0,1]},{\"ItemCollectionKey\":{\"pk\":{\"S\":\"b\"}},\"SizeEstimateRangeGB\":[0,1]}]}}",
+	"LSI key of the wrong type in an update":  "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Type mismatch for Index Key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
+	"LSI key too large in an update":          "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Size limit exceeded\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
+	"token 5k+5k first":                       "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":20,\"TableName\":\"txn_a\"}]}",
+	"token 5k+5k replay":                      "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":8,\"TableName\":\"txn_a\"}]}",
+	"get missing key attribute":               "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One of the required keys was not given a value\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
+	"get extra key attribute":                 "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The number of conditions on the keys is invalid\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
+	"get key type mismatch":                   "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Type mismatch for key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
+	"get bad key then missing table":          "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One of the required keys was not given a value\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
+	"get bad ReturnConsumedCapacity":          "200 {\"Responses\":[{\"Item\":{\"a\":{\"N\":\"1\"},\"b\":{\"M\":{\"c\":{\"S\":\"x\"}}},\"d\":{\"L\":[{\"N\":\"1\"},{\"N\":\"2\"}]},\"pk\":{\"S\":\"g1\"}}}]}",
+}
+
+// TestOracleTransact replays testdata/oracle_txn.json (recorded on DynamoDB
+// Local by internal/txn/testdata/gen_oracle.py) in order.
+func TestOracleTransact(t *testing.T) {
+	b, err := os.ReadFile("../txn/testdata/oracle_txn.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Cases []txnCase `json:"cases"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		t.Fatal(err)
+	}
+	url := newHTTP(t)
+	createTxnTables(t, url)
+	quirks := 0
+	for _, c := range file.Cases {
+		var body []byte
+		if c.Raw != nil {
+			body = []byte(*c.Raw)
+		} else {
+			var req any
+			if err := json.Unmarshal(c.Request, &req); err != nil {
+				t.Fatal(err)
+			}
+			body, _ = json.Marshal(expandRepeat(req))
+		}
+		st, got := post(t, url, c.Op, body)
+		var want map[string]any
+		_ = json.Unmarshal(c.Response, &want)
+		want = expandRepeat(want).(map[string]any)
+		g, w := normalize(got), normalize(want)
+		if w["__type"] == "IdempotentParameterMismatchException" && w["message"] == "" {
+			// DynamoDB Local sends an empty message; we send the real
+			// service's text.
+			delete(g, "message")
+			delete(w, "message")
+		}
+		same := st == c.Status && reflect.DeepEqual(g, w)
+		if c.Quirk != "" {
+			quirks++
+			gb, _ := json.Marshal(g)
+			if same {
+				t.Errorf("%s: documented quirk %q no longer differs", c.Name, c.Quirk)
+			} else if want, ok := quirkAnswers[c.Name]; !ok || want != fmt.Sprintf("%d %s", st, gb) {
+				t.Errorf("%s (quirk: %s): ours\n%q\nwant\n%q", c.Name, c.Quirk, fmt.Sprintf("%d %s", st, gb), want)
+			}
+			continue
+		}
+		if !same {
+			gb, _ := json.Marshal(g)
+			wb, _ := json.Marshal(w)
+			t.Errorf("%s %s:\n got %d %.600s\nwant %d %.600s", c.Op, c.Name, st, gb, c.Status, wb)
+		}
+	}
+	t.Logf("%d cases, %d documented quirks", len(file.Cases), quirks)
+}
+
+// The AWS SDK fills ClientRequestToken itself and parses
+// TransactionCanceledException's CancellationReasons.
+func TestE2ETransactSDK(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, server.AuthNone)
+	c := e.client
+	_, err := c.CreateTable(ctx, &dynamodb.CreateTableInput{
+		TableName:            aws.String("tx_sdk"),
+		AttributeDefinitions: []ddb.AttributeDefinition{{AttributeName: aws.String("pk"), AttributeType: ddb.ScalarAttributeTypeS}},
+		KeySchema:            []ddb.KeySchemaElement{{AttributeName: aws.String("pk"), KeyType: ddb.KeyTypeHash}},
+		BillingMode:          ddb.BillingModePayPerRequest,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := func(v string) map[string]ddb.AttributeValue { return map[string]ddb.AttributeValue{"pk": s(v)} }
+	out, err := c.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{
+		TransactItems: []ddb.TransactWriteItem{
+			{Put: &ddb.Put{TableName: aws.String("tx_sdk"), Item: map[string]ddb.AttributeValue{"pk": s("a"), "n": n("1")}}},
+			{Update: &ddb.Update{TableName: aws.String("tx_sdk"), Key: k("b"), UpdateExpression: aws.String("ADD n :one"),
+				ExpressionAttributeValues: map[string]ddb.AttributeValue{":one": n("1")}}},
+		},
+		ReturnConsumedCapacity: ddb.ReturnConsumedCapacityTotal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.ConsumedCapacity) != 1 || *out.ConsumedCapacity[0].CapacityUnits != 4 {
+		t.Fatalf("consumed %+v", out.ConsumedCapacity)
+	}
+	_, err = c.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{
+		TransactItems: []ddb.TransactWriteItem{
+			{ConditionCheck: &ddb.ConditionCheck{TableName: aws.String("tx_sdk"), Key: k("a"), ConditionExpression: aws.String("n = :two"),
+				ExpressionAttributeValues: map[string]ddb.AttributeValue{":two": n("2")}, ReturnValuesOnConditionCheckFailure: ddb.ReturnValuesOnConditionCheckFailureAllOld}},
+			{Delete: &ddb.Delete{TableName: aws.String("tx_sdk"), Key: k("b")}},
+		},
+	})
+	var tce *ddb.TransactionCanceledException
+	if !errors.As(err, &tce) {
+		t.Fatalf("got %v", err)
+	}
+	if len(tce.CancellationReasons) != 2 || aws.ToString(tce.CancellationReasons[0].Code) != "ConditionalCheckFailed" ||
+		aws.ToString(tce.CancellationReasons[1].Code) != "None" || tce.CancellationReasons[0].Item["n"].(*ddb.AttributeValueMemberN).Value != "1" {
+		t.Fatalf("reasons %+v", tce.CancellationReasons)
+	}
+	g, err := c.TransactGetItems(ctx, &dynamodb.TransactGetItemsInput{TransactItems: []ddb.TransactGetItem{
+		{Get: &ddb.Get{TableName: aws.String("tx_sdk"), Key: k("a"), ProjectionExpression: aws.String("n")}},
+		{Get: &ddb.Get{TableName: aws.String("tx_sdk"), Key: k("b")}},
+		{Get: &ddb.Get{TableName: aws.String("tx_sdk"), Key: k("zz")}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Responses) != 3 || len(g.Responses[0].Item) != 1 || g.Responses[1].Item["n"].(*ddb.AttributeValueMemberN).Value != "1" || g.Responses[2].Item != nil {
+		t.Fatalf("responses %+v", g.Responses)
+	}
+	// Same explicit token, other content.
+	tok := aws.String("sdk-token")
+	in := &dynamodb.TransactWriteItemsInput{ClientRequestToken: tok, TransactItems: []ddb.TransactWriteItem{
+		{Update: &ddb.Update{TableName: aws.String("tx_sdk"), Key: k("b"), UpdateExpression: aws.String("ADD n :one"), ExpressionAttributeValues: map[string]ddb.AttributeValue{":one": n("1")}}}}}
+	for i := 0; i < 2; i++ {
+		if _, err := c.TransactWriteItems(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in.TransactItems[0].Update.ExpressionAttributeValues[":one"] = n("5")
+	_, err = c.TransactWriteItems(ctx, in)
+	var ipm *ddb.IdempotentParameterMismatchException
+	if !errors.As(err, &ipm) {
+		t.Fatalf("got %v", err)
+	}
+	gi, err := c.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String("tx_sdk"), Key: k("b")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := gi.Item["n"].(*ddb.AttributeValueMemberN).Value; v != "2" {
+		t.Fatalf("n = %s, want 2", v)
+	}
+}

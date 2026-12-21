@@ -481,3 +481,60 @@ func (u *Update) ReturnedAttributes(item types.Item) types.Item {
 	}
 	return out
 }
+
+// StatementSize is the size DynamoDB gives an UpdateExpression, held to
+// types.MaxItemSize independently of the finished item (types.MsgUpdateItemTooLarge,
+// checked before the item is read): for each SET and ADD action, each distinct
+// attribute name of its target path (a name repeated in one path counts once, a list
+// index nothing), plus the size of each value placeholder the action uses, once per
+// use. REMOVE and DELETE actions, path operands and functions count nothing. Measured
+// against Amazon DynamoDB by the ExtendDB suite (tests/test_item_size_at_limit.py),
+// identical on DynamoDB Local.
+func (u *Update) StatementSize() int {
+	n := 0
+	for _, a := range u.Actions {
+		if a.Kind != ActionSet && a.Kind != ActionAdd {
+			continue
+		}
+		n += PathNamesSize(a.Path)
+		n += valuesSize(a.Value)
+	}
+	return n
+}
+
+// PathNamesSize is the total length of the distinct names of p.
+func PathNamesSize(p Path) int {
+	n := 0
+	for i, e := range p {
+		if e.IsIndex {
+			continue
+		}
+		seen := false
+		for _, f := range p[:i] {
+			if !f.IsIndex && f.Name == e.Name {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			n += len(e.Name)
+		}
+	}
+	return n
+}
+
+func valuesSize(o Operand) int {
+	switch o := o.(type) {
+	case *ValueOperand:
+		return types.ValueSize(o.Value)
+	case *FuncOperand:
+		n := 0
+		for _, a := range o.Args {
+			n += valuesSize(a)
+		}
+		return n
+	case *ArithOperand:
+		return valuesSize(o.Left) + valuesSize(o.Right)
+	}
+	return 0
+}

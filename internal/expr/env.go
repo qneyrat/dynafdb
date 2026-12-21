@@ -87,19 +87,34 @@ func (e *Env) CheckUnused() error {
 }
 
 // Validate checks the placeholder maps themselves (before any expression is parsed):
-// non-empty when present, keys of the form #[A-Za-z0-9_]+ and :[A-Za-z0-9_]+, and
+// non-empty when present, keys of at most MaxPlaceholderKey bytes, then of the form #[A-Za-z0-9_]+ and :[A-Za-z0-9_]+, and
 // non-empty attribute names. Attribute values must be validated by the caller.
 func (e *Env) Validate() error {
+	if err := e.ValidateKeys(); err != nil {
+		return err
+	}
+	for _, k := range javaOrder(e.nameKeys()) {
+		if e.Names[k] == "" {
+			return errorf("ExpressionAttributeNames contains invalid value: Empty attribute name for key %s", k)
+		}
+	}
+	return nil
+}
+
+// ValidateKeys is the part of Validate that DynamoDB runs before it
+// validates attribute values: the maps are not empty, and their keys are
+// not too long and well formed. Empty attribute names are checked later.
+func (e *Env) ValidateKeys() error {
 	if e.Names != nil {
 		if len(e.Names) == 0 {
 			return errorf("ExpressionAttributeNames must not be empty")
 		}
+		if err := checkKeyLengths("ExpressionAttributeNames", e.nameKeys()); err != nil {
+			return err
+		}
 		for _, k := range javaOrder(e.nameKeys()) {
 			if !validPlaceholder(k, '#') {
 				return errorf("ExpressionAttributeNames contains invalid key: Syntax error; key: \"%s\"", k)
-			}
-			if e.Names[k] == "" {
-				return errorf("ExpressionAttributeNames contains invalid value: Empty attribute name for key %s", k)
 			}
 		}
 	}
@@ -107,10 +122,29 @@ func (e *Env) Validate() error {
 		if len(e.Values) == 0 {
 			return errorf("ExpressionAttributeValues must not be empty")
 		}
+		if err := checkKeyLengths("ExpressionAttributeValues", e.valueKeys()); err != nil {
+			return err
+		}
 		for _, k := range javaOrder(e.valueKeys()) {
 			if !validPlaceholder(k, ':') {
 				return errorf("ExpressionAttributeValues contains invalid key: Syntax error; key: \"%s\"", k)
 			}
+		}
+	}
+	return nil
+}
+
+// MaxPlaceholderKey is the longest ExpressionAttributeNames or
+// ExpressionAttributeValues key, in bytes (Amazon DynamoDB, measured by the
+// ExtendDB suite; same on DynamoDB Local).
+const MaxPlaceholderKey = 255
+
+// checkKeyLengths refuses a key over MaxPlaceholderKey bytes, before any
+// other check of the keys.
+func checkKeyLengths(member string, keys []string) error {
+	for _, k := range javaOrder(keys) {
+		if len(k) > MaxPlaceholderKey {
+			return errorf("%s contains invalid key: The expression attribute map contains a key that is too long; size of key: %d", member, len(k))
 		}
 	}
 	return nil
@@ -191,4 +225,51 @@ func javaOrder(keys []string) []string {
 		return javaSpread(javaStringHash(out[i]))&mask < javaSpread(javaStringHash(out[j]))&mask
 	})
 	return out
+}
+
+// Size limits measured on Amazon DynamoDB by the ExtendDB suite
+// (tests/test_expression_size_limit.py); DynamoDB Local applies them to
+// Query and Scan with the same messages.
+const (
+	// MaxValuesSize bounds ExpressionAttributeValues sized as an item whose
+	// attribute names are the placeholders (ValuesSize).
+	MaxValuesSize = 2 << 20
+	// MaxResolvedSize bounds an expression with its placeholders resolved
+	// (ResolvedSize).
+	MaxResolvedSize = 1 << 20
+)
+
+// ValuesSize is the size of ExpressionAttributeValues as an item: each
+// placeholder's length plus the size of its value.
+func (e *Env) ValuesSize() int {
+	n := 0
+	for k, v := range e.Values {
+		n += len(k) + types.ValueSize(v)
+	}
+	return n
+}
+
+// ResolvedSize is the size of an expression with its placeholders resolved:
+// its text, plus for each occurrence of a #name the attribute name it stands
+// for and for each occurrence of a :value the size of the value.
+func (e *Env) ResolvedSize(text string) int {
+	n := len(text)
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if c != '#' && c != ':' {
+			continue
+		}
+		j := i + 1
+		for j < len(text) && isWord(text[j]) {
+			j++
+		}
+		k := text[i:j]
+		if c == '#' {
+			n += len(e.Names[k])
+		} else if v, ok := e.Values[k]; ok {
+			n += types.ValueSize(v)
+		}
+		i = j - 1
+	}
+	return n
 }

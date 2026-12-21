@@ -8,6 +8,8 @@ import (
 	"errors"
 	"slices"
 	"unicode/utf8"
+
+	"github.com/qneyrat/dynafdb/internal/number"
 )
 
 var errInvalidAV = errors.New("types: cannot encode an AV of KindInvalid")
@@ -41,9 +43,9 @@ func AppendJSON(dst []byte, a AV) ([]byte, error) {
 	case KindB:
 		dst = appendBase64(dst, a.B)
 	case KindSS, KindNS:
-		v := a.SS
+		v := byteOrder(a.SS)
 		if a.Kind == KindNS {
-			v = a.NS
+			v = numericOrder(a.NS)
 		}
 		dst = append(dst, '[')
 		for i, s := range v {
@@ -89,6 +91,53 @@ func AppendJSON(dst []byte, a AV) ([]byte, error) {
 		return nil, errInvalidAV
 	}
 	return append(dst, '}'), nil
+}
+
+// numericOrder returns the members of a number set in ascending numeric
+// order (exact decimal comparison), as DynamoDB lists them in every item it
+// returns (measured on Amazon DynamoDB by the ExtendDB suite,
+// tests/test_number_set_order.py; DynamoDB Local does the same). The set
+// itself is not changed. A member that does not parse keeps its place
+// relative to the others (stable sort, such members compare equal).
+func numericOrder(ns []string) []string {
+	if len(ns) < 2 {
+		return ns
+	}
+	ds := make([]number.Decimal, len(ns))
+	sorted := true
+	for i, s := range ns {
+		ds[i], _ = number.Parse(s)
+		if i > 0 && sorted && ds[i-1].Cmp(ds[i]) > 0 {
+			sorted = false
+		}
+	}
+	if sorted {
+		return ns
+	}
+	idx := make([]int, len(ns))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortStableFunc(idx, func(a, b int) int { return ds[a].Cmp(ds[b]) })
+	out := make([]string, len(ns))
+	for i, j := range idx {
+		out[i] = ns[j]
+	}
+	return out
+}
+
+// byteOrder returns the members of a string set sorted by their bytes
+// (UTF-8, that is code point order), as DynamoDB lists them (measured on
+// Amazon DynamoDB by the ExtendDB suite, same on DynamoDB Local). The set
+// itself is not changed. Binary sets keep their order: DynamoDB Local sorts
+// them by signed bytes (Java), unverified on the real service.
+func byteOrder(set []string) []string {
+	if slices.IsSorted(set) {
+		return set
+	}
+	out := slices.Clone(set)
+	slices.Sort(out)
+	return out
 }
 
 func appendMap[M ~map[string]AV](dst []byte, m M) ([]byte, error) {

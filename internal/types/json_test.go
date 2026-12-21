@@ -23,7 +23,7 @@ func TestMarshalFormat(t *testing.T) {
 		{N("-1.5"), `{"N":"-1.5"}`},
 		{B([]byte{1, 2, 3}), `{"B":"AQID"}`},
 		{B(nil), `{"B":""}`},
-		{SS("b", "a"), `{"SS":["b","a"]}`},
+		{SS("b", "a"), `{"SS":["a","b"]}`}, // sets are written sorted
 		{NS("1", "2"), `{"NS":["1","2"]}`},
 		{BS([]byte{1}, nil), `{"BS":["AQ==",""]}`},
 		{Bool(false), `{"BOOL":false}`},

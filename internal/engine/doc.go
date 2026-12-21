@@ -1,0 +1,230 @@
+// Package engine executes DynamoDB item operations on FoundationDB: the
+// write path (plan §4.3) and the read path (§4.4) of single items, and the
+// building blocks Query, Scan, batches and transactions reuse.
+//
+// # Storage
+//
+// An item is stored under keys.ItemKey(T, ks, key, chunk): its encoding
+// (types.EncodeItem) is cut into keys.ChunkSize pieces, so items up to
+// 400 KB fit (an FDB value holds 100 000 bytes). ReadItem reads one item
+// with a single range read of keys.ItemRange (never PrefixRange: see
+// package keys). Writing an item clears its whole range then sets its
+// chunks, so a shrinking item leaves nothing behind. ReadItems issues the
+// reads of several items before waiting for any (BatchGetItem, GSI
+// pointers).
+//
+// ScanItems reads a raw key range of the item space (from
+// keys.PartitionRange, keys.SortKeyRange, keys.SegmentRange...) forward or
+// backward, reassembles chunked items, and stops on an item count, a byte
+// budget (DynamoDB's 1 MB page, counted before filters) or the callback,
+// never inside an item; ScanResult gives the range to resume from. It is
+// the table half of Query and Scan. ScanIndex is the index half: same
+// options and result, over the entries of an LSI or a GSI (decoded with
+// keys.DecodeLSIKey, keys.DecodeGSIKey), with the base items fetched in the
+// same transaction by parallel reads (decision D6: entries are pointers;
+// the caller applies the projection).
+//
+// # Write path in three phases
+//
+// Every item write goes through the same functions, so TransactWriteItems
+// can run up to 100 of them in one FDB transaction:
+//
+//  1. Prepare (PreparePut, PrepareUpdate, PrepareDelete): pure
+//     validation against a table descriptor, in DynamoDB's order
+//     (ReturnValues, ReturnValuesOnConditionCheckFailure, item or key,
+//     size, legacy/expression mixing, placeholders, expressions, unused
+//     placeholders, nested key paths). It returns a *WriteOp and no FDB
+//     access happens. A ConditionCheck is a WriteOp of kind WriteCheck
+//     with a Cond.
+//  2. Check(ctx, tx, op): in the transaction, re-read the table
+//     descriptor (a table deleted and recreated under the same name is
+//     refused), read the current item with a normal read (conflict on
+//     concurrent writers), evaluate the condition and compute the new item
+//     (UpdateExpression applied). A false condition is not an error:
+//     Checked.Failed is set and the old item is in Checked.Old, so a
+//     transaction can build its CancellationReasons.
+//  3. Apply(ctx, tx, checked): write or clear the chunks, charge the
+//     table's write units (capacity.ReplaceUnits / WriteUnits), call the
+//     mutation hooks, compute the ReturnValues attributes. The returned
+//     capacity.Consumed is not reported yet: a transaction doubles it
+//     (Scale) and adds up several items (capacity.Tally).
+//
+// Write(ctx, origin, op) chains Check and Apply in its own transaction;
+// PutItem, UpdateItem and DeleteItem are Prepare + Write + response.
+// A transaction does instead:
+//
+//	ops := prepare every action (validation errors first, no reads)
+//	fdbx.Run(ctx, e.DB, func(tr fdb.Transaction) (R, error) {
+//		tx := engine.NewTx(tr, origin, now)      // one per attempt
+//		checked := for each op: e.Check(ctx, tx, op)
+//		if any checked.Failed: return the cancellation reasons (no commit)
+//		for each: e.Apply(ctx, tx, checked)
+//	})
+//
+// with its own idempotency (ClientRequestToken, keys.TokenKey).
+//
+// # Idempotency (decision D11)
+//
+// Write uses fdbx.RunIdempotent unless the write is idempotent
+// (WriteOp.Idempotent: an unconditional Put or Delete returning nothing).
+// The marker is keys.MarkerKey(T, markerID), markerID a UUID chosen once
+// per Write before the retry loop; it stores the response
+// (ConsumedCapacity as JSON, Attributes in the item codec) after
+// fdbx.MarkerValue's 8-byte timestamp, in several FDB values when the
+// response carries a large item. After commit_unknown_result the
+// stored response is returned and the write is not applied twice.
+// MarkerGCHandler (job KindMarkerGC, scheduled every MarkerGCEvery by the
+// items feature) clears the markers older than MarkerTTL (10 min), a batch
+// per step, table after table.
+//
+// # Extension point: mutation hooks
+//
+// A MutationHook (Engine.AddHook, in feature order: the built-in stats
+// hook, then indexes, TTL, streams) is called by Apply, in the write
+// transaction, for every item write that changes something (not for a
+// DeleteItem of a missing item), with a *Mutation:
+//
+//	Tx        the attempt: Tx.Tr (fdb.Transaction), Tx.Origin (operation,
+//	          request ID, principal, Service for TTL deletions), Tx.Now,
+//	          Tx.NextRecordIndex() (the 2-byte versionstamp user version,
+//	          unique across all items of the transaction), Tx.Scratch()
+//	Table     the descriptor read in this transaction (indexes, stream, TTL)
+//	Kind      WritePut, WriteUpdate or WriteDelete
+//	Key       primary key
+//	Old, New  item before and after (nil when absent), with their sizes
+//	Consumed  where index units are charged (AddGSI, AddLSI)
+//
+// Hooks run once per attempt and must have no effect outside Tx.Tr. An
+// error aborts the write; a *protocol.Error is sent to the client as is.
+// Old and New may be equal (no-op put or update, or an idempotent put or
+// delete replayed after commit_unknown_result, which may then also report
+// a different ConsumedCapacity): compare them before emitting a stream
+// record.
+// A hook may also implement ItemValidator to reject the new item before
+// any read (PutItem) or right after the update is applied (UpdateItem):
+// secondary index key types and sizes (types.MsgIndexKey*).
+//
+// # Read path
+//
+// GetItem reads with a snapshot read in a read-only transaction:
+// ConsistentRead only changes the capacity charged (FDB always reads the
+// latest committed version). PrepareProjection handles
+// ProjectionExpression and AttributesToGet for every read operation.
+//
+// # Query, Scan and batches (query.go, scan.go, batch.go)
+//
+// Query and Scan validate in DynamoDB Local's order (two different
+// pipelines, pinned by testdata/oracle_read.json, which also replays every
+// pair of errors), then read one page in a read-only snapshot transaction
+// (a new transaction per page, no consistency across pages, as in
+// DynamoDB): ScanItems on the table, ScanIndex on an LSI or GSI. A page
+// stops after Limit items or once the items read reach PageBytes (1 MB,
+// counted before the filter on the index entry sizes for an index; the
+// item that crosses it is returned). LastEvaluatedKey is the key of the
+// last item read (table key, plus the index key on an index); a page cut
+// by 1 MB has one only when a key follows in the range; a page cut by
+// Limit has one, except on a table Query when no later key can satisfy the
+// key condition: a table without sort key, or a last sort key equal to the
+// far inclusive bound in the scan direction (=; <= and the BETWEEN upper
+// bound forward; >= and the BETWEEN lower bound in reverse). A start key
+// at that bound is refused (range key predicate). Rule measured on Amazon
+// DynamoDB by the ExtendDB suite (tests/python/test_query_start_key_range.py),
+// and DynamoDB Local follows it except for =. An index page also stops after 8 MB of base items read
+// (indexFetchBytes: KEYS_ONLY entries may point to far more data than one
+// transaction should read), with a LastEvaluatedKey. ExclusiveStartKey is checked against the key schema (and, for
+// Query, the key condition; for a parallel Scan, the segment) and narrows
+// the range. Read capacity is ReadUnits of the summed sizes, rounded once
+// (0 when nothing was read): the table, or the index for an index read
+// (projected entry sizes), plus per-item fetches charged to the table when
+// an LSI read returns attributes it does not project. KeyOp is converted
+// to keys.SortOp by an explicit switch (sortOp). Parallel Scan segments
+// are keys.SpaceSegmentRange of the hashed space: they do not hold the
+// same items as DynamoDB's segments, only the union is comparable.
+//
+// Index reads resolve IndexName like package index (index.Lookup: a
+// CREATING GSI is "Cannot read from backfilling global secondary index",
+// unverified wording) and reproduce index.CheckRead's checks inline:
+// package index imports engine, so engine cannot call it.
+//
+// BatchGetItem validates every table and key before reading, reads every
+// key in one snapshot transaction (parallel reads) and stops before 16 MB
+// of whole items (BatchGetBytes, projection or not, as DynamoDB Local):
+// the other keys go to UnprocessedKeys with their table's parameters.
+// BatchWriteItem validates every request (PreparePut, PrepareDelete,
+// duplicates) before writing, then applies them with Check and Apply in
+// transactions of at most 2 MB of items (hooks add stream images and index
+// entries); a transaction too large is split in two. A transaction that
+// fails while another committed leaves its requests in UnprocessedItems;
+// when none committed the error is returned, except contention (conflicts
+// until the timeout, the timeout, a read version too old): those requests
+// are unprocessed too, never a 500. Puts and deletes are idempotent: no
+// marker.
+//
+// # Legacy parameters
+//
+// Expected with ConditionalOperator, AttributeUpdates and AttributesToGet
+// are translated into expression trees (legacy.go), checked against
+// DynamoDB Local's messages. Differences: an AttributeUpdates entry
+// without Action is a PUT (the documented default; DynamoDB Local ignores
+// it), and ADD on a list appends through list_append.
+//
+// # Rules from the external suites (test/conformance)
+//
+// Measured on Amazon DynamoDB by the ExtendDB suite and checked on DynamoDB
+// Local (TestConf* in conformance_test.go):
+//
+//   - UpdateItem has a statement limit besides the finished item
+//     (expr.Update.StatementSize, legacyStatementSize): MsgUpdateItemTooLarge
+//     right after the UpdateExpression is parsed. An Expected map larger
+//     than an item is MsgItemTooLarge (checkExpectedSize).
+//   - Query key conditions: an empty S or B key value, then a sort key
+//     value over 1024 bytes (a BETWEEN counts its larger bound), after the
+//     key schema checks (checkKeyConditionValues).
+//   - Query and Scan: ExpressionAttributeValues over 2 MiB as an item, then
+//     a FilterExpression over 1 MiB with its placeholders resolved
+//     (expr.Env.ValuesSize, ResolvedSize).
+//   - Nested paths into secondary index keys are refused in conditions and
+//     in UpdateExpression operands ("IndexKey: x", local indexes first).
+//   - Legacy conditions: the first value's type is checked against the
+//     operator, then every value must have that type; CONTAINS and
+//     NOT_CONTAINS take BOOL and NULL; a legacy IN has no value limit; an
+//     empty Expected or filter is none; ConditionalOperator is named in the
+//     mixing message.
+//   - BatchGetItem: ExpressionAttributeNames without ProjectionExpression,
+//     then projections mixed across tables, come before every other check.
+//   - Before an invalid attribute value is reported (PrecheckItem,
+//     PrecheckQuery, PrecheckScan): mixed parameters, placeholder maps
+//     without an expression, the placeholder keys (expr.Env.ValidateKeys);
+//     empty attribute names come after the values.
+//
+// # Tests
+//
+// testdata/gen_oracle.py records 119 item requests on DynamoDB Local
+// (validation order and messages, ReturnValues, capacity, condition
+// failures with ALL_OLD, legacy parameters); oracle_test.go replays them
+// in order through the engine. engine_test.go covers chunking (400 KB
+// items, shrinking, deletion), idempotency under injected
+// commit_unknown_result, concurrent ADDs, hooks and ScanItems.
+//
+// # Differences with DynamoDB Local
+//
+//   - DynamoDB Local returns ConsumedCapacity for a DeleteItem of a
+//     missing item even when it was not requested; we do not.
+//   - Query and Scan: a page stopped by Limit on the last item of the
+//     range has a LastEvaluatedKey (the next page is empty), except at the
+//     far bound of a table Query (above). With "sk = :v" and Limit 1,
+//     DynamoDB Local returns one; Amazon DynamoDB does not, nor do we.
+//   - DynamoDB Local charges a Scan on an index on whole item sizes and a
+//     fetch for any ProjectionExpression on an LSI that does not project
+//     ALL; we charge the projected entries, and fetch only for attributes
+//     the LSI does not project.
+//   - DynamoDB Local answers 500 to KeyConditions with NE, CONTAINS or
+//     NOT_CONTAINS on the sort key and to an invalid ConditionalOperator
+//     with two or more QueryFilter conditions; we answer
+//     ValidationExceptions.
+//   - An ExclusiveStartKey of the wrong type is "Type mismatch for attribute
+//     to update", DynamoDB Local's wording (kept).
+//   - A missing table is "Cannot do operations on a non-existent table"
+//     (DynamoDB Local); the real service says "Requested resource not
+//     found" (catalog.MsgTableNotFound is the single place to change).
+package engine

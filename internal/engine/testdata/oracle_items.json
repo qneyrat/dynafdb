@@ -1,0 +1,3701 @@
+[
+ {
+  "message": "Item to put in PutItem cannot be null",
+  "n": 0,
+  "op": "PutItem",
+  "request": {
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One of the required keys was not given a value",
+  "n": 1,
+  "op": "PutItem",
+  "request": {
+   "Item": {},
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 2,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnValues": "UPDATED_NEW",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 3,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 4,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnValues": "FOO",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 5,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnConsumedCapacity": "TOTAL",
+   "ReturnValues": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "ConsumedCapacity": {
+    "CapacityUnits": 1.0,
+    "TableName": "probe_item"
+   }
+  },
+  "status": 200
+ },
+ {
+  "n": 6,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnConsumedCapacity": "FOO",
+   "ReturnValues": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "1 validation error detected: Value 'FOO' at 'returnValuesOnConditionCheckFailure' failed to satisfy constraint: Member must satisfy enum value set: [ALL_OLD, NONE]",
+  "n": 7,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnValuesOnConditionCheckFailure": "FOO",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "item": {
+   "pk": {
+    "S": "a"
+   },
+   "s": {
+    "S": "x"
+   },
+   "sk": {
+    "N": "1"
+   },
+   "v": {
+    "N": "5"
+   }
+  },
+  "message": "The conditional request failed",
+  "n": 8,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "attribute_not_exists(pk)",
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "message": "The conditional request failed",
+  "n": 9,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "attribute_not_exists(pk)",
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "item": {
+   "pk": {
+    "S": "a"
+   },
+   "s": {
+    "S": "x"
+   },
+   "sk": {
+    "N": "1"
+   },
+   "v": {
+    "N": "5"
+   }
+  },
+  "message": "The conditional request failed",
+  "n": 10,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "attribute_not_exists(pk)",
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnConsumedCapacity": "TOTAL",
+   "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "message": "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: {Expected} Expression parameters: {ConditionExpression}",
+  "n": 11,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "v = :v",
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeValues can only be specified when using expressions: ConditionExpression is null",
+  "n": 12,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeValues can only be specified when using expressions: ConditionExpression is null",
+  "n": 13,
+  "op": "PutItem",
+  "request": {
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeNames can only be specified when using expressions",
+  "n": 14,
+  "op": "PutItem",
+  "request": {
+   "ExpressionAttributeNames": {
+    "#v": "v"
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid ConditionExpression: The expression can not be empty;",
+  "n": 15,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "",
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 16,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "The conditional request failed",
+  "n": 17,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "6"
+     }
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "n": 18,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "zz": {
+     "Exists": false
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "n": 19,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "1"
+      }
+     ],
+     "ComparisonOperator": "GT"
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Value must be provided when Exists is true for Attribute: v",
+  "n": 20,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Exists": true
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ConditionalOperator cannot be used without Filter or Expected",
+  "n": 21,
+  "op": "PutItem",
+  "request": {
+   "ConditionalOperator": "OR",
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Item size has exceeded the maximum allowed size",
+  "n": 22,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "big": {
+     "S": {
+      "__repeat__": [
+       "x",
+       409600
+      ]
+     }
+    },
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One of the required keys was not given a value",
+  "n": 23,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Type mismatch for key",
+  "n": 24,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "N": "1"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot have null key for GetItem, DeleteItem, or UpdateItem",
+  "n": 25,
+  "op": "GetItem",
+  "request": {
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of conditions on the keys is invalid",
+  "n": 26,
+  "op": "GetItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of conditions on the keys is invalid",
+  "n": 27,
+  "op": "GetItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "x": {
+     "S": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: {AttributesToGet} Expression parameters: {ProjectionExpression}",
+  "n": 28,
+  "op": "GetItem",
+  "request": {
+   "AttributesToGet": [
+    "v"
+   ],
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ProjectionExpression": "v, s",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 29,
+  "op": "GetItem",
+  "request": {
+   "AttributesToGet": [
+    "v"
+   ],
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Item": {
+    "v": {
+     "N": "5"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "n": 30,
+  "op": "GetItem",
+  "request": {
+   "AttributesToGet": [],
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Cannot have two attributes with the same name",
+  "n": 31,
+  "op": "GetItem",
+  "request": {
+   "AttributesToGet": [
+    "v",
+    "v"
+   ],
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Value provided in ExpressionAttributeNames unused in expressions: keys: {#b}",
+  "n": 32,
+  "op": "GetItem",
+  "request": {
+   "ExpressionAttributeNames": {
+    "#a": "v",
+    "#b": "s"
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ProjectionExpression": "#a",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeNames can only be specified when using expressions",
+  "n": 33,
+  "op": "GetItem",
+  "request": {
+   "ExpressionAttributeNames": {
+    "#a": "v"
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 34,
+  "op": "GetItem",
+  "request": {
+   "ConsistentRead": true,
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnConsumedCapacity": "INDEXES",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "ConsumedCapacity": {
+    "CapacityUnits": 1.0,
+    "Table": {
+     "CapacityUnits": 1.0
+    },
+    "TableName": "probe_item"
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "n": 35,
+  "op": "GetItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "99"
+    }
+   },
+   "ReturnConsumedCapacity": "TOTAL",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "ConsumedCapacity": {
+    "CapacityUnits": 0.5,
+    "TableName": "probe_item"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 36,
+  "op": "DeleteItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 37,
+  "op": "DeleteItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "UPDATED_OLD",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 38,
+  "op": "UpdateItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "FOO",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: {AttributeUpdates} Expression parameters: {UpdateExpression}",
+  "n": 39,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "v": {
+     "Action": "PUT",
+     "Value": {
+      "N": "1"
+     }
+    }
+   },
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item",
+   "UpdateExpression": "SET v = :v"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 40,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "v": {
+     "Action": "ADD",
+     "Value": {
+      "N": "1"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "UPDATED_NEW",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "v": {
+     "N": "6"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key",
+  "n": 41,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "pk": {
+     "Action": "PUT",
+     "Value": {
+      "S": "b"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 42,
+  "op": "UpdateItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "2"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "2"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "The conditional request failed",
+  "n": 43,
+  "op": "UpdateItem",
+  "request": {
+   "ConditionExpression": "attribute_exists(pk)",
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "3"
+    }
+   },
+   "TableName": "probe_item",
+   "UpdateExpression": "SET v = :v"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "n": 44,
+  "op": "UpdateItem",
+  "request": {
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnConsumedCapacity": "TOTAL",
+   "ReturnValues": "UPDATED_OLD",
+   "TableName": "probe_item",
+   "UpdateExpression": "SET v = v + :v"
+  },
+  "response": {
+   "Attributes": {
+    "v": {
+     "N": "6"
+    }
+   },
+   "ConsumedCapacity": {
+    "CapacityUnits": 1.0,
+    "TableName": "probe_item"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key",
+  "n": 45,
+  "op": "UpdateItem",
+  "request": {
+   "ExpressionAttributeValues": {
+    ":v": {
+     "S": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item",
+   "UpdateExpression": "SET pk = :v"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 46,
+  "op": "UpdateItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_OLD",
+   "TableName": "probe_item",
+   "UpdateExpression": "REMOVE v"
+  },
+  "response": {
+   "Attributes": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "11"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "n": 47,
+  "op": "DeleteItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "77"
+    }
+   },
+   "ReturnConsumedCapacity": "TOTAL",
+   "ReturnValues": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "ConsumedCapacity": {
+    "CapacityUnits": 1.0,
+    "TableName": "probe_item"
+   }
+  },
+  "status": 200
+ },
+ {
+  "item": {
+   "pk": {
+    "S": "a"
+   },
+   "s": {
+    "S": "x"
+   },
+   "sk": {
+    "N": "1"
+   }
+  },
+  "message": "The conditional request failed",
+  "n": 48,
+  "op": "DeleteItem",
+  "request": {
+   "ConditionExpression": "v = :x",
+   "ExpressionAttributeValues": {
+    ":x": {
+     "N": "0"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_OLD",
+   "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "n": 49,
+  "op": "DeleteItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnConsumedCapacity": "TOTAL",
+   "ReturnValues": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ConsumedCapacity": {
+    "CapacityUnits": 1.0,
+    "TableName": "probe_item"
+   }
+  },
+  "status": 200
+ },
+ {
+  "n": 50,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnItemCollectionMetrics": "SIZE",
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "n": 51,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "x"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "ReturnItemCollectionMetrics": "FOO",
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One of the required keys was not given a value",
+  "n": 52,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "a =",
+   "Item": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One of the required keys was not given a value",
+  "n": 53,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "a = :v",
+   "Item": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 54,
+  "op": "PutItem",
+  "request": {
+   "ReturnValues": "FOO",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Item to put in PutItem cannot be null",
+  "n": 55,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "a =",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Return values set to invalid value",
+  "n": 56,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "ReturnValues": "FOO",
+   "ReturnValuesOnConditionCheckFailure": "FOO",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Item size has exceeded the maximum allowed size",
+  "n": 57,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "a =",
+   "Item": {
+    "big": {
+     "S": {
+      "__repeat__": [
+       "x",
+       409600
+      ]
+     }
+    },
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: {Expected} Expression parameters: {ConditionExpression}",
+  "n": 58,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "a = :v",
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeNames can only be specified when using expressions",
+  "n": 59,
+  "op": "PutItem",
+  "request": {
+   "ExpressionAttributeNames": {
+    "#v": "v"
+   },
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key attributes must be scalars; list random access '[]' and map lookup '.' are not allowed: Key: pk",
+  "n": 60,
+  "op": "PutItem",
+  "request": {
+   "ConditionExpression": "pk.x = :v",
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 61,
+  "op": "PutItem",
+  "request": {
+   "ExpressionAttributeNames": {},
+   "Item": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "Invalid ProjectionExpression: Syntax error; token: \"<EOF>\", near: \",\"",
+  "n": 62,
+  "op": "GetItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "ProjectionExpression": "a,",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid ProjectionExpression: Syntax error; token: \"<EOF>\", near: \",\"",
+  "n": 63,
+  "op": "GetItem",
+  "request": {
+   "ProjectionExpression": "a,",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key attributes must be scalars; list random access '[]' and map lookup '.' are not allowed: Key: pk",
+  "n": 64,
+  "op": "GetItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ProjectionExpression": "pk.x",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 65,
+  "op": "GetItem",
+  "request": {
+   "ConsistentRead": false,
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ProjectionExpression": "zz",
+   "ReturnConsumedCapacity": "TOTAL",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "ConsumedCapacity": {
+    "CapacityUnits": 0.5,
+    "TableName": "probe_item"
+   },
+   "Item": {}
+  },
+  "status": 200
+ },
+ {
+  "message": "ExpressionAttributeValues can only be specified when using expressions: UpdateExpression and ConditionExpression are null",
+  "n": 66,
+  "op": "UpdateItem",
+  "request": {
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Value provided in ExpressionAttributeValues unused in expressions: keys: {:v}",
+  "n": 67,
+  "op": "UpdateItem",
+  "request": {
+   "ConditionExpression": "attribute_exists(pk)",
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeNames can only be specified when using expressions",
+  "n": 68,
+  "op": "UpdateItem",
+  "request": {
+   "ExpressionAttributeNames": {
+    "#a": "x"
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of conditions on the keys is invalid",
+  "n": 69,
+  "op": "UpdateItem",
+  "request": {
+   "Key": {
+    "pk": {
+     "S": "a"
+    }
+   },
+   "TableName": "probe_item",
+   "UpdateExpression": "SET a ="
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot have null key for GetItem, DeleteItem, or UpdateItem",
+  "n": 70,
+  "op": "UpdateItem",
+  "request": {
+   "TableName": "probe_item",
+   "UpdateExpression": "SET a = :v"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Item size to update has exceeded the maximum allowed size",
+  "n": 71,
+  "op": "UpdateItem",
+  "request": {
+   "ExpressionAttributeValues": {
+    ":v": {
+     "S": {
+      "__repeat__": [
+       "x",
+       300000
+      ]
+     }
+    },
+    ":w": {
+     "S": {
+      "__repeat__": [
+       "x",
+       300000
+      ]
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item",
+   "UpdateExpression": "SET a = :v, b = :w"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Cannot have null key for GetItem, DeleteItem, or UpdateItem",
+  "n": 72,
+  "op": "DeleteItem",
+  "request": {
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "ExpressionAttributeValues can only be specified when using expressions: ConditionExpression is null",
+  "n": 73,
+  "op": "DeleteItem",
+  "request": {
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: {Expected} Expression parameters: {ConditionExpression}",
+  "n": 74,
+  "op": "DeleteItem",
+  "request": {
+   "ConditionExpression": "attribute_exists(pk)",
+   "Expected": {
+    "v": {
+     "Exists": false
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: {AttributeUpdates, Expected} Expression parameters: {UpdateExpression, ConditionExpression}",
+  "n": 75,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "x": {
+     "Action": "DELETE"
+    }
+   },
+   "ConditionExpression": "attribute_exists(pk)",
+   "Expected": {
+    "v": {
+     "Exists": false
+    }
+   },
+   "ExpressionAttributeValues": {
+    ":v": {
+     "N": "5"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item",
+   "UpdateExpression": "SET a = :v"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 76,
+  "op": "PutItem",
+  "request": {
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Value cannot be used when Exists is false for Attribute: v",
+  "n": 77,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Exists": false,
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 78,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Exists": true,
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Value or AttributeValueList must be used with ComparisonOperator: EQ for Attribute: v",
+  "n": 79,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "ComparisonOperator": "EQ"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Invalid number of argument(s) for the EQ ComparisonOperator",
+  "n": 80,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "5"
+      },
+      {
+       "N": "6"
+      }
+     ],
+     "ComparisonOperator": "EQ"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Value and AttributeValueList cannot be used together for Attribute: v",
+  "n": 81,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "5"
+      }
+     ],
+     "ComparisonOperator": "EQ",
+     "Value": {
+      "N": "5"
+     }
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Exists and ComparisonOperator cannot be used together for Attribute: v",
+  "n": 82,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "5"
+      }
+     ],
+     "ComparisonOperator": "EQ",
+     "Exists": true
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Invalid number of argument(s) for the NULL ComparisonOperator",
+  "n": 83,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "5"
+      }
+     ],
+     "ComparisonOperator": "NULL"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 84,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "ComparisonOperator": "NOT_NULL"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "n": 85,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "zz": {
+     "ComparisonOperator": "NULL"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Invalid number of argument(s) for the BETWEEN ComparisonOperator",
+  "n": 86,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "1"
+      }
+     ],
+     "ComparisonOperator": "BETWEEN"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 87,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "1"
+      },
+      {
+       "N": "9"
+      }
+     ],
+     "ComparisonOperator": "BETWEEN"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "The BETWEEN condition was provided a range where the lower bound is greater than the upper bound",
+  "n": 88,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "9"
+      },
+      {
+       "N": "1"
+      }
+     ],
+     "ComparisonOperator": "BETWEEN"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 89,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "1"
+      },
+      {
+       "N": "5"
+      }
+     ],
+     "ComparisonOperator": "IN"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Invalid number of argument(s) for the IN ComparisonOperator",
+  "n": 90,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [],
+     "ComparisonOperator": "IN"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: ComparisonOperator LT is not valid for SS AttributeValue type",
+  "n": 91,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "SS": [
+        "a"
+       ]
+      }
+     ],
+     "ComparisonOperator": "LT"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: ComparisonOperator BEGINS_WITH is not valid for N AttributeValue type",
+  "n": 92,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "N": "5"
+      }
+     ],
+     "ComparisonOperator": "BEGINS_WITH"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 93,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "s": {
+     "AttributeValueList": [
+      {
+       "S": "xy"
+      }
+     ],
+     "ComparisonOperator": "BEGINS_WITH"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "n": 94,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "ss": {
+     "AttributeValueList": [
+      {
+       "S": "a"
+      }
+     ],
+     "ComparisonOperator": "CONTAINS"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "The conditional request failed",
+  "n": 95,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "ss": {
+     "AttributeValueList": [
+      {
+       "S": "a"
+      }
+     ],
+     "ComparisonOperator": "NOT_CONTAINS"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "message": "The conditional request failed",
+  "n": 96,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "zz": {
+     "AttributeValueList": [
+      {
+       "S": "a"
+      }
+     ],
+     "ComparisonOperator": "NOT_CONTAINS"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "n": 97,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "zz": {
+     "AttributeValueList": [
+      {
+       "S": "a"
+      }
+     ],
+     "ComparisonOperator": "NE"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "Comparison type does not exist in DynamoDB",
+  "n": 98,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "S": "a"
+      }
+     ],
+     "ComparisonOperator": "FOO"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: ComparisonOperator CONTAINS is not valid for SS AttributeValue type",
+  "n": 99,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "AttributeValueList": [
+      {
+       "SS": [
+        "a"
+       ]
+      }
+     ],
+     "ComparisonOperator": "CONTAINS"
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 100,
+  "op": "PutItem",
+  "request": {
+   "ConditionalOperator": "AND",
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "5"
+     }
+    },
+    "zz": {
+     "Exists": false
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "n": 101,
+  "op": "PutItem",
+  "request": {
+   "ConditionalOperator": "OR",
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "6"
+     }
+    },
+    "zz": {
+     "Exists": false
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "The request processing has failed because of an unknown error, exception or failure.",
+  "n": 102,
+  "op": "PutItem",
+  "request": {
+   "ConditionalOperator": "FOO",
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "6"
+     }
+    },
+    "zz": {
+     "Exists": false
+    }
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 500,
+  "type": "InternalFailure"
+ },
+ {
+  "n": 103,
+  "op": "PutItem",
+  "request": {
+   "Expected": {},
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {},
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: Value must be provided when Exists is null for Attribute: v",
+  "n": 104,
+  "op": "PutItem",
+  "request": {
+   "Expected": {
+    "v": {}
+   },
+   "Item": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Only DELETE action is allowed when no attribute value is specified",
+  "n": 105,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "v": {
+     "Action": "PUT"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more parameter values were invalid: Only DELETE action is allowed when no attribute value is specified",
+  "n": 106,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "v": {}
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 107,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "v": {
+     "Value": {
+      "N": "7"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "a",
+      "b"
+     ]
+    },
+    "v": {
+     "N": "5"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "n": 108,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "ss": {
+     "Action": "DELETE",
+     "Value": {
+      "SS": [
+       "a"
+      ]
+     }
+    },
+    "v": {
+     "Action": "DELETE"
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "b"
+     ]
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: DELETE action with value is not supported for the type STRING",
+  "n": 109,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "ss": {
+     "Action": "DELETE",
+     "Value": {
+      "S": "a"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 110,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "l": {
+     "Action": "ADD",
+     "Value": {
+      "L": [
+       {
+        "S": "b"
+       }
+      ]
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "UPDATED_NEW",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      },
+      {
+       "S": "b"
+      }
+     ]
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "One or more parameter values were invalid: ADD action is not supported for the type STRING",
+  "n": 111,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "s": {
+     "Action": "ADD",
+     "Value": {
+      "S": "b"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Type mismatch for attribute to update",
+  "n": 112,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "n2": {
+     "Action": "ADD",
+     "Value": {
+      "N": "3"
+     }
+    },
+    "s": {
+     "Action": "ADD",
+     "Value": {
+      "N": "1"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Member must satisfy enum value set: [ADD, DELETE, PUT]",
+  "n": 113,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "x": {
+     "Action": "FOO",
+     "Value": {
+      "N": "3"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "n": 114,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "x": {
+     "Action": "PUT",
+     "Value": {
+      "N": "3"
+     }
+    }
+   },
+   "Expected": {
+    "x": {
+     "Exists": false
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Attributes": {
+    "l": {
+     "L": [
+      {
+       "S": "a"
+      },
+      {
+       "S": "b"
+      }
+     ]
+    },
+    "pk": {
+     "S": "a"
+    },
+    "s": {
+     "S": "xyz"
+    },
+    "sk": {
+     "N": "1"
+    },
+    "ss": {
+     "SS": [
+      "b"
+     ]
+    },
+    "x": {
+     "N": "3"
+    }
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "The conditional request failed",
+  "n": 115,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "x": {
+     "Action": "PUT",
+     "Value": {
+      "N": "3"
+     }
+    }
+   },
+   "Expected": {
+    "x": {
+     "Exists": false
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValues": "ALL_NEW",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "message": "Empty attribute name",
+  "n": 116,
+  "op": "UpdateItem",
+  "request": {
+   "AttributeUpdates": {
+    "": {
+     "Action": "PUT",
+     "Value": {
+      "N": "3"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "item": {
+   "l": {
+    "L": [
+     {
+      "S": "a"
+     },
+     {
+      "S": "b"
+     }
+    ]
+   },
+   "pk": {
+    "S": "a"
+   },
+   "s": {
+    "S": "xyz"
+   },
+   "sk": {
+    "N": "1"
+   },
+   "ss": {
+    "SS": [
+     "b"
+    ]
+   },
+   "x": {
+    "N": "3"
+   }
+  },
+  "message": "The conditional request failed",
+  "n": 117,
+  "op": "DeleteItem",
+  "request": {
+   "Expected": {
+    "v": {
+     "Value": {
+      "N": "0"
+     }
+    }
+   },
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+   "TableName": "probe_item"
+  },
+  "status": 400,
+  "type": "ConditionalCheckFailedException"
+ },
+ {
+  "n": 118,
+  "op": "GetItem",
+  "request": {
+   "AttributesToGet": [
+    "v",
+    "zz",
+    "pk"
+   ],
+   "Key": {
+    "pk": {
+     "S": "a"
+    },
+    "sk": {
+     "N": "1"
+    }
+   },
+   "TableName": "probe_item"
+  },
+  "response": {
+   "Item": {
+    "pk": {
+     "S": "a"
+    }
+   }
+  },
+  "status": 200
+ }
+]

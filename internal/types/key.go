@@ -91,3 +91,16 @@ func ValidateItemSize(it Item) error {
 	}
 	return nil
 }
+
+// CheckKeyNotEmpty returns the *Error DynamoDB gives for an empty string or
+// binary value of key attribute name (Item key or a key condition value of
+// Query), or nil.
+func CheckKeyNotEmpty(name string, v AV) error {
+	switch {
+	case v.Kind == KindS && v.S == "":
+		return &Error{Code: CodeValidation, Reason: ReasonKeyEmpty, Message: msgKeyEmptyS + name, Name: name}
+	case v.Kind == KindB && len(v.B) == 0:
+		return &Error{Code: CodeValidation, Reason: ReasonKeyEmpty, Message: msgKeyEmptyB + name, Name: name}
+	}
+	return nil
+}

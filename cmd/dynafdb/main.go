@@ -1,0 +1,142 @@
+// Command dynafdb serves the DynamoDB API over FoundationDB.
+//
+//	dynafdb -listen :8000 -cluster-file /etc/foundationdb/fdb.cluster -cell default \
+//	        -region us-east-1 -account 000000000000 -auth none -roles api,worker
+//
+// Roles: "api" serves HTTP (stateless, scale out by adding processes);
+// "worker" runs background jobs (table drops, index backfills, TTL...).
+// Both run in one process by default. SIGINT or SIGTERM stops it cleanly:
+// the HTTP server drains for up to 10 s and the workers finish their
+// current step.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/engine"
+	"github.com/qneyrat/dynafdb/internal/fdbx"
+	"github.com/qneyrat/dynafdb/internal/jobs"
+	"github.com/qneyrat/dynafdb/internal/server"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "dynafdb:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	var (
+		listen      = flag.String("listen", ":8000", "HTTP listen address (api role)")
+		clusterFile = flag.String("cluster-file", "", "FoundationDB cluster file (default: FDB_CLUSTER_FILE or /etc/foundationdb/fdb.cluster)")
+		cell        = flag.String("cell", fdbx.DefaultCell, "cell: root directory [\"dynafdb\", cell]")
+		region      = flag.String("region", "us-east-1", "region in ARNs")
+		account     = flag.String("account", "000000000000", "account ID in ARNs")
+		endpoint    = flag.String("endpoint", "", "address returned by DescribeEndpoints (default dynamodb.<region>.amazonaws.com)")
+		auth        = flag.String("auth", server.AuthNone, "authentication: none or sigv4 (keys from dynafdbctl keys create)")
+		roles       = flag.String("roles", "api,worker", "comma-separated roles: api, worker")
+		workers     = flag.Int("worker-concurrency", 4, "tasks run at once by the worker role")
+		logLevel    = flag.String("log-level", "info", "debug, info, warn or error")
+		ttlSweep    = flag.Duration("ttl-sweep-every", time.Minute, "period of the TTL sweep job (deletion of expired items)")
+	)
+	flag.Parse()
+
+	var lvl slog.Level
+	if err := lvl.UnmarshalText([]byte(*logLevel)); err != nil {
+		return err
+	}
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: lvl}))
+	slog.SetDefault(log)
+
+	api, worker := false, false
+	for _, r := range strings.Split(*roles, ",") {
+		switch strings.TrimSpace(r) {
+		case "api":
+			api = true
+		case "worker":
+			worker = true
+		case "":
+		default:
+			return fmt.Errorf("unknown role %q", r)
+		}
+	}
+	if !api && !worker {
+		return errors.New("no role")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	db, err := fdbx.Open(ctx, fdbx.Config{ClusterFile: *clusterFile, Cell: *cell})
+	if err != nil {
+		return err
+	}
+	cat, err := catalog.New(ctx, db, catalog.Config{Region: *region, Account: *account, Endpoint: *endpoint})
+	if err != nil {
+		return err
+	}
+	queue, err := jobs.NewQueue(ctx, db)
+	if err != nil {
+		return err
+	}
+	cat.Jobs = queue
+	eng := engine.New(cat)
+	reg := jobs.NewRegistry()
+	srv, err := server.New(server.Config{Auth: *auth, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep}, cat, eng)
+	if err != nil {
+		return err
+	}
+
+	var wg sync.WaitGroup
+	errc := make(chan error, 2)
+	if worker {
+		r := &jobs.Runner{Queue: queue, Registry: reg, Concurrency: *workers, Logger: log}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := r.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				errc <- fmt.Errorf("worker: %w", err)
+			}
+		}()
+		log.Info("worker started", "concurrency", *workers)
+	}
+	var hs *http.Server
+	if api {
+		hs = &http.Server{Addr: *listen, Handler: srv, ReadHeaderTimeout: 10 * time.Second}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errc <- fmt.Errorf("http: %w", err)
+			}
+		}()
+		log.Info("dynafdb listening", "addr", *listen, "cell", *cell, "auth", *auth, "region", *region)
+	}
+
+	select {
+	case <-ctx.Done():
+	case err = <-errc:
+		stop()
+	}
+	log.Info("shutting down")
+	if hs != nil {
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		_ = hs.Shutdown(sctx)
+		cancel()
+	}
+	wg.Wait()
+	return err
+}

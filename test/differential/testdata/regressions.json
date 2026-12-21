@@ -1,0 +1,567 @@
+[
+ {
+  "name": "empty key value in a Query on an index (engine/query.go)",
+  "ops": [
+   {
+    "kind": "call",
+    "target": "CreateTable",
+    "body": {
+     "TableName": "@@T0@@",
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      },
+      {
+       "AttributeName": "sk",
+       "AttributeType": "S"
+      },
+      {
+       "AttributeName": "lk",
+       "AttributeType": "S"
+      },
+      {
+       "AttributeName": "gk",
+       "AttributeType": "B"
+      },
+      {
+       "AttributeName": "gs",
+       "AttributeType": "S"
+      }
+     ],
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "sk",
+       "KeyType": "RANGE"
+      }
+     ],
+     "BillingMode": "PAY_PER_REQUEST",
+     "GlobalSecondaryIndexes": [
+      {
+       "IndexName": "gsi1",
+       "KeySchema": [
+        {
+         "AttributeName": "gk",
+         "KeyType": "HASH"
+        },
+        {
+         "AttributeName": "gs",
+         "KeyType": "RANGE"
+        }
+       ],
+       "Projection": {
+        "ProjectionType": "ALL"
+       }
+      }
+     ],
+     "LocalSecondaryIndexes": [
+      {
+       "IndexName": "lsi1",
+       "KeySchema": [
+        {
+         "AttributeName": "pk",
+         "KeyType": "HASH"
+        },
+        {
+         "AttributeName": "lk",
+         "KeyType": "RANGE"
+        }
+       ],
+       "Projection": {
+        "ProjectionType": "KEYS_ONLY"
+       }
+      }
+     ]
+    },
+    "pinned": true,
+    "slot": 0
+   },
+   {
+    "kind": "queryAll",
+    "target": "Query",
+    "body": {
+     "TableName": "@@T0@@",
+     "IndexName": "gsi1",
+     "KeyConditionExpression": "gk = :v",
+     "ExpressionAttributeValues": {
+      ":v": {
+       "B": ""
+      }
+     }
+    },
+    "slot": 0
+   },
+   {
+    "kind": "queryAll",
+    "target": "Query",
+    "body": {
+     "TableName": "@@T0@@",
+     "IndexName": "gsi1",
+     "KeyConditionExpression": "gk = :v AND begins_with(gs, :w)",
+     "ExpressionAttributeValues": {
+      ":v": {
+       "B": "AQ=="
+      },
+      ":w": {
+       "S": ""
+      }
+     }
+    },
+    "slot": 0
+   },
+   {
+    "kind": "queryAll",
+    "target": "Query",
+    "body": {
+     "TableName": "@@T0@@",
+     "IndexName": "lsi1",
+     "KeyConditionExpression": "pk = :v",
+     "ExpressionAttributeValues": {
+      ":v": {
+       "S": ""
+      }
+     }
+    },
+    "slot": 0
+   },
+   {
+    "kind": "queryAll",
+    "target": "Query",
+    "body": {
+     "TableName": "@@T0@@",
+     "IndexName": "lsi1",
+     "KeyConditions": {
+      "pk": {
+       "ComparisonOperator": "EQ",
+       "AttributeValueList": [
+        {
+         "S": "a"
+        }
+       ]
+      },
+      "lk": {
+       "ComparisonOperator": "GT",
+       "AttributeValueList": [
+        {
+         "S": ""
+        }
+       ]
+      }
+     }
+    },
+    "slot": 0
+   }
+  ]
+ },
+ {
+  "name": "ClientRequestToken of another request is checked before members, tables, keys and duplicates (txn/write.go)",
+  "ops": [
+   {
+    "kind": "call",
+    "target": "CreateTable",
+    "body": {
+     "TableName": "@@T0@@",
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "BillingMode": "PAY_PER_REQUEST"
+    },
+    "pinned": true,
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "S": "a"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "S": "b"
+         }
+        }
+       }
+      },
+      {
+       "Delete": {
+        "TableName": "@@T0@@",
+        "Key": {
+         "pk": {
+          "S": "b"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@-missing",
+        "Item": {
+         "pk": {
+          "S": "b"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@"
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "N": "1"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "S": "b"
+         }
+        },
+        "ConditionExpression": "attribute_exists("
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "S": "a"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   }
+  ]
+ },
+ {
+  "name": "TransactGetItems: invalid key type, empty string or oversized key is a ValidationException (txn/get.go)",
+  "ops": [
+   {
+    "kind": "call",
+    "target": "CreateTable",
+    "body": {
+     "TableName": "@@T0@@",
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "N"
+      },
+      {
+       "AttributeName": "sk",
+       "AttributeType": "S"
+      }
+     ],
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "sk",
+       "KeyType": "RANGE"
+      }
+     ],
+     "BillingMode": "PAY_PER_REQUEST"
+    },
+    "pinned": true,
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactGetItems",
+    "body": {
+     "TransactItems": [
+      {
+       "Get": {
+        "TableName": "@@T0@@",
+        "Key": {
+         "pk": {
+          "N": "1"
+         },
+         "sk": {
+          "S": "a"
+         }
+        }
+       }
+      },
+      {
+       "Get": {
+        "TableName": "@@T0@@",
+        "Key": {
+         "pk": {
+          "BOOL": true
+         },
+         "sk": {
+          "S": "a"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactGetItems",
+    "body": {
+     "TransactItems": [
+      {
+       "Get": {
+        "TableName": "@@T0@@",
+        "Key": {
+         "pk": {
+          "N": "1"
+         },
+         "sk": {
+          "S": ""
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactGetItems",
+    "body": {
+     "TransactItems": [
+      {
+       "Get": {
+        "TableName": "@@T0@@",
+        "Key": {
+         "pk": {
+          "N": "1"
+         },
+         "sk": {
+          "S": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactGetItems",
+    "body": {
+     "TransactItems": [
+      {
+       "Get": {
+        "TableName": "@@T0@@",
+        "Key": {
+         "pk": {
+          "N": "1"
+         },
+         "sk": {
+          "L": []
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   }
+  ]
+ },
+ {
+  "name": "ClientRequestToken replay after the table was recreated with another key schema (txn/write.go readSizes)",
+  "ops": [
+   {
+    "kind": "call",
+    "target": "CreateTable",
+    "body": {
+     "TableName": "@@T0@@",
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "BillingMode": "PAY_PER_REQUEST"
+    },
+    "pinned": true,
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "S": "a"
+         }
+        }
+       }
+      }
+     ],
+     "ReturnConsumedCapacity": "TOTAL"
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "DeleteTable",
+    "body": {
+     "TableName": "@@T0@@"
+    },
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "CreateTable",
+    "body": {
+     "TableName": "@@T0@@",
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "N"
+      }
+     ],
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "BillingMode": "PAY_PER_REQUEST"
+    },
+    "pinned": true,
+    "slot": 0
+   },
+   {
+    "kind": "call",
+    "target": "TransactWriteItems",
+    "body": {
+     "ClientRequestToken": "@@TOK0@@",
+     "TransactItems": [
+      {
+       "Put": {
+        "TableName": "@@T0@@",
+        "Item": {
+         "pk": {
+          "S": "a"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "slot": 0
+   }
+  ]
+ }
+]
