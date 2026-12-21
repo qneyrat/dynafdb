@@ -30,5 +30,5 @@ Dernière mise à jour : 2026-12-21.
 | Q3 | Nombre de shards de stream par défaut et règle de split auto. | 4 par table, doublement au-delà d'un débit mesuré. |
 | Q4 | Backup par table : `fdbrestore` sur plage de clés avec réécriture de préfixe, ou bulk dump/load 8.0 ? | À trancher en P5 après test. Les flags exacts de `fdbrestore` (`--add-prefix` vs `--add_prefix`, combinaison avec `-k`) ne sont pas confirmés. |
 | Q5 | Une `libfdb_c` 8.0 accepte-t-elle l'API 740 sans souci ? | À vérifier en P0. |
-| Q6 | Licence de la suite `test/alternator` de ScyllaDB. | Ne pas l'utiliser tant que ce n'est pas vérifié. |
+| Q6 | Licence de la suite `test/alternator` de ScyllaDB. | Vérifié : sur `master`, la suite est sous « ScyllaDB Source-Available License 1.1 », limitée à l'évaluation et l'amélioration de ScyllaDB. Le dernier tag AGPL est `scylla-6.2.3`. En attendant ta décision, `test/conformance/run.sh` clone ce tag dans `tmp/` et le lance sans rien copier dans le dépôt. |
 | Q7 | Licence du projet. | — |

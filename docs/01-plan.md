@@ -250,47 +250,57 @@ Tailles relatives : S (quelques jours), M (1 à 3 semaines), L (plus d'un mois).
 
 ### P0 — Fondations
 
-- [ ] S — Repo Go, CI, docker-compose avec FDB 7.4.
+- [x] S — Repo Go, environnement de dev FDB 7.4 (Apple container, pas docker-compose). Pas encore de CI.
 - [ ] S — Monter un cluster 8.0.1 de test et vérifier les bindings Go en API 740 et 800.
 - [ ] S — Mesurer un `ClearRange` sur quelques Go de données (taille de transaction, latence, récupération de l'espace disque).
-- [ ] M — `number` : décimal DynamoDB, normalisation, encodage ordonné, tests de propriétés.
-- [ ] M — `types` : AttributeValue, codec versionné, calcul de taille AWS.
-- [ ] S — `keys` : espace de clés, h32, découpage en morceaux.
-- [ ] S — `catalog` : descripteurs, cache, versions.
-- [ ] M — Harnais de conformité et différentiel branché sur DynamoDB Local.
+- [x] M — `number` : décimal DynamoDB, normalisation, encodage ordonné, tests de propriétés.
+- [x] M — `types` : AttributeValue, codec versionné, calcul de taille AWS.
+- [x] S — `keys` : espace de clés, h32, découpage en morceaux.
+- [x] S — `catalog` : descripteurs, cache, versions.
+- [x] M — Harnais de conformité et différentiel branché sur DynamoDB Local.
 
 Sortie : l'encodage des nombres trie exactement comme DynamoDB sur 1 M de cas générés ; le harnais tourne en CI.
 
+État : encodage vérifié sur les goldens de DynamoDB Local et en tests de propriétés ; pas de CI, 8.0.1 et la mesure de `ClearRange` restent à faire.
+
 ### P1 — Cœur
 
-- [ ] M — `protocol` : routage, erreurs AWS exactes (type et message), SigV4.
-- [ ] L — `expr` : les quatre grammaires, évaluateur, placeholders `#name` et `:value`, messages de validation identiques à DynamoDB.
-- [ ] M — Plan de contrôle : CreateTable, DescribeTable, ListTables, UpdateTable, DeleteTable.
-- [ ] M — Put, Get, Update, Delete, ReturnValues, items de 400 Ko.
-- [ ] M — Query, Scan, parallel scan, pagination, filtres, projections.
-- [ ] S — BatchGetItem, BatchWriteItem, UnprocessedItems.
-- [ ] S — ConsumedCapacity calculée.
+- [x] M — `protocol` : routage, erreurs AWS exactes (type et message), SigV4.
+- [x] L — `expr` : les quatre grammaires, évaluateur, placeholders `#name` et `:value`, messages de validation identiques à DynamoDB.
+- [x] M — Plan de contrôle : CreateTable, DescribeTable, ListTables, UpdateTable, DeleteTable.
+- [x] M — Put, Get, Update, Delete, ReturnValues, items de 400 Ko.
+- [x] M — Query, Scan, parallel scan, pagination, filtres, projections.
+- [x] S — BatchGetItem, BatchWriteItem, UnprocessedItems.
+- [x] S — ConsumedCapacity calculée.
 
 Sortie : les suites cœur d'ExtendDB passent ; boto3, SDK Go et SDK JS font un CRUD + Query complet sans changement de code.
 
+État : boto3 et aws-sdk-go-v2 testés ; SDK JS non testé. Suites : 3 754 / 5 895 tests de référence passent, hors PartiQL et clés de GSI multi-attributs, il reste une quarantaine d'échecs.
+
 ### P2 — Index et transactions
 
-- [ ] M — LSI.
-- [ ] L — GSI synchrones, framework de jobs, backfill en ligne, suppression.
-- [ ] M — TransactWriteItems, TransactGetItems, CancellationReasons.
-- [ ] M — Idempotence : marqueurs, ClientRequestToken, GC.
+- [x] M — LSI.
+- [x] L — GSI synchrones, framework de jobs, backfill en ligne, suppression.
+- [x] M — TransactWriteItems, TransactGetItems, CancellationReasons.
+- [x] M — Idempotence : marqueurs, ClientRequestToken, GC.
 
 Sortie : Porcupine ne trouve aucune violation sur 10 000 historiques avec pannes injectées ; un GSI créé sur une table en charge reste exact.
 
+État : vérificateur de linéarisabilité maison (`internal/txn/lin_test.go`) sur des historiques avec fautes injectées, sans violation, mais pas encore sur 10 000 historiques. Le GSI créé sous écritures concurrentes est exact (test). Manquent : les clés de GSI multi-attributs (jusqu'à 4 HASH + 4 RANGE, 225 tests de référence), ajoutées en P4.
+
 ### P3 — Streams et TTL
 
-- [ ] L — Streams : écriture, itérateurs, générations, split auto, purge.
-- [ ] M — TTL : index par buckets, balayeurs, enregistrements REMOVE.
+- [x] L — Streams : écriture, itérateurs, générations, split auto, purge.
+- [x] M — TTL : index par buckets, balayeurs, enregistrements REMOVE.
 
 Sortie : un consommateur KCL tourne 24 h sous charge sans trou ni doublon hors rejeu normal ; la purge suit le rythme sur cette durée.
 
+État : lignage KCL testé en HTTP brut et boto3, pas de vrai KCL ni de test de 24 h. Écart : DeleteTable efface le stream tout de suite (DynamoDB le garde lisible 24 h).
+
 ### P4 — Exploitation et charge
 
+- [ ] M — Robustesse : retries FDB sans 500 sous contention, opérations de contrôle idempotentes (UpdateTable, split de stream), point d'interception commun aux handlers.
+- [ ] M — Clés de GSI multi-attributs (jusqu'à 4 HASH + 4 RANGE).
 - [ ] M — Throttling RCU/WCU, modes provisionné et à la demande.
 - [ ] M — Métriques Prometheus, traces OpenTelemetry, export de `status json` FDB.
 - [ ] M — Déploiement k8s (fdb-kubernetes-operator), HPA sur l'API.
