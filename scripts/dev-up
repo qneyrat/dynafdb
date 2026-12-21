@@ -1,0 +1,20 @@
+#!/bin/sh
+# Build and start the dev container with Apple container (https://github.com/apple/container).
+# FoundationDB 7.4.8 (3 processes, single ssd) + Go toolchain; repo mounted on /src.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+container system status >/dev/null 2>&1 || container system start --enable-kernel-install
+if ! container image inspect dynafdb-dev:7.4.8 >/dev/null 2>&1; then
+  container build -t dynafdb-dev:7.4.8 "$root/deploy/dev"
+fi
+container volume inspect dynafdb-fdb >/dev/null 2>&1 || container volume create dynafdb-fdb >/dev/null
+container volume inspect dynafdb-gocache >/dev/null 2>&1 || container volume create dynafdb-gocache >/dev/null
+if container inspect dynafdb-dev >/dev/null 2>&1; then
+  container start dynafdb-dev >/dev/null 2>&1 || true
+else
+  container run -d --name dynafdb-dev -c 6 -m 8G -e FDB_PROCS=3 \
+    -v "$root:/src" -v dynafdb-fdb:/var/lib/foundationdb -v dynafdb-gocache:/cache \
+    -p 8000:8000 dynafdb-dev:7.4.8 >/dev/null
+fi
+until container exec dynafdb-dev fdbcli --exec "status minimal" --timeout 3 2>/dev/null | grep -q available; do sleep 1; done
+echo "dynafdb-dev ready"

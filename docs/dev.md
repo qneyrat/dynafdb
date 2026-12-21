@@ -4,8 +4,9 @@
 
 - Go 1.25 sur l'hôte (macOS arm64). Les paquets purs (sans FoundationDB) se testent directement : `go test ./internal/number/...`.
 - Les paquets qui parlent à FoundationDB utilisent cgo et `libfdb_c`. Ils tournent dans le conteneur de dev :
-  - `docker compose -f deploy/dev/compose.yml up -d --build` (FDB 7.4.8, 3 processus, base `single ssd`) ;
-  - `scripts/dgo test ./internal/engine/...` lance `go` dans le conteneur, dépôt monté sur `/src`.
+  - `scripts/dev-up` construit et démarre le conteneur `dynafdb-dev` avec Apple container (`container`, pas Docker) : FDB 7.4.8, 3 processus, base `single ssd` ;
+  - `scripts/dgo test ./internal/engine/...` lance `go` dans le conteneur, dépôt monté sur `/src` ;
+  - `container exec dynafdb-dev fdbcli --exec status` pour l'état du cluster. Le port 8000 du conteneur est publié sur l'hôte.
 - Oracle de référence : DynamoDB Local tourne sur l'hôte, `http://localhost:8001` (hors dépôt, dans `~/Dev/perso/dynafdb-tools/ddblocal`). Le vrai DynamoDB tranche en cas de doute, mais on n'a pas d'identifiants AWS pour l'instant.
 - Python pour les tests boîte noire : `~/Dev/perso/dynafdb-tools/.venv/bin/python` (boto3, pytest, requests). Identifiants factices : `AWS_ACCESS_KEY_ID=x AWS_SECRET_ACCESS_KEY=x`, région `us-east-1`.
   Attention : DynamoDB Local exige des noms de table de 3 caractères minimum.

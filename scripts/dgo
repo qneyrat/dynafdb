@@ -5,4 +5,6 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 rel=${PWD#"$root"}
-exec docker exec -i -w "/src$rel" dynafdb-dev go "$@"
+exec container exec -i -w "/src$rel" \
+  -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e GOFLAGS=-buildvcs=false \
+  dynafdb-dev go "$@"
