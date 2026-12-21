@@ -1,0 +1,12 @@
+{
+ "botocore": "1.45.5",
+ "input": {},
+ "input_has_av": false,
+ "output": {
+  "AccountMaxReadCapacityUnits": 100001,
+  "AccountMaxWriteCapacityUnits": 100002,
+  "TableMaxReadCapacityUnits": 100003,
+  "TableMaxWriteCapacityUnits": 100004
+ },
+ "output_has_av": false
+}

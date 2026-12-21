@@ -1,0 +1,127 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ClientRequestToken": "clientrequesttoken-4",
+  "ReturnConsumedCapacity": "NONE",
+  "TransactStatements": [
+   {
+    "Parameters": [
+     {
+      "B": "AgEC"
+     }
+    ],
+    "ReturnValuesOnConditionCheckFailure": "NONE",
+    "Statement": "partiqlstatement-1"
+   }
+  ]
+ },
+ "input_has_av": true,
+ "output": {
+  "ConsumedCapacity": [
+   {
+    "CapacityUnits": 21.5,
+    "GlobalSecondaryIndexes": {
+     "key30": {
+      "CapacityUnits": 34.5,
+      "ReadCapacityUnits": 32.5,
+      "WriteCapacityUnits": 33.5
+     }
+    },
+    "LocalSecondaryIndexes": {
+     "key26": {
+      "CapacityUnits": 30.5,
+      "ReadCapacityUnits": 28.5,
+      "WriteCapacityUnits": 29.5
+     }
+    },
+    "ReadCapacityUnits": 22.5,
+    "Table": {
+     "CapacityUnits": 26.5,
+     "ReadCapacityUnits": 24.5,
+     "WriteCapacityUnits": 25.5
+    },
+    "TableName": "tablearn-19",
+    "VectorIndexes": {
+     "key34": {
+      "VectorSearchRequestBytes": 36.5,
+      "VectorWriteRequestBytes": 37.5
+     }
+    },
+    "WriteCapacityUnits": 23.5
+   }
+  ],
+  "Responses": [
+   {
+    "Item": {
+     "bin": {
+      "B": "AwEC"
+     },
+     "bs": {
+      "BS": [
+       "AAE=",
+       "Bg=="
+      ]
+     },
+     "flag": {
+      "BOOL": false
+     },
+     "list": {
+      "L": [
+       {
+        "S": "text-10"
+       },
+       {
+        "N": "11.5"
+       },
+       {
+        "BOOL": true
+       }
+      ]
+     },
+     "map": {
+      "M": {
+       "deep": {
+        "L": [
+         {
+          "S": "text-16"
+         },
+         {
+          "N": "17.5"
+         },
+         {
+          "BOOL": true
+         }
+        ]
+       },
+       "inner": {
+        "S": "text-14"
+       }
+      }
+     },
+     "nothing": {
+      "NULL": true
+     },
+     "ns": {
+      "NS": [
+       "5",
+       "-1E+3"
+      ]
+     },
+     "pk": {
+      "S": "text-1"
+     },
+     "sk": {
+      "N": "2.5"
+     },
+     "ss": {
+      "SS": [
+       "a4",
+       "b4"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "output_has_av": true
+}

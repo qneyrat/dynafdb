@@ -1,0 +1,396 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "AttributeDefinitions": [
+   {
+    "AttributeName": "keyschemaattributename-1",
+    "AttributeType": "B"
+   }
+  ],
+  "BillingMode": "PROVISIONED",
+  "DeletionProtectionEnabled": true,
+  "DisassociationProtectionEnabled": false,
+  "GlobalSecondaryIndexUpdates": [
+   {
+    "Create": {
+     "IndexName": "indexname-14",
+     "KeySchema": [
+      {
+       "AttributeName": "keyschemaattributename-15",
+       "KeyType": "HASH"
+      }
+     ],
+     "OnDemandThroughput": {
+      "MaxReadRequestUnits": 100022,
+      "MaxWriteRequestUnits": 100023
+     },
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-18",
+       "nonkeyattributename-19"
+      ],
+      "ProjectionType": "INCLUDE"
+     },
+     "ProvisionedThroughput": {
+      "ReadCapacityUnits": 100020,
+      "WriteCapacityUnits": 100021
+     },
+     "WarmThroughput": {
+      "ReadUnitsPerSecond": 100024,
+      "WriteUnitsPerSecond": 100025
+     }
+    },
+    "Delete": {
+     "IndexName": "indexname-26"
+    },
+    "Update": {
+     "IndexName": "indexname-7",
+     "OnDemandThroughput": {
+      "MaxReadRequestUnits": 100010,
+      "MaxWriteRequestUnits": 100011
+     },
+     "ProvisionedThroughput": {
+      "ReadCapacityUnits": 100008,
+      "WriteCapacityUnits": 100009
+     },
+     "WarmThroughput": {
+      "ReadUnitsPerSecond": 100012,
+      "WriteUnitsPerSecond": 100013
+     }
+    }
+   }
+  ],
+  "GlobalTableSettingsReplicationMode": "ENABLED",
+  "GlobalTableWitnessUpdates": [
+   {
+    "Create": {
+     "RegionName": "regionname-54"
+    },
+    "Delete": {
+     "RegionName": "regionname-55"
+    }
+   }
+  ],
+  "MultiRegionConsistency": "STRONG",
+  "OnDemandThroughput": {
+   "MaxReadRequestUnits": 100056,
+   "MaxWriteRequestUnits": 100057
+  },
+  "ProvisionedThroughput": {
+   "ReadCapacityUnits": 100005,
+   "WriteCapacityUnits": 100006
+  },
+  "ReplicaUpdates": [
+   {
+    "Create": {
+     "GlobalSecondaryIndexes": [
+      {
+       "IndexName": "indexname-36",
+       "OnDemandThroughputOverride": {
+        "MaxReadRequestUnits": 100038
+       },
+       "ProvisionedThroughputOverride": {
+        "ReadCapacityUnits": 100037
+       }
+      }
+     ],
+     "KMSMasterKeyId": "kmsmasterkeyid-33",
+     "OnDemandThroughputOverride": {
+      "MaxReadRequestUnits": 100035
+     },
+     "ProvisionedThroughputOverride": {
+      "ReadCapacityUnits": 100034
+     },
+     "RegionName": "regionname-32",
+     "TableClassOverride": "STANDARD_INFREQUENT_ACCESS"
+    },
+    "Delete": {
+     "RegionName": "regionname-48"
+    },
+    "Disassociate": {
+     "DisassociationMode": "WAIT_FOR_REPLICATION",
+     "RegionName": "regionname-49"
+    },
+    "Update": {
+     "GlobalSecondaryIndexes": [
+      {
+       "IndexName": "indexname-44",
+       "OnDemandThroughputOverride": {
+        "MaxReadRequestUnits": 100046
+       },
+       "ProvisionedThroughputOverride": {
+        "ReadCapacityUnits": 100045
+       }
+      }
+     ],
+     "KMSMasterKeyId": "kmsmasterkeyid-41",
+     "OnDemandThroughputOverride": {
+      "MaxReadRequestUnits": 100043
+     },
+     "ProvisionedThroughputOverride": {
+      "ReadCapacityUnits": 100042
+     },
+     "RegionName": "regionname-40",
+     "TableClassOverride": "STANDARD_INFREQUENT_ACCESS"
+    }
+   }
+  ],
+  "SSESpecification": {
+   "Enabled": false,
+   "KMSMasterKeyId": "kmsmasterkeyid-31",
+   "SSEType": "AES256"
+  },
+  "StreamSpecification": {
+   "StreamEnabled": false,
+   "StreamViewType": "NEW_IMAGE"
+  },
+  "TableClass": "STANDARD_INFREQUENT_ACCESS",
+  "TableName": "tablearn-3",
+  "VectorIndexUpdates": [
+   {
+    "Create": {
+     "Dimensions": 100069,
+     "DistanceFunction": "DOT_PRODUCT",
+     "IndexName": "indexname-62",
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-67",
+       "nonkeyattributename-68"
+      ],
+      "ProjectionType": "ALL"
+     },
+     "SearchSchema": [
+      {
+       "AttributeName": "attributename-64",
+       "SearchSchemaElementType": "INLINE_FILTER"
+      }
+     ],
+     "VectorAttribute": {
+      "AttributeName": "vectorattributename-63"
+     }
+    },
+    "Delete": {
+     "IndexName": "indexname-71"
+    }
+   }
+  ],
+  "WarmThroughput": {
+   "ReadUnitsPerSecond": 100058,
+   "WriteUnitsPerSecond": 100059
+  }
+ },
+ "input_has_av": false,
+ "output": {
+  "TableDescription": {
+   "ArchivalSummary": {
+    "ArchivalBackupArn": "backuparn-88xxxxxxxxxxxxxxxxxxxxxxxxx",
+    "ArchivalDateTime": 1797849434.257,
+    "ArchivalReason": "archivalreason-87"
+   },
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "keyschemaattributename-1",
+     "AttributeType": "B"
+    }
+   ],
+   "BillingModeSummary": {
+    "BillingMode": "PAY_PER_REQUEST",
+    "LastUpdateToPayPerRequestDateTime": 1797849366.257
+   },
+   "CreationDateTime": 1797849355.257,
+   "DeletionProtectionEnabled": false,
+   "DisassociationProtectionEnabled": true,
+   "GlobalSecondaryIndexes": [
+    {
+     "Backfilling": false,
+     "IndexArn": "string-43",
+     "IndexName": "indexname-28",
+     "IndexSizeBytes": 100041,
+     "IndexStatus": "DELETING",
+     "ItemCount": 100042,
+     "KeySchema": [
+      {
+       "AttributeName": "keyschemaattributename-29",
+       "KeyType": "HASH"
+      }
+     ],
+     "OnDemandThroughput": {
+      "MaxReadRequestUnits": 100044,
+      "MaxWriteRequestUnits": 100045
+     },
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-32",
+       "nonkeyattributename-33"
+      ],
+      "ProjectionType": "KEYS_ONLY"
+     },
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 1797849385.257,
+      "LastIncreaseDateTime": 1797849384.257,
+      "NumberOfDecreasesToday": 100038,
+      "ReadCapacityUnits": 100039,
+      "WriteCapacityUnits": 100040
+     },
+     "WarmThroughput": {
+      "ReadUnitsPerSecond": 100046,
+      "Status": "CREATING",
+      "WriteUnitsPerSecond": 100047
+     }
+    }
+   ],
+   "GlobalTableSettingsReplicationMode": "ENABLED_WITH_OVERRIDES",
+   "GlobalTableVersion": "string-53",
+   "GlobalTableWitnesses": [
+    {
+     "RegionName": "regionname-75",
+     "WitnessStatus": "DELETING"
+    }
+   ],
+   "ItemCount": 100014,
+   "KeySchema": [
+    {
+     "AttributeName": "keyschemaattributename-4",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LatestStreamArn": "streamarn-52xxxxxxxxxxxxxxxxxxxxxxxxx",
+   "LatestStreamLabel": "string-51",
+   "LocalSecondaryIndexes": [
+    {
+     "IndexArn": "string-27",
+     "IndexName": "indexname-19",
+     "IndexSizeBytes": 100025,
+     "ItemCount": 100026,
+     "KeySchema": [
+      {
+       "AttributeName": "keyschemaattributename-20",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-23",
+       "nonkeyattributename-24"
+      ],
+      "ProjectionType": "KEYS_ONLY"
+     }
+    }
+   ],
+   "MultiRegionConsistency": "EVENTUAL",
+   "OnDemandThroughput": {
+    "MaxReadRequestUnits": 100093,
+    "MaxWriteRequestUnits": 100094
+   },
+   "ProvisionedThroughput": {
+    "LastDecreaseDateTime": 1797849357.257,
+    "LastIncreaseDateTime": 1797849356.257,
+    "NumberOfDecreasesToday": 100010,
+    "ReadCapacityUnits": 100011,
+    "WriteCapacityUnits": 100012
+   },
+   "Replicas": [
+    {
+     "GlobalSecondaryIndexes": [
+      {
+       "IndexName": "indexname-65",
+       "OnDemandThroughputOverride": {
+        "MaxReadRequestUnits": 100067
+       },
+       "ProvisionedThroughputOverride": {
+        "ReadCapacityUnits": 100066
+       },
+       "WarmThroughput": {
+        "ReadUnitsPerSecond": 100068,
+        "Status": "DELETING",
+        "WriteUnitsPerSecond": 100069
+       }
+      }
+     ],
+     "GlobalTableSettingsReplicationMode": "ENABLED_WITH_OVERRIDES",
+     "KMSMasterKeyId": "kmsmasterkeyid-59",
+     "OnDemandThroughputOverride": {
+      "MaxReadRequestUnits": 100061
+     },
+     "ProvisionedThroughputOverride": {
+      "ReadCapacityUnits": 100060
+     },
+     "RegionName": "regionname-54",
+     "ReplicaArn": "string-56",
+     "ReplicaInaccessibleDateTime": 1797849419.257,
+     "ReplicaStatus": "REGION_DISABLED",
+     "ReplicaStatusDescription": "replicastatusdescription-57",
+     "ReplicaStatusPercentProgress": "replicastatuspercentprogress-58",
+     "ReplicaTableClassSummary": {
+      "LastUpdateDateTime": 1797849421.257,
+      "TableClass": "STANDARD"
+     },
+     "WarmThroughput": {
+      "ReadUnitsPerSecond": 100062,
+      "Status": "CREATING",
+      "WriteUnitsPerSecond": 100063
+     }
+    }
+   ],
+   "RestoreSummary": {
+    "RestoreDateTime": 1797849428.257,
+    "RestoreInProgress": false,
+    "SourceBackupArn": "backuparn-78xxxxxxxxxxxxxxxxxxxxxxxxx",
+    "SourceTableArn": "tablearn-79"
+   },
+   "SSEDescription": {
+    "InaccessibleEncryptionDateTime": 1797849433.257,
+    "KMSMasterKeyArn": "kmsmasterkeyarn-84",
+    "SSEType": "KMS",
+    "Status": "DISABLING"
+   },
+   "StreamSpecification": {
+    "StreamEnabled": false,
+    "StreamViewType": "NEW_AND_OLD_IMAGES"
+   },
+   "TableArn": "string-15",
+   "TableClassSummary": {
+    "LastUpdateDateTime": 1797849438.257,
+    "TableClass": "STANDARD_INFREQUENT_ACCESS"
+   },
+   "TableId": "tableid-16",
+   "TableName": "tablename-3",
+   "TableSizeBytes": 100013,
+   "TableStatus": "ARCHIVED",
+   "VectorIndexes": [
+    {
+     "Backfilling": false,
+     "Dimensions": 100106,
+     "DistanceFunction": "EUCLIDEAN",
+     "IndexArn": "string-112",
+     "IndexName": "indexname-99",
+     "IndexSizeBytes": 100110,
+     "IndexStatus": "CREATING",
+     "ItemCount": 100111,
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-103",
+       "nonkeyattributename-104"
+      ],
+      "ProjectionType": "ALL"
+     },
+     "SearchSchema": [
+      {
+       "AttributeName": "attributename-100",
+       "SearchSchemaElementType": "INLINE_FILTER"
+      }
+     ],
+     "VectorAttribute": {
+      "AttributeName": "vectorattributename-105"
+     }
+    }
+   ],
+   "WarmThroughput": {
+    "ReadUnitsPerSecond": 100095,
+    "Status": "UPDATING",
+    "WriteUnitsPerSecond": 100096
+   }
+  }
+ },
+ "output_has_av": false
+}

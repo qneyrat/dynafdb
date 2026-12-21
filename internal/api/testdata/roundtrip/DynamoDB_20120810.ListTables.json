@@ -1,0 +1,16 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ExclusiveStartTableName": "tablename-1",
+  "Limit": 2
+ },
+ "input_has_av": false,
+ "output": {
+  "LastEvaluatedTableName": "tablename-3",
+  "TableNames": [
+   "tablename-1",
+   "tablename-2"
+  ]
+ },
+ "output_has_av": false
+}

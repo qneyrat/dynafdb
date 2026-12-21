@@ -1,0 +1,21 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "MaxResults": 3,
+  "NextToken": "nexttokenstring-2",
+  "TableName": "tablearn-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "ContributorInsightsSummaries": [
+   {
+    "ContributorInsightsMode": "ACCESSED_AND_THROTTLED_KEYS",
+    "ContributorInsightsStatus": "DISABLED",
+    "IndexName": "indexname-2",
+    "TableName": "tablename-1"
+   }
+  ],
+  "NextToken": "nexttokenstring-5"
+ },
+ "output_has_av": false
+}

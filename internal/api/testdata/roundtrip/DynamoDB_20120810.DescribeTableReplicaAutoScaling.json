@@ -1,0 +1,94 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "TableName": "tablearn-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "TableAutoScalingDescription": {
+   "Replicas": [
+    {
+     "GlobalSecondaryIndexes": [
+      {
+       "IndexName": "indexname-4",
+       "IndexStatus": "UPDATING",
+       "ProvisionedReadCapacityAutoScalingSettings": {
+        "AutoScalingDisabled": true,
+        "AutoScalingRoleArn": "string-9",
+        "MaximumUnits": 100007,
+        "MinimumUnits": 100006,
+        "ScalingPolicies": [
+         {
+          "PolicyName": "autoscalingpolicyname-10",
+          "TargetTrackingScalingPolicyConfiguration": {
+           "DisableScaleIn": false,
+           "ScaleInCooldown": 12,
+           "ScaleOutCooldown": 13,
+           "TargetValue": 15.5
+          }
+         }
+        ]
+       },
+       "ProvisionedWriteCapacityAutoScalingSettings": {
+        "AutoScalingDisabled": false,
+        "AutoScalingRoleArn": "string-18",
+        "MaximumUnits": 100016,
+        "MinimumUnits": 100015,
+        "ScalingPolicies": [
+         {
+          "PolicyName": "autoscalingpolicyname-19",
+          "TargetTrackingScalingPolicyConfiguration": {
+           "DisableScaleIn": true,
+           "ScaleInCooldown": 21,
+           "ScaleOutCooldown": 22,
+           "TargetValue": 24.5
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "RegionName": "regionname-3",
+     "ReplicaProvisionedReadCapacityAutoScalingSettings": {
+      "AutoScalingDisabled": true,
+      "AutoScalingRoleArn": "string-27",
+      "MaximumUnits": 100025,
+      "MinimumUnits": 100024,
+      "ScalingPolicies": [
+       {
+        "PolicyName": "autoscalingpolicyname-28",
+        "TargetTrackingScalingPolicyConfiguration": {
+         "DisableScaleIn": false,
+         "ScaleInCooldown": 30,
+         "ScaleOutCooldown": 31,
+         "TargetValue": 33.5
+        }
+       }
+      ]
+     },
+     "ReplicaProvisionedWriteCapacityAutoScalingSettings": {
+      "AutoScalingDisabled": false,
+      "AutoScalingRoleArn": "string-36",
+      "MaximumUnits": 100034,
+      "MinimumUnits": 100033,
+      "ScalingPolicies": [
+       {
+        "PolicyName": "autoscalingpolicyname-37",
+        "TargetTrackingScalingPolicyConfiguration": {
+         "DisableScaleIn": true,
+         "ScaleInCooldown": 39,
+         "ScaleOutCooldown": 40,
+         "TargetValue": 42.5
+        }
+       }
+      ]
+     },
+     "ReplicaStatus": "UPDATING"
+    }
+   ],
+   "TableName": "tablename-1",
+   "TableStatus": "DELETING"
+  }
+ },
+ "output_has_av": false
+}

@@ -1,0 +1,703 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ClientRequestToken": "clientrequesttoken-168",
+  "ReturnConsumedCapacity": "TOTAL",
+  "ReturnItemCollectionMetrics": "NONE",
+  "TransactItems": [
+   {
+    "ConditionCheck": {
+     "ConditionExpression": "conditionexpression-20",
+     "ExpressionAttributeNames": {
+      "key21": "attributename-22"
+     },
+     "ExpressionAttributeValues": {
+      "bin": {
+       "B": "GQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "HA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-32"
+        },
+        {
+         "N": "33.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-38"
+          },
+          {
+           "N": "39.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-36"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "27",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-23"
+      },
+      "sk": {
+       "N": "24.5"
+      },
+      "ss": {
+       "SS": [
+        "a26",
+        "b26"
+       ]
+      }
+     },
+     "Key": {
+      "bin": {
+       "B": "AwEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "Bg=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-10"
+        },
+        {
+         "N": "11.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-16"
+          },
+          {
+           "N": "17.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-14"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "5",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-1"
+      },
+      "sk": {
+       "N": "2.5"
+      },
+      "ss": {
+       "SS": [
+        "a4",
+        "b4"
+       ]
+      }
+     },
+     "ReturnValuesOnConditionCheckFailure": "NONE",
+     "TableName": "tablearn-19"
+    },
+    "Delete": {
+     "ConditionExpression": "conditionexpression-102",
+     "ExpressionAttributeNames": {
+      "key103": "attributename-104"
+     },
+     "ExpressionAttributeValues": {
+      "bin": {
+       "B": "awEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "bg=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-114"
+        },
+        {
+         "N": "115.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-120"
+          },
+          {
+           "N": "121.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-118"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "109",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-105"
+      },
+      "sk": {
+       "N": "106.5"
+      },
+      "ss": {
+       "SS": [
+        "a108",
+        "b108"
+       ]
+      }
+     },
+     "Key": {
+      "bin": {
+       "B": "VQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "WA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-92"
+        },
+        {
+         "N": "93.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-98"
+          },
+          {
+           "N": "99.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-96"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "87",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-83"
+      },
+      "sk": {
+       "N": "84.5"
+      },
+      "ss": {
+       "SS": [
+        "a86",
+        "b86"
+       ]
+      }
+     },
+     "ReturnValuesOnConditionCheckFailure": "NONE",
+     "TableName": "tablearn-101"
+    },
+    "Put": {
+     "ConditionExpression": "conditionexpression-61",
+     "ExpressionAttributeNames": {
+      "key62": "attributename-63"
+     },
+     "ExpressionAttributeValues": {
+      "bin": {
+       "B": "QgEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "RQ=="
+       ]
+      },
+      "flag": {
+       "BOOL": true
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-73"
+        },
+        {
+         "N": "74.5"
+        },
+        {
+         "BOOL": false
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-79"
+          },
+          {
+           "N": "80.5"
+          },
+          {
+           "BOOL": false
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-77"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "68",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-64"
+      },
+      "sk": {
+       "N": "65.5"
+      },
+      "ss": {
+       "SS": [
+        "a67",
+        "b67"
+       ]
+      }
+     },
+     "Item": {
+      "bin": {
+       "B": "LAEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "Lw=="
+       ]
+      },
+      "flag": {
+       "BOOL": true
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-51"
+        },
+        {
+         "N": "52.5"
+        },
+        {
+         "BOOL": false
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-57"
+          },
+          {
+           "N": "58.5"
+          },
+          {
+           "BOOL": false
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-55"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "46",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-42"
+      },
+      "sk": {
+       "N": "43.5"
+      },
+      "ss": {
+       "SS": [
+        "a45",
+        "b45"
+       ]
+      }
+     },
+     "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+     "TableName": "tablearn-60"
+    },
+    "Update": {
+     "ConditionExpression": "conditionexpression-144",
+     "ExpressionAttributeNames": {
+      "key145": "attributename-146"
+     },
+     "ExpressionAttributeValues": {
+      "bin": {
+       "B": "lQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "mA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-156"
+        },
+        {
+         "N": "157.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-162"
+          },
+          {
+           "N": "163.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-160"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "151",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-147"
+      },
+      "sk": {
+       "N": "148.5"
+      },
+      "ss": {
+       "SS": [
+        "a150",
+        "b150"
+       ]
+      }
+     },
+     "Key": {
+      "bin": {
+       "B": "fgEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "gQ=="
+       ]
+      },
+      "flag": {
+       "BOOL": true
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-133"
+        },
+        {
+         "N": "134.5"
+        },
+        {
+         "BOOL": false
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-139"
+          },
+          {
+           "N": "140.5"
+          },
+          {
+           "BOOL": false
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-137"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "128",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-124"
+      },
+      "sk": {
+       "N": "125.5"
+      },
+      "ss": {
+       "SS": [
+        "a127",
+        "b127"
+       ]
+      }
+     },
+     "ReturnValuesOnConditionCheckFailure": "NONE",
+     "TableName": "tablearn-143",
+     "UpdateExpression": "updateexpression-142"
+    }
+   }
+  ]
+ },
+ "input_has_av": true,
+ "output": {
+  "ConsumedCapacity": [
+   {
+    "CapacityUnits": 3.5,
+    "GlobalSecondaryIndexes": {
+     "key12": {
+      "CapacityUnits": 16.5,
+      "ReadCapacityUnits": 14.5,
+      "WriteCapacityUnits": 15.5
+     }
+    },
+    "LocalSecondaryIndexes": {
+     "key8": {
+      "CapacityUnits": 12.5,
+      "ReadCapacityUnits": 10.5,
+      "WriteCapacityUnits": 11.5
+     }
+    },
+    "ReadCapacityUnits": 4.5,
+    "Table": {
+     "CapacityUnits": 8.5,
+     "ReadCapacityUnits": 6.5,
+     "WriteCapacityUnits": 7.5
+    },
+    "TableName": "tablearn-1",
+    "VectorIndexes": {
+     "key16": {
+      "VectorSearchRequestBytes": 18.5,
+      "VectorWriteRequestBytes": 19.5
+     }
+    },
+    "WriteCapacityUnits": 5.5
+   }
+  ],
+  "ItemCollectionMetrics": {
+   "key19": [
+    {
+     "ItemCollectionKey": {
+      "bin": {
+       "B": "FgEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "GQ=="
+       ]
+      },
+      "flag": {
+       "BOOL": true
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-29"
+        },
+        {
+         "N": "30.5"
+        },
+        {
+         "BOOL": false
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-35"
+          },
+          {
+           "N": "36.5"
+          },
+          {
+           "BOOL": false
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-33"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "24",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-20"
+      },
+      "sk": {
+       "N": "21.5"
+      },
+      "ss": {
+       "SS": [
+        "a23",
+        "b23"
+       ]
+      }
+     },
+     "SizeEstimateRangeGB": [
+      39.5
+     ]
+    }
+   ]
+  }
+ },
+ "output_has_av": true
+}

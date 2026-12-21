@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.TransactWriteItems",
+ "request": "{\"TransactItems\": [{\"Put\": {\"TableName\": \"apioracle\", \"Item\": {\"pk\": {\"S\": \"t\"}, \"sk\": {\"N\": \"1\"}}}}, {\"Update\": {\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"a\"}, \"sk\": {\"N\": \"1\"}}, \"UpdateExpression\": \"SET z = :z\", \"ExpressionAttributeValues\": {\":z\": {\"BOOL\": true}}}}, {\"ConditionCheck\": {\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"b\"}, \"sk\": {\"N\": \"1\"}}, \"ConditionExpression\": \"attribute_exists(pk)\"}}, {\"Delete\": {\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"nope\"}, \"sk\": {\"N\": \"1\"}}}}], \"ReturnConsumedCapacity\": \"INDEXES\", \"ClientRequestToken\": \"tok-1\"}",
+ "response": "{\"ConsumedCapacity\":[{\"TableName\":\"apioracle\",\"CapacityUnits\":3.0,\"Table\":{\"CapacityUnits\":3.0}}]}"
+}

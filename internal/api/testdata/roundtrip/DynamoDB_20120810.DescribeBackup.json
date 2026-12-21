@@ -1,0 +1,127 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "BackupArn": "backuparn-1xxxxxxxxxxxxxxxxxxxxxxxxxx"
+ },
+ "input_has_av": false,
+ "output": {
+  "BackupDescription": {
+   "BackupDetails": {
+    "BackupArn": "backuparn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "BackupCreationDateTime": 1797849354.257,
+    "BackupExpiryDateTime": 1797849355.257,
+    "BackupName": "backupname-2",
+    "BackupSizeBytes": 100003,
+    "BackupStatus": "DELETED",
+    "BackupType": "AWS_BACKUP"
+   },
+   "SourceTableDetails": {
+    "BillingMode": "PROVISIONED",
+    "ItemCount": 100019,
+    "KeySchema": [
+     {
+      "AttributeName": "keyschemaattributename-12",
+      "KeyType": "RANGE"
+     }
+    ],
+    "OnDemandThroughput": {
+     "MaxReadRequestUnits": 100017,
+     "MaxWriteRequestUnits": 100018
+    },
+    "ProvisionedThroughput": {
+     "ReadCapacityUnits": 100015,
+     "WriteCapacityUnits": 100016
+    },
+    "TableArn": "tablearn-10",
+    "TableCreationDateTime": 1797849362.257,
+    "TableId": "tableid-9",
+    "TableName": "tablename-8",
+    "TableSizeBytes": 100011
+   },
+   "SourceTableFeatureDetails": {
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexName": "indexname-27",
+      "KeySchema": [
+       {
+        "AttributeName": "keyschemaattributename-28",
+        "KeyType": "RANGE"
+       }
+      ],
+      "OnDemandThroughput": {
+       "MaxReadRequestUnits": 100035,
+       "MaxWriteRequestUnits": 100036
+      },
+      "Projection": {
+       "NonKeyAttributes": [
+        "nonkeyattributename-31",
+        "nonkeyattributename-32"
+       ],
+       "ProjectionType": "ALL"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 100033,
+       "WriteCapacityUnits": 100034
+      }
+     }
+    ],
+    "LocalSecondaryIndexes": [
+     {
+      "IndexName": "indexname-21",
+      "KeySchema": [
+       {
+        "AttributeName": "keyschemaattributename-22",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "NonKeyAttributes": [
+        "nonkeyattributename-25",
+        "nonkeyattributename-26"
+       ],
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "SSEDescription": {
+     "InaccessibleEncryptionDateTime": 1797849392.257,
+     "KMSMasterKeyArn": "kmsmasterkeyarn-43",
+     "SSEType": "AES256",
+     "Status": "ENABLED"
+    },
+    "StreamDescription": {
+     "StreamEnabled": false,
+     "StreamViewType": "NEW_AND_OLD_IMAGES"
+    },
+    "TimeToLiveDescription": {
+     "AttributeName": "timetoliveattributename-40",
+     "TimeToLiveStatus": "DISABLED"
+    },
+    "VectorIndexes": [
+     {
+      "Dimensions": 100052,
+      "DistanceFunction": "EUCLIDEAN",
+      "IndexName": "indexname-45",
+      "Projection": {
+       "NonKeyAttributes": [
+        "nonkeyattributename-50",
+        "nonkeyattributename-51"
+       ],
+       "ProjectionType": "KEYS_ONLY"
+      },
+      "SearchSchema": [
+       {
+        "AttributeName": "attributename-47",
+        "SearchSchemaElementType": "HASH"
+       }
+      ],
+      "VectorAttribute": {
+       "AttributeName": "vectorattributename-46"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "output_has_av": false
+}

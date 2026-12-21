@@ -1,0 +1,185 @@
+{
+ "source": "DynamoDB Local http://localhost:8001, 2026-12-21 (tmp/verif/gen_av_precedence.py); table advprec (pk S) existed, nosuchtable did not",
+ "cases": [
+  {
+   "name": "put_no_tablename",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
+   }
+  },
+  {
+   "name": "put_short_tablename",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"ab\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
+   }
+  },
+  {
+   "name": "put_missing_table",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"nosuchtable\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}",
+   "local": {
+    "type": "ResourceNotFoundException",
+    "message": "Cannot do operations on a non-existent table"
+   }
+  },
+  {
+   "name": "put_eav_missing_table",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"nosuchtable\", \"Item\": {\"pk\": {\"S\": \"a\"}}, \"ConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {}}}",
+   "local": {
+    "type": "ResourceNotFoundException",
+    "message": "Cannot do operations on a non-existent table"
+   }
+  },
+  {
+   "name": "put_bad_returnvalues",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advprec\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}, \"ReturnValues\": \"BOGUS\"}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Return values set to invalid value"
+   }
+  },
+  {
+   "name": "put_bad_expression",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advprec\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}, \"ConditionExpression\": \"(((\"}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes"
+   }
+  },
+  {
+   "name": "get_bad_key_missing_table",
+   "target": "DynamoDB_20120810.GetItem",
+   "body": "{\"TableName\": \"nosuchtable\", \"Key\": {\"pk\": {}}}",
+   "local": {
+    "type": "ResourceNotFoundException",
+    "message": "Cannot do operations on a non-existent table"
+   }
+  },
+  {
+   "name": "update_bad_eav_missing_table",
+   "target": "DynamoDB_20120810.UpdateItem",
+   "body": "{\"TableName\": \"nosuchtable\", \"Key\": {\"pk\": {\"S\": \"a\"}}, \"UpdateExpression\": \"SET a = :v\", \"ExpressionAttributeValues\": {\":v\": {}}}",
+   "local": {
+    "type": "ResourceNotFoundException",
+    "message": "Cannot do operations on a non-existent table"
+   }
+  },
+  {
+   "name": "delete_bad_key_missing_table",
+   "target": "DynamoDB_20120810.DeleteItem",
+   "body": "{\"TableName\": \"nosuchtable\", \"Key\": {\"pk\": {}}}",
+   "local": {
+    "type": "ResourceNotFoundException",
+    "message": "Cannot do operations on a non-existent table"
+   }
+  },
+  {
+   "name": "query_eav_no_tablename",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {}}}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
+   }
+  },
+  {
+   "name": "query_bad_eav_bad_index",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advprec\", \"IndexName\": \"nope\", \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {}}}",
+   "local": {
+    "type": "ValidationException",
+    "message": "The table does not have the specified index: nope"
+   }
+  },
+  {
+   "name": "scan_bad_esk_missing_table",
+   "target": "DynamoDB_20120810.Scan",
+   "body": "{\"TableName\": \"nosuchtable\", \"ExclusiveStartKey\": {\"pk\": {}}}",
+   "local": {
+    "type": "ResourceNotFoundException",
+    "message": "Cannot do operations on a non-existent table"
+   }
+  },
+  {
+   "name": "bwi_bad_missing_table",
+   "target": "DynamoDB_20120810.BatchWriteItem",
+   "body": "{\"RequestItems\": {\"nosuchtable\": [{\"PutRequest\": {\"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}}]}}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes"
+   }
+  },
+  {
+   "name": "bgi_bad_missing_table",
+   "target": "DynamoDB_20120810.BatchGetItem",
+   "body": "{\"RequestItems\": {\"nosuchtable\": {\"Keys\": [{\"pk\": {}}]}}}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes"
+   }
+  },
+  {
+   "name": "twi_bad_missing_table",
+   "target": "DynamoDB_20120810.TransactWriteItems",
+   "body": "{\"TransactItems\": [{\"Put\": {\"TableName\": \"nosuchtable\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}}]}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes"
+   }
+  },
+  {
+   "name": "exec_bad_param_missing_table",
+   "target": "DynamoDB_20120810.ExecuteStatement",
+   "body": "{\"Statement\": \"SELECT * FROM nosuchtable WHERE pk=?\", \"Parameters\": [{}]}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes"
+   }
+  },
+  {
+   "name": "put_item_null",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advprec\", \"Item\": null}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Item to put in PutItem cannot be null"
+   }
+  },
+  {
+   "name": "put_item_absent",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advprec\"}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Item to put in PutItem cannot be null"
+   }
+  },
+  {
+   "name": "get_key_null",
+   "target": "DynamoDB_20120810.GetItem",
+   "body": "{\"TableName\": \"advprec\", \"Key\": null}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Cannot have null key for GetItem, DeleteItem, or UpdateItem"
+   }
+  },
+  {
+   "name": "get_key_absent",
+   "target": "DynamoDB_20120810.GetItem",
+   "body": "{\"TableName\": \"advprec\"}",
+   "local": {
+    "type": "ValidationException",
+    "message": "Cannot have null key for GetItem, DeleteItem, or UpdateItem"
+   }
+  }
+ ]
+}

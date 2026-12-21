@@ -1,0 +1,396 @@
+[
+ {
+  "name": "put 1",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   }
+  ],
+  "units": 2.0,
+  "quirk": null
+ },
+ {
+  "name": "put 3013 + put 13",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 3013
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 13
+   }
+  ],
+  "units": 8.0,
+  "quirk": null
+ },
+ {
+  "name": "put 1022 x2",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 1022
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 1022
+   }
+  ],
+  "units": 2.0,
+  "quirk": "same per-item units counted once per table"
+ },
+ {
+  "name": "put 413 x3",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   }
+  ],
+  "units": 2.0,
+  "quirk": "same per-item units counted once per table"
+ },
+ {
+  "name": "put over 3013 small",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 3013,
+    "new": 13
+   }
+  ],
+  "units": 6.0,
+  "quirk": null
+ },
+ {
+  "name": "update 1022 +2",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "update",
+    "old": 1023,
+    "new": 1025
+   }
+  ],
+  "units": 4.0,
+  "quirk": null
+ },
+ {
+  "name": "update 1000 +2000",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "update",
+    "old": 1001,
+    "new": 3002
+   }
+  ],
+  "units": 6.0,
+  "quirk": null
+ },
+ {
+  "name": "delete existing 3013",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "delete",
+    "old": 3013,
+    "new": 0
+   }
+  ],
+  "units": 6.0,
+  "quirk": null
+ },
+ {
+  "name": "delete missing",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "delete",
+    "old": 0,
+    "new": 0
+   }
+  ],
+  "units": 1.0,
+  "quirk": "a missing item costs 0.5 before doubling"
+ },
+ {
+  "name": "delete missing + put 13",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "delete",
+    "old": 0,
+    "new": 0
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 13
+   }
+  ],
+  "units": 3.0,
+  "quirk": "a missing item costs 0.5 before doubling"
+ },
+ {
+  "name": "check existing 3013",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "check",
+    "old": 3013,
+    "new": 3013
+   }
+  ],
+  "units": 2.0,
+  "quirk": null
+ },
+ {
+  "name": "check missing",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "check",
+    "old": 0,
+    "new": 0
+   }
+  ],
+  "units": 2.0,
+  "quirk": null
+ },
+ {
+  "name": "check 22 + put 2050",
+  "op": "TransactWriteItems",
+  "steps": [
+   {
+    "kind": "check",
+    "old": 23,
+    "new": 23
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 2050
+   }
+  ],
+  "units": 8.0,
+  "quirk": null
+ },
+ {
+  "name": "get 413 x3",
+  "op": "TransactGetItems",
+  "steps": [
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   }
+  ],
+  "units": 6.0,
+  "quirk": null
+ },
+ {
+  "name": "get 5000 + 4097 + missing",
+  "op": "TransactGetItems",
+  "steps": [
+   {
+    "kind": "get",
+    "old": 5001,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 4098,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 0,
+    "new": 0
+   }
+  ],
+  "units": 10.0,
+  "quirk": null
+ },
+ {
+  "name": "put 413 x3",
+  "op": "BatchWriteItem",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 413
+   }
+  ],
+  "units": 3.0,
+  "quirk": null
+ },
+ {
+  "name": "put 3013 + put 1024",
+  "op": "BatchWriteItem",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 3013
+   },
+   {
+    "kind": "put",
+    "old": 0,
+    "new": 1025
+   }
+  ],
+  "units": 5.0,
+  "quirk": null
+ },
+ {
+  "name": "put small over 3013",
+  "op": "BatchWriteItem",
+  "steps": [
+   {
+    "kind": "put",
+    "old": 3013,
+    "new": 13
+   }
+  ],
+  "units": 3.0,
+  "quirk": null
+ },
+ {
+  "name": "delete existing 1024",
+  "op": "BatchWriteItem",
+  "steps": [
+   {
+    "kind": "delete",
+    "old": 1025,
+    "new": 0
+   }
+  ],
+  "units": 2.0,
+  "quirk": null
+ },
+ {
+  "name": "delete missing",
+  "op": "BatchWriteItem",
+  "steps": [
+   {
+    "kind": "delete",
+    "old": 0,
+    "new": 0
+   }
+  ],
+  "units": 2.0,
+  "quirk": "a missing item costs 2"
+ },
+ {
+  "name": "get 413 x3",
+  "op": "BatchGetItem",
+  "steps": [
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   }
+  ],
+  "units": 1.5,
+  "quirk": null
+ },
+ {
+  "name": "get 413 x3 strong",
+  "op": "BatchGetItem strong",
+  "steps": [
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 413,
+    "new": 0
+   }
+  ],
+  "units": 3.0,
+  "quirk": null
+ },
+ {
+  "name": "get 5000 + 4097 + missing",
+  "op": "BatchGetItem",
+  "steps": [
+   {
+    "kind": "get",
+    "old": 5001,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 4098,
+    "new": 0
+   },
+   {
+    "kind": "get",
+    "old": 0,
+    "new": 0
+   }
+  ],
+  "units": 2.0,
+  "quirk": null
+ }
+]

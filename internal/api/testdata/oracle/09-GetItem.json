@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.GetItem",
+ "request": "{\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"zz\"}, \"sk\": {\"N\": \"1\"}}}",
+ "response": "{}"
+}

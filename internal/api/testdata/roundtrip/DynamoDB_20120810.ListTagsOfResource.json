@@ -1,0 +1,18 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "NextToken": "nexttokenstring-2",
+  "ResourceArn": "resourcearnstring-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "NextToken": "nexttokenstring-3",
+  "Tags": [
+   {
+    "Key": "tagkeystring-1",
+    "Value": "tagvaluestring-2"
+   }
+  ]
+ },
+ "output_has_av": false
+}

@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.ExecuteStatement",
+ "request": "{\"Statement\": \"SELECT * FROM \\\"apioracle\\\" WHERE pk = ?\", \"Parameters\": [{\"S\": \"a\"}], \"Limit\": 1}",
+ "response": "{\"Items\":[{\"sk\":{\"N\":\"1\"},\"z\":{\"BOOL\":true},\"pk\":{\"S\":\"a\"},\"g\":{\"S\":\"y\"}}],\"NextToken\":\"eyJjcmVhdGlvblRpbWUiOjE3OTc4NDk3OTMuNzU1LCJvcEluZGV4VG9FeGNsdXNpdmVOZXh0S2V5Ijp7IjAiOnsic2siOnsiTiI6IjEifSwicGsiOnsiUyI6ImEifX19LCJ2ZXJzaW9uIjoiVjEifQ==\"}"
+}

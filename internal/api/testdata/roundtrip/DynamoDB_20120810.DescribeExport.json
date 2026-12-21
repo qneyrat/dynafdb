@@ -1,0 +1,113 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ExportArn": "exportarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx"
+ },
+ "input_has_av": false,
+ "output": {
+  "ExportDescription": {
+   "BilledSizeBytes": 100018,
+   "ClientToken": "clienttoken-9",
+   "EndTime": 1797849352.257,
+   "ExportArn": "exportarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "ExportFormat": "ION",
+   "ExportManifest": "exportmanifest-5",
+   "ExportStatus": "FAILED",
+   "ExportTime": 1797849356.257,
+   "ExportType": "FULL_EXPORT",
+   "FailureCode": "failurecode-15",
+   "FailureMessage": "failuremessage-16",
+   "FilterSpecification": {
+    "ExpressionAttributeNames": {
+     "key27": "attributename-28"
+    },
+    "ExpressionAttributeValues": {
+     "bin": {
+      "B": "HwEC"
+     },
+     "bs": {
+      "BS": [
+       "AAE=",
+       "Ig=="
+      ]
+     },
+     "flag": {
+      "BOOL": false
+     },
+     "list": {
+      "L": [
+       {
+        "S": "text-38"
+       },
+       {
+        "N": "39.5"
+       },
+       {
+        "BOOL": true
+       }
+      ]
+     },
+     "map": {
+      "M": {
+       "deep": {
+        "L": [
+         {
+          "S": "text-44"
+         },
+         {
+          "N": "45.5"
+         },
+         {
+          "BOOL": true
+         }
+        ]
+       },
+       "inner": {
+        "S": "text-42"
+       }
+      }
+     },
+     "nothing": {
+      "NULL": true
+     },
+     "ns": {
+      "NS": [
+       "33",
+       "-1E+3"
+      ]
+     },
+     "pk": {
+      "S": "text-29"
+     },
+     "sk": {
+      "N": "30.5"
+     },
+     "ss": {
+      "SS": [
+       "a32",
+       "b32"
+      ]
+     }
+    },
+    "FilterExpression": "conditionexpression-24",
+    "KeyConditionExpression": "keyexpression-26",
+    "ProjectionExpression": "projectionexpression-25"
+   },
+   "IncrementalExportSpecification": {
+    "ExportFromTime": 1797849369.257,
+    "ExportToTime": 1797849370.257,
+    "ExportViewType": "NEW_AND_OLD_IMAGES"
+   },
+   "ItemCount": 100019,
+   "S3Bucket": "s3bucket-10",
+   "S3BucketOwner": "s3bucketowner-11",
+   "S3Prefix": "s3prefix-12",
+   "S3SseAlgorithm": "KMS",
+   "S3SseKmsKeyId": "s3ssekmskeyid-14",
+   "StartTime": 1797849351.257,
+   "TableArn": "tablearn-6",
+   "TableId": "tableid-7"
+  }
+ },
+ "output_has_av": true
+}

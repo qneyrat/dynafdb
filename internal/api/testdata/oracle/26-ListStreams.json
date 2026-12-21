@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDBStreams_20120810.ListStreams",
+ "request": "{\"TableName\": \"apioracle\", \"Limit\": 5}",
+ "response": "{\"Streams\":[{\"StreamArn\":\"arn:aws:dynamodb:ddblocal:000000000000:table/apioracle/stream/2026-12-21T10:43:13.599\",\"TableName\":\"apioracle\",\"StreamLabel\":\"2026-12-21T10:43:13.599\"}]}"
+}

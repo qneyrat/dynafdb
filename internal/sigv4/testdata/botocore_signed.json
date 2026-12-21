@@ -1,0 +1,80 @@
+{
+ "source": "botocore SigV4Auth (tmp/protocol/gen_botocore_signed.py), fixed time 2026-12-21T10:00:00Z",
+ "access_key": "AKIDEXAMPLE",
+ "secret_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+ "time": "20261221T100000Z",
+ "cases": [
+  {
+   "name": "list_tables",
+   "method": "POST",
+   "url": "http://localhost:8000/",
+   "headers": {
+    "Content-Type": "application/x-amz-json-1.0",
+    "X-Amz-Target": "DynamoDB_20120810.ListTables",
+    "X-Amz-Date": "20261221T100000Z",
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-target, Signature=6cb736aa24bbd4434e511fb191c8ae2e28bbff324e2566323b9b49a5fd29013d",
+    "Content-Length": "11"
+   },
+   "body": "{\"Limit\":5}",
+   "region": "us-east-1"
+  },
+  {
+   "name": "put_item_unicode",
+   "method": "POST",
+   "url": "http://dynafdb.internal:8000/",
+   "headers": {
+    "Content-Type": "application/x-amz-json-1.0",
+    "X-Amz-Target": "DynamoDB_20120810.PutItem",
+    "X-Custom": "  a   b  c ",
+    "X-Amz-Date": "20261221T100000Z",
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261221/eu-west-3/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-target;x-custom, Signature=9aa2e850dd956e650bb4710fc1b01e2c18d49716e9ddd231b397a44f6cd1cbec",
+    "Content-Length": "47"
+   },
+   "body": "{\"TableName\":\"t\u00e9st\",\"Item\":{\"pk\":{\"S\":\"\u2603\"}}}",
+   "region": "eu-west-3"
+  },
+  {
+   "name": "streams",
+   "method": "POST",
+   "url": "http://127.0.0.1:8000/",
+   "headers": {
+    "Content-Type": "application/x-amz-json-1.0",
+    "X-Amz-Target": "DynamoDBStreams_20120810.ListStreams",
+    "X-Amz-Date": "20261221T100000Z",
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-target, Signature=b3645fcb8caa0dc8943d9ff2fc2f94efa8d5a7e1e6aed1bf783d78066258afb4",
+    "Content-Length": "2"
+   },
+   "body": "{}",
+   "region": "us-east-1"
+  },
+  {
+   "name": "query_and_path",
+   "method": "POST",
+   "url": "http://localhost:8000/a%20b/c?z=1&a=2&a=1&sp=x%20y",
+   "headers": {
+    "Content-Type": "application/x-amz-json-1.0",
+    "X-Amz-Target": "DynamoDB_20120810.ListTables",
+    "X-Amz-Date": "20261221T100000Z",
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-target, Signature=d9420ab711493736d278e8a362bf010398ba71c420d2423b1cdfaa8007d987d9",
+    "Content-Length": "2"
+   },
+   "body": "{}",
+   "region": "us-east-1"
+  },
+  {
+   "name": "session_token",
+   "method": "POST",
+   "url": "http://localhost:8000/",
+   "headers": {
+    "Content-Type": "application/x-amz-json-1.0",
+    "X-Amz-Target": "DynamoDB_20120810.ListTables",
+    "X-Amz-Date": "20261221T100000Z",
+    "X-Amz-Security-Token": "SESSIONTOKEN",
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature=3961e1cafd974087b533ffc18589b280aa4f6297b31c71311827030d8d3cd5eb",
+    "Content-Length": "2"
+   },
+   "body": "{}",
+   "region": "us-east-1"
+  }
+ ]
+}

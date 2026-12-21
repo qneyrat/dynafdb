@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.DescribeLimits",
+ "request": "{}",
+ "response": "{\"AccountMaxReadCapacityUnits\":80000,\"AccountMaxWriteCapacityUnits\":80000,\"TableMaxReadCapacityUnits\":40000,\"TableMaxWriteCapacityUnits\":40000}"
+}

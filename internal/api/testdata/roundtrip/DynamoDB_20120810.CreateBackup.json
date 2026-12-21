@@ -1,0 +1,20 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "BackupName": "backupname-2",
+  "TableName": "tablearn-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "BackupDetails": {
+   "BackupArn": "backuparn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "BackupCreationDateTime": 1797849354.257,
+   "BackupExpiryDateTime": 1797849355.257,
+   "BackupName": "backupname-2",
+   "BackupSizeBytes": 100003,
+   "BackupStatus": "DELETED",
+   "BackupType": "AWS_BACKUP"
+  }
+ },
+ "output_has_av": false
+}

@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.BatchWriteItem",
+ "request": "{\"RequestItems\": {\"apioracle\": [{\"PutRequest\": {\"Item\": {\"pk\": {\"S\": \"b\"}, \"sk\": {\"N\": \"1\"}}}}, {\"DeleteRequest\": {\"Key\": {\"pk\": {\"S\": \"a\"}, \"sk\": {\"N\": \"9\"}}}}]}, \"ReturnConsumedCapacity\": \"TOTAL\", \"ReturnItemCollectionMetrics\": \"SIZE\"}",
+ "response": "{\"UnprocessedItems\":{},\"ConsumedCapacity\":[{\"TableName\":\"apioracle\",\"CapacityUnits\":3.0}]}"
+}

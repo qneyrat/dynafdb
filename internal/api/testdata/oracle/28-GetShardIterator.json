@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDBStreams_20120810.GetShardIterator",
+ "request": "{\"StreamArn\": \"arn:aws:dynamodb:ddblocal:000000000000:table/apioracle/stream/2026-12-21T10:43:13.599\", \"ShardId\": \"shardId-00000001797849793608-4961bf63\", \"ShardIteratorType\": \"TRIM_HORIZON\"}",
+ "response": "{\"ShardIterator\":\"arn:aws:dynamodb:ddblocal:000000000000:table/apioracle/stream/2026-12-21T10:43:13.599|001|c2hhcmRJZC0wMDAwMDAwMTc5Nzg0OTc5MzYwOC00OTYxYmY2M3wwMDAwMDAwMDAwMDAwMDAwMDE3NjV8MDAwMDAwMDAwMDAwMDAwMDAxNzk3ODQ5NzkzOTA4\"}"
+}

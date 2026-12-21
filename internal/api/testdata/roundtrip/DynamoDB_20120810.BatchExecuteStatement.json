@@ -1,0 +1,200 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ReturnConsumedCapacity": "NONE",
+  "Statements": [
+   {
+    "ConsistentRead": false,
+    "Parameters": [
+     {
+      "B": "AgEC"
+     }
+    ],
+    "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+    "Statement": "partiqlstatement-1"
+   }
+  ]
+ },
+ "input_has_av": true,
+ "output": {
+  "ConsumedCapacity": [
+   {
+    "CapacityUnits": 42.5,
+    "GlobalSecondaryIndexes": {
+     "key51": {
+      "CapacityUnits": 55.5,
+      "ReadCapacityUnits": 53.5,
+      "WriteCapacityUnits": 54.5
+     }
+    },
+    "LocalSecondaryIndexes": {
+     "key47": {
+      "CapacityUnits": 51.5,
+      "ReadCapacityUnits": 49.5,
+      "WriteCapacityUnits": 50.5
+     }
+    },
+    "ReadCapacityUnits": 43.5,
+    "Table": {
+     "CapacityUnits": 47.5,
+     "ReadCapacityUnits": 45.5,
+     "WriteCapacityUnits": 46.5
+    },
+    "TableName": "tablearn-40",
+    "VectorIndexes": {
+     "key55": {
+      "VectorSearchRequestBytes": 57.5,
+      "VectorWriteRequestBytes": 58.5
+     }
+    },
+    "WriteCapacityUnits": 44.5
+   }
+  ],
+  "Responses": [
+   {
+    "Error": {
+     "Code": "ItemCollectionSizeLimitExceeded",
+     "Item": {
+      "bin": {
+       "B": "BQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "CA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-12"
+        },
+        {
+         "N": "13.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-18"
+          },
+          {
+           "N": "19.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-16"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "7",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-3"
+      },
+      "sk": {
+       "N": "4.5"
+      },
+      "ss": {
+       "SS": [
+        "a6",
+        "b6"
+       ]
+      }
+     },
+     "Message": "string-2"
+    },
+    "Item": {
+     "bin": {
+      "B": "GAEC"
+     },
+     "bs": {
+      "BS": [
+       "AAE=",
+       "Gw=="
+      ]
+     },
+     "flag": {
+      "BOOL": true
+     },
+     "list": {
+      "L": [
+       {
+        "S": "text-31"
+       },
+       {
+        "N": "32.5"
+       },
+       {
+        "BOOL": false
+       }
+      ]
+     },
+     "map": {
+      "M": {
+       "deep": {
+        "L": [
+         {
+          "S": "text-37"
+         },
+         {
+          "N": "38.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "inner": {
+        "S": "text-35"
+       }
+      }
+     },
+     "nothing": {
+      "NULL": true
+     },
+     "ns": {
+      "NS": [
+       "26",
+       "-1E+3"
+      ]
+     },
+     "pk": {
+      "S": "text-22"
+     },
+     "sk": {
+      "N": "23.5"
+     },
+     "ss": {
+      "SS": [
+       "a25",
+       "b25"
+      ]
+     }
+    },
+    "TableName": "tablename-21"
+   }
+  ]
+ },
+ "output_has_av": true
+}

@@ -1,0 +1,14 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "TableName": "tablearn-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "TimeToLiveDescription": {
+   "AttributeName": "timetoliveattributename-2",
+   "TimeToLiveStatus": "DISABLING"
+  }
+ },
+ "output_has_av": false
+}

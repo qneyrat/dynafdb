@@ -1,0 +1,3590 @@
+[
+ {
+  "in": "1\u00b2",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u00b3",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u00b9",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u00bd",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0660",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0661",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0662",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0663",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0664",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0665",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0666",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0667",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0668",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0669",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u06f9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u07c9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0966",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0967",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0968",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0969",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u096a",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u096b",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u096c",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u096d",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u096e",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u096f",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09e6",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09e7",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09e8",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09e9",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09ea",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09eb",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09ec",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09ed",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09ee",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09ef",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u09f4",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0a66",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a67",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a68",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a69",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a6a",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a6b",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a6c",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a6d",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a6e",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0a6f",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ae6",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ae7",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ae8",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ae9",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0aea",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0aeb",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0aec",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0aed",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0aee",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0aef",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b66",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b67",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b68",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b69",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b6a",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b6b",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b6c",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b6d",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b6e",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b6f",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0b75",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0be6",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0be7",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0be8",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0be9",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0bea",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0beb",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0bec",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0bed",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0bee",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0bef",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c66",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c67",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c68",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c69",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c6a",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c6b",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c6c",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c6d",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c6e",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c6f",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0c78",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0ce6",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ce7",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ce8",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ce9",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0cea",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ceb",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0cec",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ced",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0cee",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0cef",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d58",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0d66",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d67",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d68",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d69",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d6a",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d6b",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d6c",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d6d",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d6e",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d6f",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0d74",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0de6",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0de7",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0de8",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0de9",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0dea",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0deb",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0dec",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ded",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0dee",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0def",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e50",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e51",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e52",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e53",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e54",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e55",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e56",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e57",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e58",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0e59",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0ed9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f20",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f21",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f22",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f23",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f24",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f25",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f26",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f27",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f28",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f29",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u0f2d",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u1040",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1041",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1042",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1043",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1044",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1045",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1046",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1047",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1048",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1049",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1090",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1091",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1092",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1093",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1094",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1095",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1096",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1097",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1098",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1099",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1369",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u136a",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u136b",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u136c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u136d",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u136e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u136f",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u1370",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u1371",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u1378",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u17e0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17e9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u17f4",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u1810",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1811",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1812",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1813",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1814",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1815",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1816",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1817",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1818",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1819",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1946",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1947",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1948",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1949",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u194a",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u194b",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u194c",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u194d",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u194e",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u194f",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19d9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u19da",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u1a80",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a81",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a82",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a83",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a84",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a85",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a86",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a87",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a88",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a89",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a90",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a91",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a92",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a93",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a94",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a95",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a96",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a97",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a98",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1a99",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b50",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b51",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b52",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b53",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b54",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b55",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b56",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b57",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b58",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1b59",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1bb9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c40",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c41",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c42",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c43",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c44",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c45",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c46",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c47",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c48",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c49",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c50",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c51",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c52",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c53",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c54",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c55",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c56",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c57",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c58",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u1c59",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\u2070",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2074",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2075",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2076",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2077",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2078",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2079",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2080",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2081",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2082",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2083",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2084",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2085",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2086",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2087",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2088",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2089",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2155",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u215c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2163",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u216a",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2171",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2178",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u217f",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2186",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2460",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2461",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2462",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2463",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2464",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2465",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2466",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2467",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2468",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u246c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2473",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2474",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2475",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2476",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2477",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2478",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2479",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u247a",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u247b",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u247c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2481",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2488",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2489",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u248a",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u248b",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u248c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u248d",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u248e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u248f",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2490",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2496",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24ea",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24f1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24f5",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24f6",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24f7",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24f8",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24f9",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24fa",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24fb",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24fc",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24fd",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u24ff",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2776",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2777",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2778",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2779",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u277a",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u277b",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u277c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u277d",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u277e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2780",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2781",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2782",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2783",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2784",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2785",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2786",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2787",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2788",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u278a",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u278b",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u278c",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u278d",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u278e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u278f",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2790",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2791",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u2792",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3027",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3193",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3226",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3249",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3257",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u325e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3281",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u3288",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u32b2",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u32b9",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\ua620",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua621",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua622",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua623",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua624",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua625",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua626",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua627",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua628",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua629",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua6e8",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\ua6ef",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\ua831",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\ua8d0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua8d9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua900",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua901",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua902",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua903",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua904",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua905",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua906",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua907",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua908",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua909",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9d9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ua9f9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa50",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa51",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa52",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa53",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa54",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa55",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa56",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa57",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa58",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uaa59",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf0",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf1",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf2",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf3",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf4",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf5",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf6",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf7",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf8",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uabf9",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff10",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff11",
+  "out": "11",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff12",
+  "out": "12",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff13",
+  "out": "13",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff14",
+  "out": "14",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff15",
+  "out": "15",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff16",
+  "out": "16",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff17",
+  "out": "17",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff18",
+  "out": "18",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\uff19",
+  "out": "19",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "\u00b2",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\u2460",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\u0663e\u0663",
+  "out": "3000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-\u0661",
+  "out": "-1",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "+\u0661.\u0665e-\u0663",
+  "out": "0.0015",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e+\u0663",
+  "out": "1000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e-\u0661\u0663\u0660",
+  "out": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u06605",
+  "out": "100000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "\uff11\uff0e5",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\uff0d1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u066b5",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e\uff11\uff12\uff15",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e\uff11\uff12\uff16",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number overflow. Attempting to store a number with magnitude larger than supported range"
+ },
+ {
+  "in": "\uff11e-\uff11\uff13\uff10",
+  "out": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "\uff11e-\uff11\uff13\uff11",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "0.12345678901234567890123456789012345678",
+  "out": "0.12345678901234567890123456789012345678",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1234567890123456789012345678901234567.8",
+  "out": "1234567890123456789012345678901234567.8",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-9.9999999999999999999999999999999999999e-92",
+  "out": "-0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000099999999999999999999999999999999999999",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1.0000000000000000000000000000000000001e-130",
+  "out": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "9.9999999999999999999999999999999999999e-131",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "-1.0000000000000000000000000000000000001e-130",
+  "out": "-0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-9.9999999999999999999999999999999999999e-131",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "00001234567890123456789012345678901234567800000.000",
+  "out": "1234567890123456789012345678901234567800000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "0.000123456789012345678901234567890123456780000",
+  "out": "0.00012345678901234567890123456789012345678",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1234567890123456789012345678901234567.80",
+  "out": "1234567890123456789012345678901234567.8",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "10000000000000000000000000000000000000.1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "DynamoDB only supports precision up to 38 digits"
+ },
+ {
+  "in": "10000000000000000000000000000000000001",
+  "out": "10000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "100000000000000000000000000000000000001",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "DynamoDB only supports precision up to 38 digits"
+ },
+ {
+  "in": "1000000000000000000000000000000000000100000000000000000000000000000000000000000000000000",
+  "out": "1000000000000000000000000000000000000100000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1.0000000000000000000000000000000000001",
+  "out": "1.0000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1.00000000000000000000000000000000000001",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "DynamoDB only supports precision up to 38 digits"
+ },
+ {
+  "in": "0e0",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-0.000e-5",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "0.",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": ".0",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-.0",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "+.0e+0",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "00.00e-00",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-0e-2147483648",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "0e+2147483647",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-0e+0000000000000000000000000",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e-0130",
+  "out": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e+0125",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e00000000000125",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e1000000000",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number overflow. Attempting to store a number with magnitude larger than supported range"
+ },
+ {
+  "in": "1e-1000000000",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "1e0000000000",
+  "out": "1",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e00000000001",
+  "out": "10",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e00000000000",
+  "out": "1",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e+00000000000",
+  "out": "1",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e-00000000001",
+  "out": "0.1",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "0.1e127",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number overflow. Attempting to store a number with magnitude larger than supported range"
+ },
+ {
+  "in": "0.99e126",
+  "out": "990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "10e124",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "0.00001e131",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number overflow. Attempting to store a number with magnitude larger than supported range"
+ },
+ {
+  "in": "0.00001e130",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "100000e-135",
+  "out": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "100000e-136",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "-100000e-136",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "9999999999999999999999999999999999999.9e88",
+  "out": "99999999999999999999999999999999999999000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "99999999999999999999999999999999999999e-168",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "99999999999999999999999999999999999999e-167",
+  "out": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000099999999999999999999999999999999999999",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "9.9999999999999999999999999999999999999e125",
+  "out": "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "9.99999999999999999999999999999999999990e125",
+  "out": "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "9.999999999999999999999999999999999999999e125",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "DynamoDB only supports precision up to 38 digits"
+ },
+ {
+  "in": "9.999999999999999999999999999999999999999e124",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "DynamoDB only supports precision up to 38 digits"
+ },
+ {
+  "in": "1E+125",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e125.",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1.e125",
+  "out": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-1.E-130",
+  "out": "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e-130.",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "DynamoDB only supports precision up to 38 digits"
+ },
+ {
+  "in": "1e9",
+  "out": "1000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e10",
+  "out": "10000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e2147483646",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number overflow. Attempting to store a number with magnitude larger than supported range"
+ },
+ {
+  "in": "1e-2147483646",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "0.0e2147483647",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "0.00e-2147483647",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "-0.0",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-0e-0",
+  "out": "0",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1e+",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e-",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e+-1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e--1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e1.5",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1ee1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e1e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": ".e",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "+e1",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "-",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "--0",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1-",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1+",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1e1+",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "0x1p3",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u0000",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\u00001",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "1\u200b",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\u0661\u066b\u0665",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "\u06f1",
+  "out": "1",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "1\ufeff",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "A value provided cannot be converted into a number"
+ },
+ {
+  "in": "12345678901234567890123456789012345678e88",
+  "out": "123456789012345678901234567890123456780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "12345678901234567890123456789012345678e89",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number overflow. Attempting to store a number with magnitude larger than supported range"
+ },
+ {
+  "in": "12345678901234567890123456789012345678e-167",
+  "out": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000012345678901234567890123456789012345678",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "12345678901234567890123456789012345678e-168",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ },
+ {
+  "in": "-12345678901234567890123456789012345678e88",
+  "out": "-123456789012345678901234567890123456780000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "code": null,
+  "msg": null
+ },
+ {
+  "in": "-12345678901234567890123456789012345678e-168",
+  "out": null,
+  "code": "ValidationException",
+  "msg": "Number underflow. Attempting to store a number with magnitude smaller than supported range"
+ }
+]

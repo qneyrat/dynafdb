@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.PutItem",
+ "request": "{\"TableName\": \"apioracle\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"sk\": {\"N\": \"1\"}, \"g\": {\"S\": \"x\"}, \"v\": {\"N\": \"1.5\"}, \"l\": {\"L\": [{\"S\": \"s\"}, {\"NULL\": true}, {\"BOOL\": false}]}, \"m\": {\"M\": {\"ss\": {\"SS\": [\"a\", \"b\"]}, \"ns\": {\"NS\": [\"1\", \"2\"]}, \"bs\": {\"BS\": [\"AAE=\"]}}}, \"b\": {\"B\": \"AQID\"}}, \"ReturnConsumedCapacity\": \"TOTAL\", \"ReturnItemCollectionMetrics\": \"SIZE\"}",
+ "response": "{\"ConsumedCapacity\":{\"TableName\":\"apioracle\",\"CapacityUnits\":3.0}}"
+}

@@ -1,0 +1,74 @@
+[
+ {
+  "op": "PutItem",
+  "old_size": 3000,
+  "new_size": 100,
+  "units": 3.0
+ },
+ {
+  "op": "UpdateItem REMOVE v",
+  "old_size": 100,
+  "new_size": 10,
+  "units": 1.0
+ },
+ {
+  "op": "DeleteItem",
+  "old_size": 3000,
+  "new_size": 0,
+  "units": 3.0
+ },
+ {
+  "op": "PutItem",
+  "old_size": 100,
+  "new_size": 3000,
+  "units": 3.0
+ },
+ {
+  "op": "UpdateItem REMOVE v",
+  "old_size": 3000,
+  "new_size": 10,
+  "units": 3.0
+ },
+ {
+  "op": "DeleteItem",
+  "old_size": 100,
+  "new_size": 0,
+  "units": 1.0
+ },
+ {
+  "op": "PutItem",
+  "old_size": 5000,
+  "new_size": 5000,
+  "units": 5.0
+ },
+ {
+  "op": "UpdateItem REMOVE v",
+  "old_size": 5000,
+  "new_size": 10,
+  "units": 5.0
+ },
+ {
+  "op": "DeleteItem",
+  "old_size": 5000,
+  "new_size": 0,
+  "units": 5.0
+ },
+ {
+  "op": "PutItem",
+  "old_size": 2049,
+  "new_size": 1024,
+  "units": 3.0
+ },
+ {
+  "op": "UpdateItem REMOVE v",
+  "old_size": 1024,
+  "new_size": 10,
+  "units": 1.0
+ },
+ {
+  "op": "DeleteItem",
+  "old_size": 2049,
+  "new_size": 0,
+  "units": 3.0
+ }
+]

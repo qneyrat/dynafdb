@@ -1,0 +1,163 @@
+{
+ "units": [
+  {
+   "size": 11,
+   "put": 1.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 2.0,
+   "delete": 1.0
+  },
+  {
+   "size": 100,
+   "put": 1.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 2.0,
+   "delete": 1.0
+  },
+  {
+   "size": 1023,
+   "put": 1.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 2.0,
+   "delete": 1.0
+  },
+  {
+   "size": 1024,
+   "put": 1.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 2.0,
+   "delete": 1.0
+  },
+  {
+   "size": 1025,
+   "put": 2.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 4.0,
+   "delete": 2.0
+  },
+  {
+   "size": 2048,
+   "put": 2.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 4.0,
+   "delete": 2.0
+  },
+  {
+   "size": 2049,
+   "put": 3.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 6.0,
+   "delete": 3.0
+  },
+  {
+   "size": 4095,
+   "put": 4.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 8.0,
+   "delete": 4.0
+  },
+  {
+   "size": 4096,
+   "put": 4.0,
+   "get_strong": 1.0,
+   "get_eventual": 0.5,
+   "transact_get": 2.0,
+   "transact_put": 8.0,
+   "delete": 4.0
+  },
+  {
+   "size": 4097,
+   "put": 5.0,
+   "get_strong": 2.0,
+   "get_eventual": 1.0,
+   "transact_get": 4.0,
+   "transact_put": 10.0,
+   "delete": 5.0
+  },
+  {
+   "size": 8192,
+   "put": 8.0,
+   "get_strong": 2.0,
+   "get_eventual": 1.0,
+   "transact_get": 4.0,
+   "transact_put": 16.0,
+   "delete": 8.0
+  },
+  {
+   "size": 8193,
+   "put": 9.0,
+   "get_strong": 3.0,
+   "get_eventual": 1.5,
+   "transact_get": 6.0,
+   "transact_put": 18.0,
+   "delete": 9.0
+  },
+  {
+   "size": 12288,
+   "put": 12.0,
+   "get_strong": 3.0,
+   "get_eventual": 1.5,
+   "transact_get": 6.0,
+   "transact_put": 24.0,
+   "delete": 12.0
+  },
+  {
+   "size": 12289,
+   "put": 13.0,
+   "get_strong": 4.0,
+   "get_eventual": 2.0,
+   "transact_get": 8.0,
+   "transact_put": 26.0,
+   "delete": 13.0
+  },
+  {
+   "size": 102400,
+   "put": 100.0,
+   "get_strong": 25.0,
+   "get_eventual": 12.5,
+   "transact_get": 50.0,
+   "transact_put": 200.0,
+   "delete": 100.0
+  },
+  {
+   "size": 409600,
+   "put": 400.0,
+   "get_strong": 100.0,
+   "get_eventual": 50.0,
+   "transact_get": 200.0,
+   "transact_put": 800.0,
+   "delete": 400.0
+  }
+ ],
+ "missing": {
+  "get_strong": 1.0,
+  "get_eventual": 0.5,
+  "delete": 1.0
+ },
+ "query": {
+  "item_sizes": [
+   1510,
+   1510,
+   1510
+  ],
+  "query_eventual": 1.0,
+  "query_strong": 2.0,
+  "batch_get_eventual": 1.5
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.Query",
+ "request": "{\"TableName\": \"apioracle\", \"IndexName\": \"gsi1\", \"KeyConditionExpression\": \"g = :g\", \"ExpressionAttributeValues\": {\":g\": {\"S\": \"nothing\"}}, \"Select\": \"COUNT\"}",
+ "response": "{\"Count\":0,\"ScannedCount\":0}"
+}

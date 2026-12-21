@@ -1,0 +1,14 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ConfirmRemoveSelfResourceAccess": true,
+  "ExpectedRevisionId": "policyrevisionid-3",
+  "Policy": "resourcepolicy-2",
+  "ResourceArn": "resourcearnstring-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "RevisionId": "policyrevisionid-1"
+ },
+ "output_has_av": false
+}

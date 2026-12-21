@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.Query",
+ "request": "{\"TableName\": \"apioracle\", \"KeyConditionExpression\": \"pk = :p AND sk > :s\", \"ExpressionAttributeValues\": {\":p\": {\"S\": \"a\"}, \":s\": {\"N\": \"0\"}}, \"Limit\": 1, \"ScanIndexForward\": false, \"ReturnConsumedCapacity\": \"TOTAL\"}",
+ "response": "{\"Items\":[{\"sk\":{\"N\":\"2\"},\"pk\":{\"S\":\"a\"},\"v\":{\"N\":\"8\"},\"g\":{\"S\":\"y\"},\"w\":{\"SS\":[\"q\"]}}],\"Count\":1,\"ScannedCount\":1,\"LastEvaluatedKey\":{\"sk\":{\"N\":\"2\"},\"pk\":{\"S\":\"a\"}},\"ConsumedCapacity\":{\"TableName\":\"apioracle\",\"CapacityUnits\":0.5}}"
+}

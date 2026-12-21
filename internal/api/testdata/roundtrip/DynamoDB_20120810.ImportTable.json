@@ -1,0 +1,222 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ClientToken": "clienttoken-1",
+  "InputCompressionType": "GZIP",
+  "InputFormat": "CSV",
+  "InputFormatOptions": {
+   "Csv": {
+    "Delimiter": "csvdelimiter-6",
+    "HeaderList": [
+     "csvheader-7",
+     "csvheader-8"
+    ]
+   }
+  },
+  "S3BucketSource": {
+   "S3Bucket": "s3bucket-3",
+   "S3BucketOwner": "s3bucketowner-2",
+   "S3KeyPrefix": "s3prefix-4"
+  },
+  "TableCreationParameters": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "keyschemaattributename-11",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "indexname-23",
+     "KeySchema": [
+      {
+       "AttributeName": "keyschemaattributename-24",
+       "KeyType": "RANGE"
+      }
+     ],
+     "OnDemandThroughput": {
+      "MaxReadRequestUnits": 100031,
+      "MaxWriteRequestUnits": 100032
+     },
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-27",
+       "nonkeyattributename-28"
+      ],
+      "ProjectionType": "INCLUDE"
+     },
+     "ProvisionedThroughput": {
+      "ReadCapacityUnits": 100029,
+      "WriteCapacityUnits": 100030
+     },
+     "WarmThroughput": {
+      "ReadUnitsPerSecond": 100033,
+      "WriteUnitsPerSecond": 100034
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "keyschemaattributename-13",
+     "KeyType": "HASH"
+    }
+   ],
+   "OnDemandThroughput": {
+    "MaxReadRequestUnits": 100018,
+    "MaxWriteRequestUnits": 100019
+   },
+   "ProvisionedThroughput": {
+    "ReadCapacityUnits": 100016,
+    "WriteCapacityUnits": 100017
+   },
+   "SSESpecification": {
+    "Enabled": true,
+    "KMSMasterKeyId": "kmsmasterkeyid-22",
+    "SSEType": "KMS"
+   },
+   "TableName": "tablename-10",
+   "VectorIndexes": [
+    {
+     "Dimensions": 100042,
+     "DistanceFunction": "DOT_PRODUCT",
+     "IndexName": "indexname-35",
+     "Projection": {
+      "NonKeyAttributes": [
+       "nonkeyattributename-40",
+       "nonkeyattributename-41"
+      ],
+      "ProjectionType": "ALL"
+     },
+     "SearchSchema": [
+      {
+       "AttributeName": "attributename-37",
+       "SearchSchemaElementType": "HASH"
+      }
+     ],
+     "VectorAttribute": {
+      "AttributeName": "vectorattributename-36"
+     }
+    }
+   ]
+  }
+ },
+ "input_has_av": false,
+ "output": {
+  "ImportTableDescription": {
+   "ClientToken": "clienttoken-5",
+   "CloudWatchLogGroupArn": "cloudwatchloggrouparn-10",
+   "EndTime": 1797849399.257,
+   "ErrorCount": 100009,
+   "FailureCode": "failurecode-55",
+   "FailureMessage": "failuremessage-56",
+   "ImportArn": "importarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "ImportStatus": "CANCELLING",
+   "ImportedItemCount": 100054,
+   "InputCompressionType": "GZIP",
+   "InputFormat": "CSV",
+   "InputFormatOptions": {
+    "Csv": {
+     "Delimiter": "csvdelimiter-12",
+     "HeaderList": [
+      "csvheader-13",
+      "csvheader-14"
+     ]
+    }
+   },
+   "ProcessedItemCount": 100053,
+   "ProcessedSizeBytes": 100052,
+   "S3BucketSource": {
+    "S3Bucket": "s3bucket-7",
+    "S3BucketOwner": "s3bucketowner-6",
+    "S3KeyPrefix": "s3prefix-8"
+   },
+   "StartTime": 1797849398.257,
+   "TableArn": "tablearn-3",
+   "TableCreationParameters": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "keyschemaattributename-17",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexName": "indexname-29",
+      "KeySchema": [
+       {
+        "AttributeName": "keyschemaattributename-30",
+        "KeyType": "RANGE"
+       }
+      ],
+      "OnDemandThroughput": {
+       "MaxReadRequestUnits": 100037,
+       "MaxWriteRequestUnits": 100038
+      },
+      "Projection": {
+       "NonKeyAttributes": [
+        "nonkeyattributename-33",
+        "nonkeyattributename-34"
+       ],
+       "ProjectionType": "INCLUDE"
+      },
+      "ProvisionedThroughput": {
+       "ReadCapacityUnits": 100035,
+       "WriteCapacityUnits": 100036
+      },
+      "WarmThroughput": {
+       "ReadUnitsPerSecond": 100039,
+       "WriteUnitsPerSecond": 100040
+      }
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "keyschemaattributename-19",
+      "KeyType": "HASH"
+     }
+    ],
+    "OnDemandThroughput": {
+     "MaxReadRequestUnits": 100024,
+     "MaxWriteRequestUnits": 100025
+    },
+    "ProvisionedThroughput": {
+     "ReadCapacityUnits": 100022,
+     "WriteCapacityUnits": 100023
+    },
+    "SSESpecification": {
+     "Enabled": true,
+     "KMSMasterKeyId": "kmsmasterkeyid-28",
+     "SSEType": "KMS"
+    },
+    "TableName": "tablename-16",
+    "VectorIndexes": [
+     {
+      "Dimensions": 100048,
+      "DistanceFunction": "DOT_PRODUCT",
+      "IndexName": "indexname-41",
+      "Projection": {
+       "NonKeyAttributes": [
+        "nonkeyattributename-46",
+        "nonkeyattributename-47"
+       ],
+       "ProjectionType": "ALL"
+      },
+      "SearchSchema": [
+       {
+        "AttributeName": "attributename-43",
+        "SearchSchemaElementType": "HASH"
+       }
+      ],
+      "VectorAttribute": {
+       "AttributeName": "vectorattributename-42"
+      }
+     }
+    ]
+   },
+   "TableId": "tableid-4"
+  }
+ },
+ "output_has_av": false
+}

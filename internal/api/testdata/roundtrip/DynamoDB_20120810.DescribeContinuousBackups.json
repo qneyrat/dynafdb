@@ -1,0 +1,19 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "TableName": "tablearn-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "ContinuousBackupsDescription": {
+   "ContinuousBackupsStatus": "DISABLED",
+   "PointInTimeRecoveryDescription": {
+    "EarliestRestorableDateTime": 1797849352.257,
+    "LatestRestorableDateTime": 1797849353.257,
+    "PointInTimeRecoveryStatus": "ENABLED",
+    "RecoveryPeriodInDays": 3
+   }
+  }
+ },
+ "output_has_av": false
+}

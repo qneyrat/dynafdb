@@ -1,0 +1,29 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "NextToken": "importnexttoken-3xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "PageSize": 2,
+  "TableArn": "tablearn-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "ImportSummaryList": [
+   {
+    "CloudWatchLogGroupArn": "cloudwatchloggrouparn-7",
+    "EndTime": 1797849358.257,
+    "ImportArn": "importarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "ImportStatus": "CANCELLING",
+    "InputFormat": "CSV",
+    "S3BucketSource": {
+     "S3Bucket": "s3bucket-5",
+     "S3BucketOwner": "s3bucketowner-4",
+     "S3KeyPrefix": "s3prefix-6"
+    },
+    "StartTime": 1797849357.257,
+    "TableArn": "tablearn-3"
+   }
+  ],
+  "NextToken": "importnexttoken-11xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ },
+ "output_has_av": false
+}

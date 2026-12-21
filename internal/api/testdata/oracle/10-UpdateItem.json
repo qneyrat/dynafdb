@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.UpdateItem",
+ "request": "{\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"a\"}, \"sk\": {\"N\": \"2\"}}, \"UpdateExpression\": \"ADD v :one SET w = :w\", \"ExpressionAttributeValues\": {\":one\": {\"N\": \"1\"}, \":w\": {\"SS\": [\"q\"]}}, \"ReturnValues\": \"UPDATED_NEW\", \"ReturnConsumedCapacity\": \"INDEXES\", \"ReturnItemCollectionMetrics\": \"SIZE\"}",
+ "response": "{\"Attributes\":{\"v\":{\"N\":\"8\"},\"w\":{\"SS\":[\"q\"]}},\"ConsumedCapacity\":{\"TableName\":\"apioracle\",\"CapacityUnits\":2.0,\"Table\":{\"CapacityUnits\":1.0},\"GlobalSecondaryIndexes\":{\"gsi1\":{\"CapacityUnits\":1.0}}}}"
+}

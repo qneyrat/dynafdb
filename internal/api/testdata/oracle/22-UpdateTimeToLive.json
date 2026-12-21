@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.UpdateTimeToLive",
+ "request": "{\"TableName\": \"apioracle\", \"TimeToLiveSpecification\": {\"Enabled\": true, \"AttributeName\": \"ttl\"}}",
+ "response": "{\"TimeToLiveSpecification\":{\"Enabled\":true,\"AttributeName\":\"ttl\"}}"
+}

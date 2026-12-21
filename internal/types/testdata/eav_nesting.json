@@ -1,0 +1,86 @@
+[
+ {
+  "levels": 31,
+  "use": "condition_put",
+  "status": 400,
+  "code": "ConditionalCheckFailedException",
+  "msg": "The conditional request failed"
+ },
+ {
+  "levels": 31,
+  "use": "condition_update",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "levels": 31,
+  "use": "filter_scan",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "levels": 31,
+  "use": "set",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "levels": 32,
+  "use": "condition_put",
+  "status": 400,
+  "code": "ConditionalCheckFailedException",
+  "msg": "The conditional request failed"
+ },
+ {
+  "levels": 32,
+  "use": "condition_update",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "levels": 32,
+  "use": "filter_scan",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "levels": 32,
+  "use": "set",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Nesting Levels have exceeded supported limits"
+ },
+ {
+  "levels": 33,
+  "use": "condition_put",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "ExpressionAttributeValues contains invalid value: Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit for key :v"
+ },
+ {
+  "levels": 33,
+  "use": "condition_update",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "ExpressionAttributeValues contains invalid value: Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit for key :v"
+ },
+ {
+  "levels": 33,
+  "use": "filter_scan",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "ExpressionAttributeValues contains invalid value: Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit for key :v"
+ },
+ {
+  "levels": 33,
+  "use": "set",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "ExpressionAttributeValues contains invalid value: Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit for key :v"
+ }
+]

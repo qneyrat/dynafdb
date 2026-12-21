@@ -1,0 +1,5335 @@
+{
+ "source": "DynamoDB Local http://localhost:8001, Query pk='p' AND <cond>, forward and backward (Limit=2); probed 2026-12-21 by tmp/adv/probe_keycond.py",
+ "S": {
+  "stored_order": [
+   "\u0000",
+   "\u0000a",
+   "\u0001",
+   "a",
+   "a\u0000",
+   "a\u0000\u0000",
+   "a\u0000\u0001",
+   "a\u0000b",
+   "a\u0001",
+   "ab",
+   "ae",
+   "a\u007f",
+   "a\u0080",
+   "a\u00e9",
+   "a\ue000",
+   "a\uffff",
+   "a\ud83d\ude00",
+   "b",
+   "z",
+   "zz",
+   "\u00e9",
+   "\u00e9\u0000",
+   "\u00e9a",
+   "\u00ea",
+   "\u0100",
+   "\u07ff",
+   "\u0800",
+   "\ud7ff",
+   "\ue000",
+   "\ue000\u0000",
+   "\ufffd",
+   "\uffff",
+   "\ud800\udc00",
+   "\ud800\udc00a",
+   "\ud83d\ude00",
+   "\udbff\udfff"
+  ],
+  "cases": [
+   {
+    "op": "EQ",
+    "a": "a",
+    "b": null,
+    "result": [
+     "a"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "a\u0000",
+    "b": null,
+    "result": [
+     "a\u0000"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "a\u0000\u0000",
+    "b": null,
+    "result": [
+     "a\u0000\u0000"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "a\u0000b",
+    "b": null,
+    "result": [
+     "a\u0000b"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "a\u0001",
+    "b": null,
+    "result": [
+     "a\u0001"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\u0000",
+    "b": null,
+    "result": [
+     "\u0000"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\u00e9",
+    "b": null,
+    "result": [
+     "\u00e9"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "a\uffff",
+    "b": null,
+    "result": [
+     "a\uffff"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\ue000",
+    "b": null,
+    "result": [
+     "\ue000"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\uffff",
+    "b": null,
+    "result": [
+     "\uffff"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\ud800\udc00",
+    "b": null,
+    "result": [
+     "\ud800\udc00"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\ud7ff",
+    "b": null,
+    "result": [
+     "\ud7ff"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "aa",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "EQ",
+    "a": "a\ud83d\ude00",
+    "b": null,
+    "result": [
+     "a\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "\udbff\udfff",
+    "b": null,
+    "result": [
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "{",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "EQ",
+    "a": "\u007f",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "LT",
+    "a": "a",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "a\u0000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "a\u0000\u0000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "a\u0000b",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "a\u0001",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\u0000",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "LT",
+    "a": "\u00e9",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "a\uffff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\ue000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\uffff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\ud800\udc00",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\ud7ff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "aa",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "a\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\udbff\udfff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "{",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "\u007f",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a\u0000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a\u0000\u0000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a\u0000b",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a\u0001",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\u0000",
+    "b": null,
+    "result": [
+     "\u0000"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\u00e9",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a\uffff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\ue000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\uffff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\ud800\udc00",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\ud7ff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "aa",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "a\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\udbff\udfff",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "{",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "\u007f",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a",
+    "b": null,
+    "result": [
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a\u0000",
+    "b": null,
+    "result": [
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a\u0000\u0000",
+    "b": null,
+    "result": [
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a\u0000b",
+    "b": null,
+    "result": [
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a\u0001",
+    "b": null,
+    "result": [
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\u0000",
+    "b": null,
+    "result": [
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\u00e9",
+    "b": null,
+    "result": [
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a\uffff",
+    "b": null,
+    "result": [
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\ue000",
+    "b": null,
+    "result": [
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\uffff",
+    "b": null,
+    "result": [
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\ud800\udc00",
+    "b": null,
+    "result": [
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\ud7ff",
+    "b": null,
+    "result": [
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "aa",
+    "b": null,
+    "result": [
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "a\ud83d\ude00",
+    "b": null,
+    "result": [
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\udbff\udfff",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "GT",
+    "a": "{",
+    "b": null,
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "\u007f",
+    "b": null,
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a",
+    "b": null,
+    "result": [
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a\u0000",
+    "b": null,
+    "result": [
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a\u0000\u0000",
+    "b": null,
+    "result": [
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a\u0000b",
+    "b": null,
+    "result": [
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a\u0001",
+    "b": null,
+    "result": [
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\u0000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\u00e9",
+    "b": null,
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a\uffff",
+    "b": null,
+    "result": [
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\ue000",
+    "b": null,
+    "result": [
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\uffff",
+    "b": null,
+    "result": [
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\ud800\udc00",
+    "b": null,
+    "result": [
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\ud7ff",
+    "b": null,
+    "result": [
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "aa",
+    "b": null,
+    "result": [
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "a\ud83d\ude00",
+    "b": null,
+    "result": [
+     "a\ud83d\ude00",
+     "b",
+     "z",
+     "zz",
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\udbff\udfff",
+    "b": null,
+    "result": [
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "{",
+    "b": null,
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "\u007f",
+    "b": null,
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea",
+     "\u0100",
+     "\u07ff",
+     "\u0800",
+     "\ud7ff",
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "a",
+    "b": "a",
+    "result": [
+     "a"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "a",
+    "b": "a\u0000",
+    "result": [
+     "a",
+     "a\u0000"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "a\u0000",
+    "b": "a\u0001",
+    "result": [
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "\u0000",
+    "b": "a",
+    "result": [
+     "\u0000",
+     "\u0000a",
+     "\u0001",
+     "a"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "\ue000",
+    "b": "\ud800\udc00",
+    "result": [
+     "\ue000",
+     "\ue000\u0000",
+     "\ufffd",
+     "\uffff",
+     "\ud800\udc00"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "\uffff",
+    "b": "\udbff\udfff",
+    "result": [
+     "\uffff",
+     "\ud800\udc00",
+     "\ud800\udc00a",
+     "\ud83d\ude00",
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "a\u0000",
+    "b": "a\u0000\u0000",
+    "result": [
+     "a\u0000",
+     "a\u0000\u0000"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "\u00e9",
+    "b": "\u00ea",
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a",
+     "\u00ea"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "b",
+    "b": "a",
+    "error": "ValidationException: Invalid KeyConditionExpression: The BETWEEN operator requires upper bound to be greater than or equal to lower bound; lower bound operand: AttributeValue: {S:b}, upper bound operand: AttributeValue: {S:a}"
+   },
+   {
+    "op": "BEGINS",
+    "a": "a",
+    "b": null,
+    "result": [
+     "a",
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b",
+     "a\u0001",
+     "ab",
+     "ae",
+     "a\u007f",
+     "a\u0080",
+     "a\u00e9",
+     "a\ue000",
+     "a\uffff",
+     "a\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "a\u0000",
+    "b": null,
+    "result": [
+     "a\u0000",
+     "a\u0000\u0000",
+     "a\u0000\u0001",
+     "a\u0000b"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "a\u0000\u0000",
+    "b": null,
+    "result": [
+     "a\u0000\u0000"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "a\u0000b",
+    "b": null,
+    "result": [
+     "a\u0000b"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "a\u0001",
+    "b": null,
+    "result": [
+     "a\u0001"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\u0000",
+    "b": null,
+    "result": [
+     "\u0000",
+     "\u0000a"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\u00e9",
+    "b": null,
+    "result": [
+     "\u00e9",
+     "\u00e9\u0000",
+     "\u00e9a"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "a\uffff",
+    "b": null,
+    "result": [
+     "a\uffff"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\ue000",
+    "b": null,
+    "result": [
+     "\ue000",
+     "\ue000\u0000"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\uffff",
+    "b": null,
+    "result": [
+     "\uffff"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\ud800\udc00",
+    "b": null,
+    "result": [
+     "\ud800\udc00",
+     "\ud800\udc00a"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\ud83d\ude00",
+    "b": null,
+    "result": [
+     "\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\ud7ff",
+    "b": null,
+    "result": [
+     "\ud7ff"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "aa",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "BEGINS",
+    "a": "a\ud83d\ude00",
+    "b": null,
+    "result": [
+     "a\ud83d\ude00"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "\udbff\udfff",
+    "b": null,
+    "result": [
+     "\udbff\udfff"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "{",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "BEGINS",
+    "a": "\u007f",
+    "b": null,
+    "result": []
+   }
+  ]
+ },
+ "B": {
+  "stored_order": [
+   "AA==",
+   "AAA=",
+   "AAE=",
+   "AP8=",
+   "AP8A",
+   "AQ==",
+   "YQ==",
+   "YQA=",
+   "YQBi",
+   "YWI=",
+   "Yf8=",
+   "Yf8A",
+   "Yf//",
+   "Yg==",
+   "fw==",
+   "gA==",
+   "/g==",
+   "/v8=",
+   "/w==",
+   "/wA=",
+   "//4=",
+   "//8=",
+   "//8A",
+   "////"
+  ],
+  "cases": [
+   {
+    "op": "EQ",
+    "a": "AA==",
+    "b": null,
+    "result": [
+     "AA=="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "AAA=",
+    "b": null,
+    "result": [
+     "AAA="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "AP8=",
+    "b": null,
+    "result": [
+     "AP8="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "/w==",
+    "b": null,
+    "result": [
+     "/w=="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "//8=",
+    "b": null,
+    "result": [
+     "//8="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "/wA=",
+    "b": null,
+    "result": [
+     "/wA="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "YQ==",
+    "b": null,
+    "result": [
+     "YQ=="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "YQA=",
+    "b": null,
+    "result": [
+     "YQA="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "Yf8=",
+    "b": null,
+    "result": [
+     "Yf8="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "/g==",
+    "b": null,
+    "result": [
+     "/g=="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "gA==",
+    "b": null,
+    "result": [
+     "gA=="
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "////",
+    "b": null,
+    "result": [
+     "////"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "/////w==",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "LT",
+    "a": "AA==",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "LT",
+    "a": "AAA=",
+    "b": null,
+    "result": [
+     "AA=="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "AP8=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "/w==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "//8=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "/wA=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w=="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "YQ==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ=="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "YQA=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ=="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "Yf8=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "/g==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA=="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "gA==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw=="
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "////",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "/////w==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "AA==",
+    "b": null,
+    "result": [
+     "AA=="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "AAA=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "AP8=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "/w==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w=="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "//8=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "/wA=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "YQ==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ=="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "YQA=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "Yf8=",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "/g==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g=="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "gA==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA=="
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "////",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "/////w==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "AA==",
+    "b": null,
+    "result": [
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "AAA=",
+    "b": null,
+    "result": [
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "AP8=",
+    "b": null,
+    "result": [
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "/w==",
+    "b": null,
+    "result": [
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "//8=",
+    "b": null,
+    "result": [
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "/wA=",
+    "b": null,
+    "result": [
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "YQ==",
+    "b": null,
+    "result": [
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "YQA=",
+    "b": null,
+    "result": [
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "Yf8=",
+    "b": null,
+    "result": [
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "/g==",
+    "b": null,
+    "result": [
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "gA==",
+    "b": null,
+    "result": [
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "////",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "GT",
+    "a": "/////w==",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "GE",
+    "a": "AA==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "AAA=",
+    "b": null,
+    "result": [
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "AP8=",
+    "b": null,
+    "result": [
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "/w==",
+    "b": null,
+    "result": [
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "//8=",
+    "b": null,
+    "result": [
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "/wA=",
+    "b": null,
+    "result": [
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "YQ==",
+    "b": null,
+    "result": [
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "YQA=",
+    "b": null,
+    "result": [
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "Yf8=",
+    "b": null,
+    "result": [
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "/g==",
+    "b": null,
+    "result": [
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "gA==",
+    "b": null,
+    "result": [
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "////",
+    "b": null,
+    "result": [
+     "////"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "/////w==",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "BETWEEN",
+    "a": "AA==",
+    "b": "AA==",
+    "result": [
+     "AA=="
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "AA==",
+    "b": "/w==",
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A",
+     "AQ==",
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//",
+     "Yg==",
+     "fw==",
+     "gA==",
+     "/g==",
+     "/v8=",
+     "/w=="
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "YQ==",
+    "b": "Yf8=",
+    "result": [
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8="
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "/w==",
+    "b": "//8=",
+    "result": [
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8="
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "/v8=",
+    "b": "/w==",
+    "result": [
+     "/v8=",
+     "/w=="
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "YQA=",
+    "b": "YQBi",
+    "result": [
+     "YQA=",
+     "YQBi"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "AA==",
+    "b": null,
+    "result": [
+     "AA==",
+     "AAA=",
+     "AAE=",
+     "AP8=",
+     "AP8A"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "AAA=",
+    "b": null,
+    "result": [
+     "AAA="
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "AP8=",
+    "b": null,
+    "result": [
+     "AP8=",
+     "AP8A"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "/w==",
+    "b": null,
+    "result": [
+     "/w==",
+     "/wA=",
+     "//4=",
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "//8=",
+    "b": null,
+    "result": [
+     "//8=",
+     "//8A",
+     "////"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "/wA=",
+    "b": null,
+    "result": [
+     "/wA="
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "YQ==",
+    "b": null,
+    "result": [
+     "YQ==",
+     "YQA=",
+     "YQBi",
+     "YWI=",
+     "Yf8=",
+     "Yf8A",
+     "Yf//"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "YQA=",
+    "b": null,
+    "result": [
+     "YQA=",
+     "YQBi"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "Yf8=",
+    "b": null,
+    "result": [
+     "Yf8=",
+     "Yf8A",
+     "Yf//"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "/g==",
+    "b": null,
+    "result": [
+     "/g==",
+     "/v8="
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "gA==",
+    "b": null,
+    "result": [
+     "gA=="
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "////",
+    "b": null,
+    "result": [
+     "////"
+    ]
+   },
+   {
+    "op": "BEGINS",
+    "a": "/////w==",
+    "b": null,
+    "result": []
+   }
+  ]
+ },
+ "N": {
+  "stored_order": [
+   "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "-10",
+   "-1.5",
+   "-1.0000000000000000000000000000000000001",
+   "-1",
+   "-0.99999999999999999999999999999999999999",
+   "-0.1",
+   "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+   "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+   "0",
+   "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+   "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+   "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+   "0.1",
+   "0.99999999999999999999999999999999999999",
+   "1",
+   "1.0000000000000000000000000000000000001",
+   "1.001",
+   "1.01",
+   "1.5",
+   "10",
+   "100",
+   "101",
+   "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  ],
+  "cases": [
+   {
+    "op": "EQ",
+    "a": "1.0",
+    "b": null,
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "1e0",
+    "b": null,
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "-0",
+    "b": null,
+    "result": [
+     "0"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "0.0",
+    "b": null,
+    "result": [
+     "0"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "0",
+    "b": null,
+    "result": [
+     "0"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "1",
+    "b": null,
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "-1",
+    "b": null,
+    "result": [
+     "-1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "1E-130",
+    "b": null,
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "-1E-130",
+    "b": null,
+    "result": [
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "-9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "0.1",
+    "b": null,
+    "result": [
+     "0.1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "-0.10",
+    "b": null,
+    "result": [
+     "-0.1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "1.00000000000000000000000000000000000000",
+    "b": null,
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "100e-2",
+    "b": null,
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "1.5",
+    "b": null,
+    "result": [
+     "1.5"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "+1.5",
+    "b": null,
+    "result": [
+     "1.5"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "0.01e2",
+    "b": null,
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "EQ",
+    "a": "1.0000000000000000000000000000000000001",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1.0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1e0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "-0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "0.0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "-1",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1E-130",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "-1E-130",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "-9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "LT",
+    "a": "0.1",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "-0.10",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1.00000000000000000000000000000000000000",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "100e-2",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1.5",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "+1.5",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "0.01e2",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999"
+    ]
+   },
+   {
+    "op": "LT",
+    "a": "1.0000000000000000000000000000000000001",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1.0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1e0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "-0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "0.0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "0",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "-1",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1E-130",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "-1E-130",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "-9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "0.1",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "-0.10",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1.00000000000000000000000000000000000000",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "100e-2",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1.5",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "+1.5",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "0.01e2",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "LE",
+    "a": "1.0000000000000000000000000000000000001",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1.0",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1e0",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "-0",
+    "b": null,
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "0.0",
+    "b": null,
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "0",
+    "b": null,
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "-1",
+    "b": null,
+    "result": [
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1E-130",
+    "b": null,
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "-1E-130",
+    "b": null,
+    "result": [
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": []
+   },
+   {
+    "op": "GT",
+    "a": "-9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "0.1",
+    "b": null,
+    "result": [
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "-0.10",
+    "b": null,
+    "result": [
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1.00000000000000000000000000000000000000",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "100e-2",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1.5",
+    "b": null,
+    "result": [
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "+1.5",
+    "b": null,
+    "result": [
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "0.01e2",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GT",
+    "a": "1.0000000000000000000000000000000000001",
+    "b": null,
+    "result": [
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1.0",
+    "b": null,
+    "result": [
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1e0",
+    "b": null,
+    "result": [
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "-0",
+    "b": null,
+    "result": [
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "0.0",
+    "b": null,
+    "result": [
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "0",
+    "b": null,
+    "result": [
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1",
+    "b": null,
+    "result": [
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "-1",
+    "b": null,
+    "result": [
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1E-130",
+    "b": null,
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "-1E-130",
+    "b": null,
+    "result": [
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "-9.9999999999999999999999999999999999999E+125",
+    "b": null,
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "0.1",
+    "b": null,
+    "result": [
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "-0.10",
+    "b": null,
+    "result": [
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1.00000000000000000000000000000000000000",
+    "b": null,
+    "result": [
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "100e-2",
+    "b": null,
+    "result": [
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1.5",
+    "b": null,
+    "result": [
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "+1.5",
+    "b": null,
+    "result": [
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "0.01e2",
+    "b": null,
+    "result": [
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "GE",
+    "a": "1.0000000000000000000000000000000000001",
+    "b": null,
+    "result": [
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "-1",
+    "b": "1",
+    "result": [
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "1.0",
+    "b": "1e0",
+    "result": [
+     "1"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "-0",
+    "b": "0.0",
+    "result": [
+     "0"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "1E-130",
+    "b": "9.9999999999999999999999999999999999999E+125",
+    "result": [
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "0.1",
+     "0.99999999999999999999999999999999999999",
+     "1",
+     "1.0000000000000000000000000000000000001",
+     "1.001",
+     "1.01",
+     "1.5",
+     "10",
+     "100",
+     "101",
+     "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "-9.9999999999999999999999999999999999999E+125",
+    "b": "-1E-130",
+    "result": [
+     "-999999999999999999999999999999999999990000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "-10",
+     "-1.5",
+     "-1.0000000000000000000000000000000000001",
+     "-1",
+     "-0.99999999999999999999999999999999999999",
+     "-0.1",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+     "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+    ]
+   },
+   {
+    "op": "BETWEEN",
+    "a": "1",
+    "b": "-1",
+    "error": "ValidationException: Invalid KeyConditionExpression: The BETWEEN operator requires upper bound to be greater than or equal to lower bound; lower bound operand: AttributeValue: {N:1}, upper bound operand: AttributeValue: {N:-1}"
+   },
+   {
+    "op": "BETWEEN",
+    "a": "1.5",
+    "b": "1.50",
+    "result": [
+     "1.5"
+    ]
+   }
+  ]
+ }
+}

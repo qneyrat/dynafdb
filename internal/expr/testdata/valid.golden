@@ -1,0 +1,408 @@
+cond hash "a = :v"
+	(= a :v=S:"x")
+cond hash "a <> :v"
+	(<> a :v=S:"x")
+cond hash "a < :w"
+	(< a :w=N:1)
+cond hash "a <= :w"
+	(<= a :w=N:1)
+cond hash "a > :w"
+	(> a :w=N:1)
+cond hash "a >= :w"
+	(>= a :w=N:1)
+cond hash "a = :v AND b = :v OR c = :v AND NOT d = :v"
+	(OR (AND (= a :v=S:"x") (= b :v=S:"x")) (AND (= c :v=S:"x") (NOT (= d :v=S:"x"))))
+cond hash "NOT NOT a = :v"
+	(NOT (NOT (= a :v=S:"x")))
+cond hash "(a = :v) AND (b = :v)"
+	(AND (= a :v=S:"x") (= b :v=S:"x"))
+cond hash "(a = :v)"
+	(= a :v=S:"x")
+cond hash "((a = :v) AND b = :v)"
+	(AND (= a :v=S:"x") (= b :v=S:"x"))
+cond hash "(NOT (a = :v))"
+	(NOT (= a :v=S:"x"))
+cond hash "a BETWEEN :w AND :w2"
+	(BETWEEN a :w=N:1 :w2=N:2)
+cond hash "a BETWEEN :v AND :v2"
+	(BETWEEN a :v=S:"x" :v2=S:"y")
+cond hash "a BETWEEN :bin AND :bin2"
+	(BETWEEN a :bin=B:QVE9PQ== :bin2=B:QWc9PQ==)
+cond hash "a IN (:v)"
+	(IN a :v=S:"x")
+cond hash "a IN (:v, :w, :b)"
+	(IN a :v=S:"x" :w=N:1 :b=BOOL:true)
+cond hash "a IN ((:v), :v)"
+	(IN a :v=S:"x" :v=S:"x")
+cond hash "attribute_exists(a)"
+	(attribute_exists a)
+cond hash "attribute_not_exists(a.b[1])"
+	(attribute_not_exists a.b[1])
+cond hash "attribute_type(a, :tS)"
+	(attribute_type a :tS=S:"S")
+cond hash "attribute_type(:v, :tN)"
+	(attribute_type :v=S:"x" :tN=S:"N")
+cond hash "begins_with(a, :v)"
+	(begins_with a :v=S:"x")
+cond hash "begins_with(a, :bin)"
+	(begins_with a :bin=B:QVE9PQ==)
+cond hash "begins_with(:v, :v)"
+	(begins_with :v=S:"x" :v=S:"x")
+cond hash "contains(a, :v)"
+	(contains a :v=S:"x")
+cond hash "contains(a, :l)"
+	(contains a :l=L:[S:"a"])
+cond hash "contains(:w, :v)"
+	(contains :w=N:1 :v=S:"x")
+cond hash "contains(size(a), :w)"
+	(contains (size a) :w=N:1)
+cond hash "size(a) = :w"
+	(= (size a) :w=N:1)
+cond hash "size(a) = :v"
+	(= (size a) :v=S:"x")
+cond hash "size(:l) = :w"
+	(= (size :l=L:[S:"a"]) :w=N:1)
+cond hash "size(:v) < :w"
+	(< (size :v=S:"x") :w=N:1)
+cond hash "size(:ss) = :w"
+	(= (size :ss=SS:["a"]) :w=N:1)
+cond hash "size(a) BETWEEN :w AND :w2"
+	(BETWEEN (size a) :w=N:1 :w2=N:2)
+cond hash "a BETWEEN :w AND size(b)"
+	(BETWEEN a :w=N:1 (size b))
+cond hash "a < size(b)"
+	(< a (size b))
+cond hash ":v < size(b)"
+	(< :v=S:"x" (size b))
+cond hash "size(a) = size(a)"
+	(= (size a) (size a))
+cond hash "size(a) = a"
+	(= (size a) a)
+cond hash "a IN (size(b))"
+	(IN a (size b))
+cond hash "size(a) IN (:w)"
+	(IN (size a) :w=N:1)
+cond hash ":v = :v"
+	(= :v=S:"x" :v=S:"x")
+cond hash ":v = :w"
+	(= :v=S:"x" :w=N:1)
+cond hash ":w2 < :w"
+	(< :w2=N:2 :w=N:1)
+cond hash ":v IN (:v)"
+	(IN :v=S:"x" :v=S:"x")
+cond hash ":v BETWEEN :v AND :v"
+	(BETWEEN :v=S:"x" :v=S:"x" :v=S:"x")
+cond hash "a = :b"
+	(= a :b=BOOL:true)
+cond hash "a <> :l"
+	(<> a :l=L:[S:"a"])
+cond hash "a = :m"
+	(= a :m=M:{"k":S:"v"})
+cond hash "a = :nl"
+	(= a :nl=NULL)
+cond hash "a.b[1].#n = :v"
+	(= a.b[1].n :v=S:"x")
+cond hash "a[1][2] = :v"
+	(= a[1][2] :v=S:"x")
+cond hash "a[ 1 ] = :v"
+	(= a[1] :v=S:"x")
+cond hash "a [1] = :v"
+	(= a[1] :v=S:"x")
+cond hash "a. b = :v"
+	(= a.b :v=S:"x")
+cond hash "a .b = :v"
+	(= a.b :v=S:"x")
+cond hash "#n.#n = :v"
+	(= n.n :v=S:"x")
+cond hash "#st = :v"
+	(= status :v=S:"x")
+cond hash "#dot = :v"
+	(= "a.b" :v=S:"x")
+cond hash "#u = :v"
+	(= "é" :v=S:"x")
+cond hash "a1 = :v"
+	(= a1 :v=S:"x")
+cond hash "a_b = :v"
+	(= a_b :v=S:"x")
+cond hash "SIZE = :v"
+	(= SIZE :v=S:"x")
+cond hash "size = :v"
+	(= size :v=S:"x")
+cond hash "a.size = :v"
+	(= a.size :v=S:"x")
+cond hash "contains = :v"
+	(= contains :v=S:"x")
+cond hash "begins_with = :v"
+	(= begins_with :v=S:"x")
+cond hash "attribute_exists = :v"
+	(= attribute_exists :v=S:"x")
+cond hash "if_not_exists = :v"
+	(= if_not_exists :v=S:"x")
+cond hash "list_append = :v"
+	(= list_append :v=S:"x")
+cond hash "convert = :v"
+	(= convert :v=S:"x")
+cond hash "a = :v and b = :v"
+	(AND (= a :v=S:"x") (= b :v=S:"x"))
+cond hash "a = :v AnD b = :v"
+	(AND (= a :v=S:"x") (= b :v=S:"x"))
+cond hash "a\t=\n:v"
+	(= a :v=S:"x")
+cond hash "  a = :v  "
+	(= a :v=S:"x")
+cond hash "(a) = :v"
+	(= a :v=S:"x")
+cond hash "a = (:v)"
+	(= a :v=S:"x")
+cond hash "(a) BETWEEN :v AND :v"
+	(BETWEEN a :v=S:"x" :v=S:"x")
+cond hash "(a) IN (:v)"
+	(IN a :v=S:"x")
+cond hash "size((a)) = :w"
+	(= (size a) :w=N:1)
+cond hash "(size(a)) = :w"
+	(= (size a) :w=N:1)
+cond hash "begins_with((a), :v)"
+	(begins_with a :v=S:"x")
+cond hash "attribute_exists((a))"
+	(attribute_exists a)
+cond hash "a BETWEEN (:v) AND (:v)"
+	(BETWEEN a :v=S:"x" :v=S:"x")
+cond hash "a IN (b, c)"
+	(IN a b c)
+cond hash "begins_with(a, b)"
+	(begins_with a b)
+cond hash "a < :v AND NOT b > :v OR c >= :v"
+	(OR (AND (< a :v=S:"x") (NOT (> b :v=S:"x"))) (>= c :v=S:"x"))
+cond hash "attribute_exists(a) AND attribute_not_exists(b) OR contains(c, :v)"
+	(OR (AND (attribute_exists a) (attribute_not_exists b)) (contains c :v=S:"x"))
+cond hash "a = :v OR b = :v AND c = :v"
+	(OR (= a :v=S:"x") (AND (= b :v=S:"x") (= c :v=S:"x")))
+cond hash "NOT a = :v AND b = :v"
+	(AND (NOT (= a :v=S:"x")) (= b :v=S:"x"))
+cond hash "a.#n[0].b = :w"
+	(= a.n[0].b :w=N:1)
+cond hash "a = size"
+	(= a size)
+cond hash "a[2147483647] = :v"
+	(= a[2147483647] :v=S:"x")
+cond hash "a IN (:v0, :v1, :v2, :v3, :v4, :v5, :v6, :v7, :v8, :v9, :v10…(595 bytes)…v93, :v94, :v95, :v96, :v97, :v98, :v99)"
+	(IN a :v0=S:"x" :v1=S:"x" :v2=S:"x" :v3=S:"x" :v4=S:"x" :v5=…(1096 bytes)…=S:"x" :v97=S:"x" :v98=S:"x" :v99=S:"x")
+cond hash "a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a = :v"
+	(= a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a :v=S:"x")
+cond hash "a[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0] = :v"
+	(= a[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0] :v=S:"x")
+cond hash "a = :v AND a = :v AND a = :v AND a = :v AND a = :v AND a = :…(1645 bytes)… a = :v AND a = :v AND a = :v AND a = :v"
+	(AND (AND (AND (AND (AND (AND (AND (AND (AND (AND (AND (AND …(3143 bytes)…=S:"x")) (= a :v=S:"x")) (= a :v=S:"x"))
+cond hash "NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT NOT …(1202 bytes)…T NOT NOT NOT NOT NOT NOT NOT NOT a = :v"
+	(NOT (NOT (NOT (NOT (NOT (NOT (NOT (NOT (NOT (NOT (NOT (NOT …(1808 bytes)…))))))))))))))))))))))))))))))))))))))))
+cond hash "attribute_exists(a) AND attribute_exists(a) AND attribute_ex…(3595 bytes)…ribute_exists(a) AND attribute_exists(a)"
+	(AND (AND (AND (AND (AND (AND (AND (AND (AND (AND (AND (AND …(4043 bytes)…tribute_exists a)) (attribute_exists a))
+cond hash "size(a) = :w AND size(a) = :w AND size(a) = :w AND size(a) =…(1695 bytes)…) = :w AND size(a) = :w AND size(a) = :w"
+	(AND (AND (AND (AND (AND (AND (AND (AND (AND (AND (AND (AND …(2593 bytes)…= (size a) :w=N:1)) (= (size a) :w=N:1))
+cond hash "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…(4096 bytes)…aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = :v"
+	(= aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…(4104 bytes)…aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa :v=S:"x")
+filter hash "a = :v"
+	(= a :v=S:"x")
+cond hash "a.pk = :v"
+	(= a.pk :v=S:"x")
+cond hash "pk = :v"
+	(= pk :v=S:"x")
+filter hash "pk = :v"
+	(= pk :v=S:"x")
+proj hash "pk"
+	pk
+update hash "SET a = pk + :w"
+	SET a = (+ pk :w=N:1)
+update hash "SET a = :v"
+	SET a = :v=S:"x"
+update hash "SET a = :v, b = :v"
+	SET a = :v=S:"x"; SET b = :v=S:"x"
+update hash "SET a = :v REMOVE b, c ADD d :w DELETE e :ss"
+	SET a = :v=S:"x"; REMOVE b; REMOVE c; ADD d :w=N:1; DELETE e :ss=SS:["a"]
+update hash "DELETE e :ss ADD d :w REMOVE b SET a = :v"
+	DELETE e :ss=SS:["a"]; ADD d :w=N:1; REMOVE b; SET a = :v=S:"x"
+update hash "set a = :v"
+	SET a = :v=S:"x"
+update hash "Set a = :v remove b"
+	SET a = :v=S:"x"; REMOVE b
+update hash "SET a[1] = :v, a[2] = :v"
+	SET a[1] = :v=S:"x"; SET a[2] = :v=S:"x"
+update hash "SET a.b = :v, a.c = :v"
+	SET a.b = :v=S:"x"; SET a.c = :v=S:"x"
+update hash "SET a = :w + :w"
+	SET a = (+ :w=N:1 :w=N:1)
+update hash "SET a = :w - :w"
+	SET a = (- :w=N:1 :w=N:1)
+update hash "SET a = a + :w"
+	SET a = (+ a :w=N:1)
+update hash "SET a = b + c"
+	SET a = (+ b c)
+update hash "SET a = (:w + :w)"
+	SET a = (+ :w=N:1 :w=N:1)
+update hash "SET a = :w + (:w)"
+	SET a = (+ :w=N:1 :w=N:1)
+update hash "SET a = ((:w) + :w)"
+	SET a = (+ :w=N:1 :w=N:1)
+update hash "SET a = (:w) + (:w)"
+	SET a = (+ :w=N:1 :w=N:1)
+update hash "SET a = (:v)"
+	SET a = :v=S:"x"
+update hash "SET a = if_not_exists(a, :v)"
+	SET a = (if_not_exists a :v=S:"x")
+update hash "SET a = if_not_exists(a, :w) + :w"
+	SET a = (+ (if_not_exists a :w=N:1) :w=N:1)
+update hash "SET a = :w + if_not_exists(a, :w)"
+	SET a = (+ :w=N:1 (if_not_exists a :w=N:1))
+update hash "SET a = list_append(a, :l)"
+	SET a = (list_append a :l=L:[S:"a"])
+update hash "SET a = list_append(:l, a)"
+	SET a = (list_append :l=L:[S:"a"] a)
+update hash "SET a = list_append(:l, :l0)"
+	SET a = (list_append :l=L:[S:"a"] :l0=L:[])
+update hash "SET a = list_append(if_not_exists(a, :l), :l)"
+	SET a = (list_append (if_not_exists a :l=L:[S:"a"]) :l=L:[S:"a"])
+update hash "SET a = (if_not_exists(a, :w))"
+	SET a = (if_not_exists a :w=N:1)
+update hash "SET a = list_append((:l), :l)"
+	SET a = (list_append :l=L:[S:"a"] :l=L:[S:"a"])
+update hash "SET a = b"
+	SET a = b
+update hash "SET a = a"
+	SET a = a
+update hash "REMOVE a[1]"
+	REMOVE a[1]
+update hash "ADD a :ss"
+	ADD a :ss=SS:["a"]
+update hash "ADD a :ns"
+	ADD a :ns=NS:[1]
+update hash "ADD a :bs"
+	ADD a :bs=BS:[QVE9PQ==]
+update hash "ADD a :w"
+	ADD a :w=N:1
+update hash "ADD a.b :w"
+	ADD a.b :w=N:1
+update hash "ADD a[1] :w"
+	ADD a[1] :w=N:1
+update hash "DELETE a :ss"
+	DELETE a :ss=SS:["a"]
+update hash "DELETE a :ns"
+	DELETE a :ns=NS:[1]
+update hash "DELETE a :bs"
+	DELETE a :bs=BS:[QVE9PQ==]
+update hash "DELETE a.b :ss"
+	DELETE a.b :ss=SS:["a"]
+update hash "SET a = size"
+	SET a = size
+update hash "SET a = if_not_exists(b, c)"
+	SET a = (if_not_exists b c)
+update hash "SET a = if_not_exists(b, if_not_exists(c, :v))"
+	SET a = (if_not_exists b (if_not_exists c :v=S:"x"))
+update hash "SET a = if_not_exists(b, :v) + :w"
+	SET a = (+ (if_not_exists b :v=S:"x") :w=N:1)
+update hash "SET a = if_not_exists(b, :ss) + :w"
+	SET a = (+ (if_not_exists b :ss=SS:["a"]) :w=N:1)
+update hash "SET a = list_append(if_not_exists(b, :v), :l)"
+	SET a = (list_append (if_not_exists b :v=S:"x") :l=L:[S:"a"])
+update hash "REMOVE a, b, c[0], d.e"
+	REMOVE a; REMOVE b; REMOVE c[0]; REMOVE d.e
+update hash "SET #n = :v, #a.#n = :w"
+	SET n = :v=S:"x"; SET a.n = :w=N:1
+update hash "SET #dot = :v REMOVE a.b"
+	SET "a.b" = :v=S:"x"; REMOVE a.b
+update hash "SET a = :v, a1 = :v"
+	SET a = :v=S:"x"; SET a1 = :v=S:"x"
+update hash "SET a[0].b = :v, a[1].b = :v"
+	SET a[0].b = :v=S:"x"; SET a[1].b = :v=S:"x"
+update hash "SET\ta\n=\n:v"
+	SET a = :v=S:"x"
+update hash "SET Size = :v, SIZE = :v"
+	SET Size = :v=S:"x"; SET SIZE = :v=S:"x"
+update hash "SET a0=:w+:w,a1=:w+:w,a2=:w+:w,a3=:w+:w,a4=:w+:w,a5=:w+:w,a6…(1543 bytes)…6=:w+:w,a147=:w+:w,a148=:w+:w,a149=:w+:w"
+	SET a0 = (+ :w=N:1 :w=N:1); SET a1 = (+ :w=N:1 :w=N:1); SET …(4388 bytes)…:1 :w=N:1); SET a149 = (+ :w=N:1 :w=N:1)
+update hash "SET a0=:w,a1=:w,a2=:w,a3=:w,a4=:w,a5=:w,a6=:w,a7=:w,a8=:w,a9…(2301 bytes)…,a296=:w,a297=:w,a298=:w,a299=:w,a300=:w"
+	SET a0 = :w=N:1; SET a1 = :w=N:1; SET a2 = :w=N:1; SET a3 = …(5607 bytes)…:1; SET a299 = :w=N:1; SET a300 = :w=N:1
+update hash "SET aa=if_not_exists(b,:w),ab=if_not_exists(b,:w),ac=if_not_…(3476 bytes)…_not_exists(b,:w),fy=if_not_exists(b,:w)"
+	SET aa = (if_not_exists b :w=N:1); SET ab = (if_not_exists b…(5283 bytes)…=N:1); SET fy = (if_not_exists b :w=N:1)
+update hash "SET aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…(4096 bytes)…aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = :v"
+	SET aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…(4102 bytes)…aaaaaaaaaaaaaaaaaaaaaaaaaaaaa = :v=S:"x"
+proj hash "a, b.c, d[1], #n"
+	a, b.c, d[1], n
+proj hash "a,b"
+	a, b
+proj hash "a[1][2].b"
+	a[1][2].b
+proj hash "#dot, a.b"
+	"a.b", a.b
+proj hash "size"
+	size
+proj hash "a.b, a.c"
+	a.b, a.c
+proj hash "x, a.b[0], a.b[1]"
+	x, a.b[0], a.b[1]
+proj hash "a.#dot, a.b"
+	a."a.b", a.b
+proj hash "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…(4096 bytes)…aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…(4096 bytes)…aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+key range "pk = :v"
+	pk = S:"x"
+key range "pk = :v AND sk = :w"
+	pk = S:"x"; sk = N:1
+key range "sk = :w AND pk = :v"
+	pk = S:"x"; sk = N:1
+key range "pk = :v AND sk < :w"
+	pk = S:"x"; sk < N:1
+key range "pk = :v AND sk <= :w"
+	pk = S:"x"; sk <= N:1
+key range "pk = :v AND sk > :w"
+	pk = S:"x"; sk > N:1
+key range "pk = :v AND sk >= :w"
+	pk = S:"x"; sk >= N:1
+key range "pk = :v AND sk BETWEEN :w AND :w2"
+	pk = S:"x"; sk BETWEEN N:1 N:2
+key range ":v = pk"
+	pk = S:"x"
+key range "pk = :v AND :w = sk"
+	pk = S:"x"; sk = N:1
+key range "pk = :v AND :w < sk"
+	pk = S:"x"; sk > N:1
+key range "pk = :v AND :w >= sk"
+	pk = S:"x"; sk <= N:1
+key range "(pk = :v)"
+	pk = S:"x"
+key range "(pk = :v) AND (sk = :w)"
+	pk = S:"x"; sk = N:1
+key range "(pk = :v AND sk = :w)"
+	pk = S:"x"; sk = N:1
+key range "pk = (:v)"
+	pk = S:"x"
+key range "#p = :v"
+	pk = S:"x"
+key range "#p = :v AND #s = :w"
+	pk = S:"x"; sk = N:1
+key range "pk = :v AND (sk = :w)"
+	pk = S:"x"; sk = N:1
+key hash "pk = :v"
+	pk = S:"x"
+key range "pk = :v AND sk BETWEEN :w AND :w"
+	pk = S:"x"; sk BETWEEN N:1 N:1
+key srange "pk = :v AND begins_with(sk, :v)"
+	pk = S:"x"; sk begins_with S:"x"
+key srange "pk = :v AND begins_with(sk, :v2)"
+	pk = S:"x"; sk begins_with S:"y"
+key srange "pk = :v AND sk BETWEEN :v AND :v2"
+	pk = S:"x"; sk BETWEEN S:"x" S:"y"
+key srange "pk = :v AND sk < :v2"
+	pk = S:"x"; sk < S:"y"
+key srange "pk = :v AND :v2 > sk"
+	pk = S:"x"; sk < S:"y"
+key brange "pk = :w AND begins_with(sk, :bin)"
+	pk = N:1; sk begins_with B:QVE9PQ==
+key brange "pk = :w AND sk BETWEEN :bin AND :bin2"
+	pk = N:1; sk BETWEEN B:QVE9PQ== B:QWc9PQ==
+key brange "pk = :w2 AND sk < :bin3"
+	pk = N:2; sk < B:QVFJRA==
+key brange "pk = :we"
+	pk = N:1E2
+key range "pk = :v AND sk = :w" [cond="" filter="a = :v2" proj="#n, b"]
+	pk = S:"x"; sk = N:1 | filter (= a :v2=S:"y") | proj n, b

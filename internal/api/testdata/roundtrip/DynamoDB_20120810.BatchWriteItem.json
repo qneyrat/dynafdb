@@ -1,0 +1,413 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "RequestItems": {
+   "key1": [
+    {
+     "DeleteRequest": {
+      "Key": {
+       "bin": {
+        "B": "FgEC"
+       },
+       "bs": {
+        "BS": [
+         "AAE=",
+         "GQ=="
+        ]
+       },
+       "flag": {
+        "BOOL": true
+       },
+       "list": {
+        "L": [
+         {
+          "S": "text-29"
+         },
+         {
+          "N": "30.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "map": {
+        "M": {
+         "deep": {
+          "L": [
+           {
+            "S": "text-35"
+           },
+           {
+            "N": "36.5"
+           },
+           {
+            "BOOL": false
+           }
+          ]
+         },
+         "inner": {
+          "S": "text-33"
+         }
+        }
+       },
+       "nothing": {
+        "NULL": true
+       },
+       "ns": {
+        "NS": [
+         "24",
+         "-1E+3"
+        ]
+       },
+       "pk": {
+        "S": "text-20"
+       },
+       "sk": {
+        "N": "21.5"
+       },
+       "ss": {
+        "SS": [
+         "a23",
+         "b23"
+        ]
+       }
+      }
+     },
+     "PutRequest": {
+      "Item": {
+       "bin": {
+        "B": "BAEC"
+       },
+       "bs": {
+        "BS": [
+         "AAE=",
+         "Bw=="
+        ]
+       },
+       "flag": {
+        "BOOL": true
+       },
+       "list": {
+        "L": [
+         {
+          "S": "text-11"
+         },
+         {
+          "N": "12.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "map": {
+        "M": {
+         "deep": {
+          "L": [
+           {
+            "S": "text-17"
+           },
+           {
+            "N": "18.5"
+           },
+           {
+            "BOOL": false
+           }
+          ]
+         },
+         "inner": {
+          "S": "text-15"
+         }
+        }
+       },
+       "nothing": {
+        "NULL": true
+       },
+       "ns": {
+        "NS": [
+         "6",
+         "-1E+3"
+        ]
+       },
+       "pk": {
+        "S": "text-2"
+       },
+       "sk": {
+        "N": "3.5"
+       },
+       "ss": {
+        "SS": [
+         "a5",
+         "b5"
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "ReturnConsumedCapacity": "NONE",
+  "ReturnItemCollectionMetrics": "NONE"
+ },
+ "input_has_av": true,
+ "output": {
+  "ConsumedCapacity": [
+   {
+    "CapacityUnits": 60.5,
+    "GlobalSecondaryIndexes": {
+     "key69": {
+      "CapacityUnits": 73.5,
+      "ReadCapacityUnits": 71.5,
+      "WriteCapacityUnits": 72.5
+     }
+    },
+    "LocalSecondaryIndexes": {
+     "key65": {
+      "CapacityUnits": 69.5,
+      "ReadCapacityUnits": 67.5,
+      "WriteCapacityUnits": 68.5
+     }
+    },
+    "ReadCapacityUnits": 61.5,
+    "Table": {
+     "CapacityUnits": 65.5,
+     "ReadCapacityUnits": 63.5,
+     "WriteCapacityUnits": 64.5
+    },
+    "TableName": "tablearn-58",
+    "VectorIndexes": {
+     "key73": {
+      "VectorSearchRequestBytes": 75.5,
+      "VectorWriteRequestBytes": 76.5
+     }
+    },
+    "WriteCapacityUnits": 62.5
+   }
+  ],
+  "ItemCollectionMetrics": {
+   "key38": [
+    {
+     "ItemCollectionKey": {
+      "bin": {
+       "B": "KQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "LA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-48"
+        },
+        {
+         "N": "49.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-54"
+          },
+          {
+           "N": "55.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-52"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "43",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-39"
+      },
+      "sk": {
+       "N": "40.5"
+      },
+      "ss": {
+       "SS": [
+        "a42",
+        "b42"
+       ]
+      }
+     },
+     "SizeEstimateRangeGB": [
+      58.5
+     ]
+    }
+   ]
+  },
+  "UnprocessedItems": {
+   "key1": [
+    {
+     "DeleteRequest": {
+      "Key": {
+       "bin": {
+        "B": "FgEC"
+       },
+       "bs": {
+        "BS": [
+         "AAE=",
+         "GQ=="
+        ]
+       },
+       "flag": {
+        "BOOL": true
+       },
+       "list": {
+        "L": [
+         {
+          "S": "text-29"
+         },
+         {
+          "N": "30.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "map": {
+        "M": {
+         "deep": {
+          "L": [
+           {
+            "S": "text-35"
+           },
+           {
+            "N": "36.5"
+           },
+           {
+            "BOOL": false
+           }
+          ]
+         },
+         "inner": {
+          "S": "text-33"
+         }
+        }
+       },
+       "nothing": {
+        "NULL": true
+       },
+       "ns": {
+        "NS": [
+         "24",
+         "-1E+3"
+        ]
+       },
+       "pk": {
+        "S": "text-20"
+       },
+       "sk": {
+        "N": "21.5"
+       },
+       "ss": {
+        "SS": [
+         "a23",
+         "b23"
+        ]
+       }
+      }
+     },
+     "PutRequest": {
+      "Item": {
+       "bin": {
+        "B": "BAEC"
+       },
+       "bs": {
+        "BS": [
+         "AAE=",
+         "Bw=="
+        ]
+       },
+       "flag": {
+        "BOOL": true
+       },
+       "list": {
+        "L": [
+         {
+          "S": "text-11"
+         },
+         {
+          "N": "12.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "map": {
+        "M": {
+         "deep": {
+          "L": [
+           {
+            "S": "text-17"
+           },
+           {
+            "N": "18.5"
+           },
+           {
+            "BOOL": false
+           }
+          ]
+         },
+         "inner": {
+          "S": "text-15"
+         }
+        }
+       },
+       "nothing": {
+        "NULL": true
+       },
+       "ns": {
+        "NS": [
+         "6",
+         "-1E+3"
+        ]
+       },
+       "pk": {
+        "S": "text-2"
+       },
+       "sk": {
+        "N": "3.5"
+       },
+       "ss": {
+        "SS": [
+         "a5",
+         "b5"
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "output_has_av": true
+}

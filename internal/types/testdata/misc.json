@@ -1,0 +1,240 @@
+[
+ {
+  "group": "keysize",
+  "name": "UpdateItem Key",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+ },
+ {
+  "group": "keysize",
+  "name": "BatchWriteItem PutRequest",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+ },
+ {
+  "group": "keysize",
+  "name": "BatchWriteItem DeleteRequest",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+ },
+ {
+  "group": "keysize",
+  "name": "BatchGetItem Keys",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+ },
+ {
+  "group": "keysize",
+  "name": "TransactWriteItems Put",
+  "status": 400,
+  "code": "TransactionCanceledException",
+  "msg": "Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]"
+ },
+ {
+  "group": "keysize",
+  "name": "TransactGetItems Get",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+ },
+ {
+  "group": "keysize",
+  "name": "Scan ExclusiveStartKey",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "keysize",
+  "name": "Query key condition",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_put",
+  "name": "lsi sort 1024",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_update",
+  "name": "lsi sort 1024",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_put",
+  "name": "lsi sort 1025",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Size limit exceeded"
+ },
+ {
+  "group": "index_update",
+  "name": "lsi sort 1025",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_put",
+  "name": "gsi hash 2048",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_update",
+  "name": "gsi hash 2048",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_put",
+  "name": "gsi hash 2049",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Size limit exceeded"
+ },
+ {
+  "group": "index_update",
+  "name": "gsi hash 2049",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Size limit exceeded"
+ },
+ {
+  "group": "index_put",
+  "name": "gsi type",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Type mismatch for Index Key"
+ },
+ {
+  "group": "index_update",
+  "name": "gsi type",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Type mismatch for Index Key"
+ },
+ {
+  "group": "index_put",
+  "name": "lsi type",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Type mismatch for Index Key"
+ },
+ {
+  "group": "index_update",
+  "name": "lsi type",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "index_put",
+  "name": "gsi empty",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty string value. IndexName: gall, IndexKey: g"
+ },
+ {
+  "group": "index_update",
+  "name": "gsi empty",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
+ },
+ {
+  "group": "index_put",
+  "name": "lsi too large, gsi empty",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Size limit exceeded"
+ },
+ {
+  "group": "index_update",
+  "name": "lsi too large, gsi empty",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
+ },
+ {
+  "group": "index_put",
+  "name": "gsi empty, lsi too large",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values were invalid: Size limit exceeded"
+ },
+ {
+  "group": "index_update",
+  "name": "gsi empty, lsi too large",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
+ },
+ {
+  "group": "surrogate",
+  "name": "key of 2048 lone surrogates",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "surrogate",
+  "name": "key of 2049 lone surrogates",
+  "status": 400,
+  "code": "ValidationException",
+  "msg": "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+ },
+ {
+  "group": "surrogate",
+  "name": "lone surrogate in a non-key attribute",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "surrogate",
+  "name": "lone surrogate in an attribute name",
+  "status": 500,
+  "code": "InternalFailure",
+  "msg": "The request processing has failed because of an unknown error, exception or failure."
+ },
+ {
+  "group": "surrogate",
+  "name": "lone surrogate in a string set",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "name",
+  "name": "name of 50000 bytes",
+  "status": 200,
+  "code": null,
+  "msg": null
+ },
+ {
+  "group": "name",
+  "name": "name of 50001 bytes",
+  "status": 500,
+  "code": "InternalFailure",
+  "msg": "The request processing has failed because of an unknown error, exception or failure."
+ },
+ {
+  "group": "name",
+  "name": "map key of 50001 bytes",
+  "status": 500,
+  "code": "InternalFailure",
+  "msg": "The request processing has failed because of an unknown error, exception or failure."
+ }
+]

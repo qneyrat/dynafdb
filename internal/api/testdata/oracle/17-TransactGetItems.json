@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.TransactGetItems",
+ "request": "{\"TransactItems\": [{\"Get\": {\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"a\"}, \"sk\": {\"N\": \"1\"}}}}, {\"Get\": {\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"missing\"}, \"sk\": {\"N\": \"1\"}}}}], \"ReturnConsumedCapacity\": \"TOTAL\"}",
+ "response": "{\"ConsumedCapacity\":[{\"TableName\":\"apioracle\",\"CapacityUnits\":4.0}],\"Responses\":[{\"Item\":{\"sk\":{\"N\":\"1\"},\"z\":{\"BOOL\":true},\"pk\":{\"S\":\"a\"},\"g\":{\"S\":\"y\"}}},{}]}"
+}

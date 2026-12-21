@@ -1,0 +1,44 @@
+[
+ {
+  "target": "DynamoDB_20120810.DescribeTable",
+  "request": "{\"tablename\":\"apidecode\"}",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazon.coral.validate#ValidationException\",\"Message\":\"Value null at 'tableName' failed to satisfy constraint: Member must not be null\"}",
+  "note": "member names are case-sensitive: tablename is not TableName"
+ },
+ {
+  "target": "DynamoDB_20120810.DescribeTable",
+  "request": "{\"TableName\":\"apidecode\",\"Bogus\":1}",
+  "status": 200,
+  "response": "{}",
+  "note": "unknown members are ignored"
+ },
+ {
+  "target": "DynamoDB_20120810.Scan",
+  "request": "{\"TableName\":\"apidecode\",\"limit\":1}",
+  "status": 200,
+  "response": "{\"Items\": [], \"Count\": 0, \"ScannedCount\": 0}",
+  "note": "lower-case limit is ignored (no Limit)"
+ },
+ {
+  "target": "DynamoDB_20120810.Scan",
+  "request": "{\"TableName\":\"apidecode\",\"Limit\":\"5\"}",
+  "status": 200,
+  "response": "{\"Items\": [], \"Count\": 0, \"ScannedCount\": 0}",
+  "note": "DynamoDB Local accepts a numeric string for an integer (lenient; real DynamoDB not checked)"
+ },
+ {
+  "target": "DynamoDB_20120810.Scan",
+  "request": "{\"TableName\":\"apidecode\",\"Limit\":1.5}",
+  "status": 200,
+  "response": "{\"Items\": [], \"Count\": 0, \"ScannedCount\": 0}",
+  "note": "DynamoDB Local accepts a fraction for an integer (lenient; real DynamoDB not checked)"
+ },
+ {
+  "target": "DynamoDB_20120810.Scan",
+  "request": "{\"TableName\":\"apidecode\",\"Limit\":\"x\"}",
+  "status": 500,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InternalFailure\",\"Message\":\"The request processing has failed because of an unknown error, exception or failure.\"}",
+  "note": "a non-numeric string for an integer is an internal failure in DynamoDB Local"
+ }
+]

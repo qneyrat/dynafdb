@@ -1,0 +1,103 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "GlobalTableName": "tablename-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "GlobalTableName": "tablename-1",
+  "ReplicaSettings": [
+   {
+    "RegionName": "regionname-2",
+    "ReplicaBillingModeSummary": {
+     "BillingMode": "PROVISIONED",
+     "LastUpdateToPayPerRequestDateTime": 1797849353.257
+    },
+    "ReplicaGlobalSecondaryIndexSettings": [
+     {
+      "IndexName": "indexname-26",
+      "IndexStatus": "ACTIVE",
+      "ProvisionedReadCapacityAutoScalingSettings": {
+       "AutoScalingDisabled": false,
+       "AutoScalingRoleArn": "string-32",
+       "MaximumUnits": 100030,
+       "MinimumUnits": 100029,
+       "ScalingPolicies": [
+        {
+         "PolicyName": "autoscalingpolicyname-33",
+         "TargetTrackingScalingPolicyConfiguration": {
+          "DisableScaleIn": true,
+          "ScaleInCooldown": 35,
+          "ScaleOutCooldown": 36,
+          "TargetValue": 38.5
+         }
+        }
+       ]
+      },
+      "ProvisionedReadCapacityUnits": 100028,
+      "ProvisionedWriteCapacityAutoScalingSettings": {
+       "AutoScalingDisabled": false,
+       "AutoScalingRoleArn": "string-42",
+       "MaximumUnits": 100040,
+       "MinimumUnits": 100039,
+       "ScalingPolicies": [
+        {
+         "PolicyName": "autoscalingpolicyname-43",
+         "TargetTrackingScalingPolicyConfiguration": {
+          "DisableScaleIn": true,
+          "ScaleInCooldown": 45,
+          "ScaleOutCooldown": 46,
+          "TargetValue": 48.5
+         }
+        }
+       ]
+      },
+      "ProvisionedWriteCapacityUnits": 100038
+     }
+    ],
+    "ReplicaProvisionedReadCapacityAutoScalingSettings": {
+     "AutoScalingDisabled": false,
+     "AutoScalingRoleArn": "string-10",
+     "MaximumUnits": 100008,
+     "MinimumUnits": 100007,
+     "ScalingPolicies": [
+      {
+       "PolicyName": "autoscalingpolicyname-11",
+       "TargetTrackingScalingPolicyConfiguration": {
+        "DisableScaleIn": true,
+        "ScaleInCooldown": 13,
+        "ScaleOutCooldown": 14,
+        "TargetValue": 16.5
+       }
+      }
+     ]
+    },
+    "ReplicaProvisionedReadCapacityUnits": 100006,
+    "ReplicaProvisionedWriteCapacityAutoScalingSettings": {
+     "AutoScalingDisabled": false,
+     "AutoScalingRoleArn": "string-20",
+     "MaximumUnits": 100018,
+     "MinimumUnits": 100017,
+     "ScalingPolicies": [
+      {
+       "PolicyName": "autoscalingpolicyname-21",
+       "TargetTrackingScalingPolicyConfiguration": {
+        "DisableScaleIn": true,
+        "ScaleInCooldown": 23,
+        "ScaleOutCooldown": 24,
+        "TargetValue": 26.5
+       }
+      }
+     ]
+    },
+    "ReplicaProvisionedWriteCapacityUnits": 100016,
+    "ReplicaStatus": "DELETING",
+    "ReplicaTableClassSummary": {
+     "LastUpdateDateTime": 1797849397.257,
+     "TableClass": "STANDARD"
+    }
+   }
+  ]
+ },
+ "output_has_av": false
+}

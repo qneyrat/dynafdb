@@ -1,0 +1,113 @@
+[
+ {
+  "name": "L_nulls",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 209592,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "L_lists",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 209592,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "M_many",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 249592,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "NS_many",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 257712,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "SS_many",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 220704,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "BS_many",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 319594,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "attrs_many",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 274596,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "long_name",
+  "path": [
+   "<long>"
+  ],
+  "kind": "S",
+  "max_n": 360597,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "deep_list",
+  "path": [
+   "v"
+  ],
+  "kind": "S",
+  "max_n": 407472,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "utf8_pad_in_map",
+  "path": [
+   "v",
+   "<e100>"
+  ],
+  "kind": "B",
+  "max_n": 407593,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ },
+ {
+  "name": "big_key_sk_free",
+  "path": [
+   "v"
+  ],
+  "kind": "B",
+  "max_n": 407549,
+  "ok_at_max": true,
+  "err_above": "ValidationException: Item size has exceeded the maximum allowed size"
+ }
+]

@@ -1,0 +1,20 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "StreamArn": "streamarn-2xxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "TableName": "tablearn-1",
+  "UpdateKinesisStreamingConfiguration": {
+   "ApproximateCreationDateTimePrecision": "MICROSECOND"
+  }
+ },
+ "input_has_av": false,
+ "output": {
+  "DestinationStatus": "DISABLED",
+  "StreamArn": "streamarn-2xxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "TableName": "tablename-1",
+  "UpdateKinesisStreamingConfiguration": {
+   "ApproximateCreationDateTimePrecision": "MILLISECOND"
+  }
+ },
+ "output_has_av": false
+}

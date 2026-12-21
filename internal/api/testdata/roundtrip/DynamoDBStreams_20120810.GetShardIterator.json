@@ -1,0 +1,15 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "SequenceNumber": "sequencenumber-4xxxxx",
+  "ShardId": "shardid-2xxxxxxxxxxxxxxxxxxx",
+  "ShardIteratorType": "AFTER_SEQUENCE_NUMBER",
+  "StreamArn": "streamarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "Timestamp": 1797849353.257
+ },
+ "input_has_av": false,
+ "output": {
+  "ShardIterator": "sharditerator-1"
+ },
+ "output_has_av": false
+}

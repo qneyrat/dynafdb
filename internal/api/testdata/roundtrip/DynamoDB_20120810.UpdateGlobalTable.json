@@ -1,0 +1,69 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "GlobalTableName": "tablename-1",
+  "ReplicaUpdates": [
+   {
+    "Create": {
+     "RegionName": "regionname-2"
+    },
+    "Delete": {
+     "RegionName": "regionname-3"
+    }
+   }
+  ]
+ },
+ "input_has_av": false,
+ "output": {
+  "GlobalTableDescription": {
+   "CreationDateTime": 1797849371.257,
+   "GlobalTableArn": "globaltablearnstring-22",
+   "GlobalTableName": "tablename-25",
+   "GlobalTableStatus": "CREATING",
+   "ReplicationGroup": [
+    {
+     "GlobalSecondaryIndexes": [
+      {
+       "IndexName": "indexname-12",
+       "OnDemandThroughputOverride": {
+        "MaxReadRequestUnits": 100014
+       },
+       "ProvisionedThroughputOverride": {
+        "ReadCapacityUnits": 100013
+       },
+       "WarmThroughput": {
+        "ReadUnitsPerSecond": 100015,
+        "Status": "UPDATING",
+        "WriteUnitsPerSecond": 100016
+       }
+      }
+     ],
+     "GlobalTableSettingsReplicationMode": "ENABLED",
+     "KMSMasterKeyId": "kmsmasterkeyid-6",
+     "OnDemandThroughputOverride": {
+      "MaxReadRequestUnits": 100008
+     },
+     "ProvisionedThroughputOverride": {
+      "ReadCapacityUnits": 100007
+     },
+     "RegionName": "regionname-1",
+     "ReplicaArn": "string-3",
+     "ReplicaInaccessibleDateTime": 1797849366.257,
+     "ReplicaStatus": "UPDATING",
+     "ReplicaStatusDescription": "replicastatusdescription-4",
+     "ReplicaStatusPercentProgress": "replicastatuspercentprogress-5",
+     "ReplicaTableClassSummary": {
+      "LastUpdateDateTime": 1797849368.257,
+      "TableClass": "STANDARD_INFREQUENT_ACCESS"
+     },
+     "WarmThroughput": {
+      "ReadUnitsPerSecond": 100009,
+      "Status": "ACTIVE",
+      "WriteUnitsPerSecond": 100010
+     }
+    }
+   ]
+  }
+ },
+ "output_has_av": false
+}

@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.ExecuteTransaction",
+ "request": "{\"TransactStatements\": [{\"Statement\": \"SELECT * FROM \\\"apioracle\\\" WHERE pk = ? AND sk = ?\", \"Parameters\": [{\"S\": \"a\"}, {\"N\": \"1\"}]}]}",
+ "response": "{\"Responses\":[{\"Item\":{\"sk\":{\"N\":\"1\"},\"z\":{\"BOOL\":true},\"pk\":{\"S\":\"a\"},\"g\":{\"S\":\"y\"}}}]}"
+}

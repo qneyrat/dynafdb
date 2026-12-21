@@ -1,0 +1,485 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "RequestItems": {
+   "key1": {
+    "AttributesToGet": [
+     "attributename-38",
+     "attributename-39"
+    ],
+    "ConsistentRead": true,
+    "ExpressionAttributeNames": {
+     "key42": "attributename-43"
+    },
+    "Keys": [
+     {
+      "bin": {
+       "B": "BAEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "Bw=="
+       ]
+      },
+      "flag": {
+       "BOOL": true
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-11"
+        },
+        {
+         "N": "12.5"
+        },
+        {
+         "BOOL": false
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-17"
+          },
+          {
+           "N": "18.5"
+          },
+          {
+           "BOOL": false
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-15"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "6",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-2"
+      },
+      "sk": {
+       "N": "3.5"
+      },
+      "ss": {
+       "SS": [
+        "a5",
+        "b5"
+       ]
+      }
+     },
+     {
+      "bin": {
+       "B": "FgEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "GQ=="
+       ]
+      },
+      "flag": {
+       "BOOL": true
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-29"
+        },
+        {
+         "N": "30.5"
+        },
+        {
+         "BOOL": false
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-35"
+          },
+          {
+           "N": "36.5"
+          },
+          {
+           "BOOL": false
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-33"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "24",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-20"
+      },
+      "sk": {
+       "N": "21.5"
+      },
+      "ss": {
+       "SS": [
+        "a23",
+        "b23"
+       ]
+      }
+     }
+    ],
+    "ProjectionExpression": "projectionexpression-41"
+   }
+  },
+  "ReturnConsumedCapacity": "NONE"
+ },
+ "input_has_av": true,
+ "output": {
+  "ConsumedCapacity": [
+   {
+    "CapacityUnits": 83.5,
+    "GlobalSecondaryIndexes": {
+     "key92": {
+      "CapacityUnits": 96.5,
+      "ReadCapacityUnits": 94.5,
+      "WriteCapacityUnits": 95.5
+     }
+    },
+    "LocalSecondaryIndexes": {
+     "key88": {
+      "CapacityUnits": 92.5,
+      "ReadCapacityUnits": 90.5,
+      "WriteCapacityUnits": 91.5
+     }
+    },
+    "ReadCapacityUnits": 84.5,
+    "Table": {
+     "CapacityUnits": 88.5,
+     "ReadCapacityUnits": 86.5,
+     "WriteCapacityUnits": 87.5
+    },
+    "TableName": "tablearn-81",
+    "VectorIndexes": {
+     "key96": {
+      "VectorSearchRequestBytes": 98.5,
+      "VectorWriteRequestBytes": 99.5
+     }
+    },
+    "WriteCapacityUnits": 85.5
+   }
+  ],
+  "Responses": {
+   "key1": [
+    {
+     "bin": {
+      "B": "BAEC"
+     },
+     "bs": {
+      "BS": [
+       "AAE=",
+       "Bw=="
+      ]
+     },
+     "flag": {
+      "BOOL": true
+     },
+     "list": {
+      "L": [
+       {
+        "S": "text-11"
+       },
+       {
+        "N": "12.5"
+       },
+       {
+        "BOOL": false
+       }
+      ]
+     },
+     "map": {
+      "M": {
+       "deep": {
+        "L": [
+         {
+          "S": "text-17"
+         },
+         {
+          "N": "18.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "inner": {
+        "S": "text-15"
+       }
+      }
+     },
+     "nothing": {
+      "NULL": true
+     },
+     "ns": {
+      "NS": [
+       "6",
+       "-1E+3"
+      ]
+     },
+     "pk": {
+      "S": "text-2"
+     },
+     "sk": {
+      "N": "3.5"
+     },
+     "ss": {
+      "SS": [
+       "a5",
+       "b5"
+      ]
+     }
+    },
+    {
+     "bin": {
+      "B": "FgEC"
+     },
+     "bs": {
+      "BS": [
+       "AAE=",
+       "GQ=="
+      ]
+     },
+     "flag": {
+      "BOOL": true
+     },
+     "list": {
+      "L": [
+       {
+        "S": "text-29"
+       },
+       {
+        "N": "30.5"
+       },
+       {
+        "BOOL": false
+       }
+      ]
+     },
+     "map": {
+      "M": {
+       "deep": {
+        "L": [
+         {
+          "S": "text-35"
+         },
+         {
+          "N": "36.5"
+         },
+         {
+          "BOOL": false
+         }
+        ]
+       },
+       "inner": {
+        "S": "text-33"
+       }
+      }
+     },
+     "nothing": {
+      "NULL": true
+     },
+     "ns": {
+      "NS": [
+       "24",
+       "-1E+3"
+      ]
+     },
+     "pk": {
+      "S": "text-20"
+     },
+     "sk": {
+      "N": "21.5"
+     },
+     "ss": {
+      "SS": [
+       "a23",
+       "b23"
+      ]
+     }
+    }
+   ]
+  },
+  "UnprocessedKeys": {
+   "key38": {
+    "AttributesToGet": [
+     "attributename-75",
+     "attributename-76"
+    ],
+    "ConsistentRead": false,
+    "ExpressionAttributeNames": {
+     "key79": "attributename-80"
+    },
+    "Keys": [
+     {
+      "bin": {
+       "B": "KQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "LA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-48"
+        },
+        {
+         "N": "49.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-54"
+          },
+          {
+           "N": "55.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-52"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "43",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-39"
+      },
+      "sk": {
+       "N": "40.5"
+      },
+      "ss": {
+       "SS": [
+        "a42",
+        "b42"
+       ]
+      }
+     },
+     {
+      "bin": {
+       "B": "OwEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "Pg=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-66"
+        },
+        {
+         "N": "67.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-72"
+          },
+          {
+           "N": "73.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-70"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "61",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-57"
+      },
+      "sk": {
+       "N": "58.5"
+      },
+      "ss": {
+       "SS": [
+        "a60",
+        "b60"
+       ]
+      }
+     }
+    ],
+    "ProjectionExpression": "projectionexpression-78"
+   }
+  }
+ },
+ "output_has_av": true
+}

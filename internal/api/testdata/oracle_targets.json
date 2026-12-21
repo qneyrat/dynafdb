@@ -1,0 +1,42 @@
+[
+ {
+  "target": "DynamoDB_20120810.ListTables",
+  "status": 200,
+  "response": ""
+ },
+ {
+  "target": "DynamoDBStreams_20120810.ListStreams",
+  "status": 200,
+  "response": ""
+ },
+ {
+  "target": "DynamoDB_20120810.listtables",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#UnknownOperationException\",\"Message\":\"An unknown operation was requested.\"}"
+ },
+ {
+  "target": "dynamodb_20120810.ListTables",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InvalidAction\",\"Message\":\"The action or operation requested is invalid. Verify that the action is typed correctly.\"}"
+ },
+ {
+  "target": "Foo.ListTables",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#InvalidAction\",\"Message\":\"The action or operation requested is invalid. Verify that the action is typed correctly.\"}"
+ },
+ {
+  "target": "DynamoDBStreams_20120810.ListTables",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#UnknownOperationException\",\"Message\":\"An unknown operation was requested.\"}"
+ },
+ {
+  "target": "DynamoDB_20120810.SearchVectors",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#UnknownOperationException\",\"Message\":\"An unknown operation was requested.\"}"
+ },
+ {
+  "target": "DynamoDB_20120810.ListStreams",
+  "status": 400,
+  "response": "{\"__type\":\"com.amazonaws.dynamodb.v20120810#UnknownOperationException\",\"Message\":\"An unknown operation was requested.\"}"
+ }
+]

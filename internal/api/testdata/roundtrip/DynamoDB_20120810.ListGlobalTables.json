@@ -1,0 +1,23 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ExclusiveStartGlobalTableName": "tablename-1",
+  "Limit": 2,
+  "RegionName": "regionname-3"
+ },
+ "input_has_av": false,
+ "output": {
+  "GlobalTables": [
+   {
+    "GlobalTableName": "tablename-1",
+    "ReplicationGroup": [
+     {
+      "RegionName": "regionname-2"
+     }
+    ]
+   }
+  ],
+  "LastEvaluatedGlobalTableName": "tablename-3"
+ },
+ "output_has_av": false
+}

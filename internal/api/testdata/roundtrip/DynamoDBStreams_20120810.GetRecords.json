@@ -1,0 +1,235 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "Limit": 2,
+  "ShardIterator": "sharditerator-1"
+ },
+ "input_has_av": false,
+ "output": {
+  "NextShardIterator": "sharditerator-66",
+  "Records": [
+   {
+    "awsRegion": "string-5",
+    "dynamodb": {
+     "ApproximateCreationDateTime": 1797849354.257,
+     "Keys": {
+      "bin": {
+       "B": "CQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "DA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-16"
+        },
+        {
+         "N": "17.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-22"
+          },
+          {
+           "N": "23.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-20"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "11",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-7"
+      },
+      "sk": {
+       "N": "8.5"
+      },
+      "ss": {
+       "SS": [
+        "a10",
+        "b10"
+       ]
+      }
+     },
+     "NewImage": {
+      "bin": {
+       "B": "GwEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "Hg=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-34"
+        },
+        {
+         "N": "35.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-40"
+          },
+          {
+           "N": "41.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-38"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "29",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-25"
+      },
+      "sk": {
+       "N": "26.5"
+      },
+      "ss": {
+       "SS": [
+        "a28",
+        "b28"
+       ]
+      }
+     },
+     "OldImage": {
+      "bin": {
+       "B": "LQEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "MA=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-52"
+        },
+        {
+         "N": "53.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-58"
+          },
+          {
+           "N": "59.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-56"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "47",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-43"
+      },
+      "sk": {
+       "N": "44.5"
+      },
+      "ss": {
+       "SS": [
+        "a46",
+        "b46"
+       ]
+      }
+     },
+     "SequenceNumber": "sequencenumber-61xxxx",
+     "SizeBytes": 100062,
+     "StreamViewType": "KEYS_ONLY"
+    },
+    "eventID": "string-1",
+    "eventName": "REMOVE",
+    "eventSource": "string-4",
+    "eventVersion": "string-3",
+    "userIdentity": {
+     "PrincipalId": "string-64",
+     "Type": "string-65"
+    }
+   }
+  ]
+ },
+ "output_has_av": true
+}

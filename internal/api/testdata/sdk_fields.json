@@ -1,0 +1,6340 @@
+{
+  "sdk": {
+    "github.com/aws/aws-sdk-go-v2/service/dynamodb": "v1.76.2",
+    "github.com/aws/aws-sdk-go-v2/service/dynamodbstreams": "v1.50.2"
+  },
+  "operations": {
+    "DynamoDBStreams_20120810.DescribeStream": {
+      "input": "streams.DescribeStreamInput",
+      "output": "streams.DescribeStreamOutput"
+    },
+    "DynamoDBStreams_20120810.GetRecords": {
+      "input": "streams.GetRecordsInput",
+      "output": "streams.GetRecordsOutput"
+    },
+    "DynamoDBStreams_20120810.GetShardIterator": {
+      "input": "streams.GetShardIteratorInput",
+      "output": "streams.GetShardIteratorOutput"
+    },
+    "DynamoDBStreams_20120810.ListStreams": {
+      "input": "streams.ListStreamsInput",
+      "output": "streams.ListStreamsOutput"
+    },
+    "DynamoDB_20120810.BatchExecuteStatement": {
+      "input": "dynamodb.BatchExecuteStatementInput",
+      "output": "dynamodb.BatchExecuteStatementOutput"
+    },
+    "DynamoDB_20120810.BatchGetItem": {
+      "input": "dynamodb.BatchGetItemInput",
+      "output": "dynamodb.BatchGetItemOutput"
+    },
+    "DynamoDB_20120810.BatchWriteItem": {
+      "input": "dynamodb.BatchWriteItemInput",
+      "output": "dynamodb.BatchWriteItemOutput"
+    },
+    "DynamoDB_20120810.CreateBackup": {
+      "input": "dynamodb.CreateBackupInput",
+      "output": "dynamodb.CreateBackupOutput"
+    },
+    "DynamoDB_20120810.CreateGlobalTable": {
+      "input": "dynamodb.CreateGlobalTableInput",
+      "output": "dynamodb.CreateGlobalTableOutput"
+    },
+    "DynamoDB_20120810.CreateTable": {
+      "input": "dynamodb.CreateTableInput",
+      "output": "dynamodb.CreateTableOutput"
+    },
+    "DynamoDB_20120810.DeleteBackup": {
+      "input": "dynamodb.DeleteBackupInput",
+      "output": "dynamodb.DeleteBackupOutput"
+    },
+    "DynamoDB_20120810.DeleteItem": {
+      "input": "dynamodb.DeleteItemInput",
+      "output": "dynamodb.DeleteItemOutput"
+    },
+    "DynamoDB_20120810.DeleteResourcePolicy": {
+      "input": "dynamodb.DeleteResourcePolicyInput",
+      "output": "dynamodb.DeleteResourcePolicyOutput"
+    },
+    "DynamoDB_20120810.DeleteTable": {
+      "input": "dynamodb.DeleteTableInput",
+      "output": "dynamodb.DeleteTableOutput"
+    },
+    "DynamoDB_20120810.DescribeBackup": {
+      "input": "dynamodb.DescribeBackupInput",
+      "output": "dynamodb.DescribeBackupOutput"
+    },
+    "DynamoDB_20120810.DescribeContinuousBackups": {
+      "input": "dynamodb.DescribeContinuousBackupsInput",
+      "output": "dynamodb.DescribeContinuousBackupsOutput"
+    },
+    "DynamoDB_20120810.DescribeContributorInsights": {
+      "input": "dynamodb.DescribeContributorInsightsInput",
+      "output": "dynamodb.DescribeContributorInsightsOutput"
+    },
+    "DynamoDB_20120810.DescribeEndpoints": {
+      "input": "dynamodb.DescribeEndpointsInput",
+      "output": "dynamodb.DescribeEndpointsOutput"
+    },
+    "DynamoDB_20120810.DescribeExport": {
+      "input": "dynamodb.DescribeExportInput",
+      "output": "dynamodb.DescribeExportOutput"
+    },
+    "DynamoDB_20120810.DescribeGlobalTable": {
+      "input": "dynamodb.DescribeGlobalTableInput",
+      "output": "dynamodb.DescribeGlobalTableOutput"
+    },
+    "DynamoDB_20120810.DescribeGlobalTableSettings": {
+      "input": "dynamodb.DescribeGlobalTableSettingsInput",
+      "output": "dynamodb.DescribeGlobalTableSettingsOutput"
+    },
+    "DynamoDB_20120810.DescribeImport": {
+      "input": "dynamodb.DescribeImportInput",
+      "output": "dynamodb.DescribeImportOutput"
+    },
+    "DynamoDB_20120810.DescribeKinesisStreamingDestination": {
+      "input": "dynamodb.DescribeKinesisStreamingDestinationInput",
+      "output": "dynamodb.DescribeKinesisStreamingDestinationOutput"
+    },
+    "DynamoDB_20120810.DescribeLimits": {
+      "input": "dynamodb.DescribeLimitsInput",
+      "output": "dynamodb.DescribeLimitsOutput"
+    },
+    "DynamoDB_20120810.DescribeTable": {
+      "input": "dynamodb.DescribeTableInput",
+      "output": "dynamodb.DescribeTableOutput"
+    },
+    "DynamoDB_20120810.DescribeTableReplicaAutoScaling": {
+      "input": "dynamodb.DescribeTableReplicaAutoScalingInput",
+      "output": "dynamodb.DescribeTableReplicaAutoScalingOutput"
+    },
+    "DynamoDB_20120810.DescribeTimeToLive": {
+      "input": "dynamodb.DescribeTimeToLiveInput",
+      "output": "dynamodb.DescribeTimeToLiveOutput"
+    },
+    "DynamoDB_20120810.DisableKinesisStreamingDestination": {
+      "input": "dynamodb.DisableKinesisStreamingDestinationInput",
+      "output": "dynamodb.DisableKinesisStreamingDestinationOutput"
+    },
+    "DynamoDB_20120810.EnableKinesisStreamingDestination": {
+      "input": "dynamodb.EnableKinesisStreamingDestinationInput",
+      "output": "dynamodb.EnableKinesisStreamingDestinationOutput"
+    },
+    "DynamoDB_20120810.ExecuteStatement": {
+      "input": "dynamodb.ExecuteStatementInput",
+      "output": "dynamodb.ExecuteStatementOutput"
+    },
+    "DynamoDB_20120810.ExecuteTransaction": {
+      "input": "dynamodb.ExecuteTransactionInput",
+      "output": "dynamodb.ExecuteTransactionOutput"
+    },
+    "DynamoDB_20120810.ExportTableToPointInTime": {
+      "input": "dynamodb.ExportTableToPointInTimeInput",
+      "output": "dynamodb.ExportTableToPointInTimeOutput"
+    },
+    "DynamoDB_20120810.GetItem": {
+      "input": "dynamodb.GetItemInput",
+      "output": "dynamodb.GetItemOutput"
+    },
+    "DynamoDB_20120810.GetResourcePolicy": {
+      "input": "dynamodb.GetResourcePolicyInput",
+      "output": "dynamodb.GetResourcePolicyOutput"
+    },
+    "DynamoDB_20120810.ImportTable": {
+      "input": "dynamodb.ImportTableInput",
+      "output": "dynamodb.ImportTableOutput"
+    },
+    "DynamoDB_20120810.ListBackups": {
+      "input": "dynamodb.ListBackupsInput",
+      "output": "dynamodb.ListBackupsOutput"
+    },
+    "DynamoDB_20120810.ListContributorInsights": {
+      "input": "dynamodb.ListContributorInsightsInput",
+      "output": "dynamodb.ListContributorInsightsOutput"
+    },
+    "DynamoDB_20120810.ListExports": {
+      "input": "dynamodb.ListExportsInput",
+      "output": "dynamodb.ListExportsOutput"
+    },
+    "DynamoDB_20120810.ListGlobalTables": {
+      "input": "dynamodb.ListGlobalTablesInput",
+      "output": "dynamodb.ListGlobalTablesOutput"
+    },
+    "DynamoDB_20120810.ListImports": {
+      "input": "dynamodb.ListImportsInput",
+      "output": "dynamodb.ListImportsOutput"
+    },
+    "DynamoDB_20120810.ListTables": {
+      "input": "dynamodb.ListTablesInput",
+      "output": "dynamodb.ListTablesOutput"
+    },
+    "DynamoDB_20120810.ListTagsOfResource": {
+      "input": "dynamodb.ListTagsOfResourceInput",
+      "output": "dynamodb.ListTagsOfResourceOutput"
+    },
+    "DynamoDB_20120810.PutItem": {
+      "input": "dynamodb.PutItemInput",
+      "output": "dynamodb.PutItemOutput"
+    },
+    "DynamoDB_20120810.PutResourcePolicy": {
+      "input": "dynamodb.PutResourcePolicyInput",
+      "output": "dynamodb.PutResourcePolicyOutput"
+    },
+    "DynamoDB_20120810.Query": {
+      "input": "dynamodb.QueryInput",
+      "output": "dynamodb.QueryOutput"
+    },
+    "DynamoDB_20120810.RestoreTableFromBackup": {
+      "input": "dynamodb.RestoreTableFromBackupInput",
+      "output": "dynamodb.RestoreTableFromBackupOutput"
+    },
+    "DynamoDB_20120810.RestoreTableToPointInTime": {
+      "input": "dynamodb.RestoreTableToPointInTimeInput",
+      "output": "dynamodb.RestoreTableToPointInTimeOutput"
+    },
+    "DynamoDB_20120810.Scan": {
+      "input": "dynamodb.ScanInput",
+      "output": "dynamodb.ScanOutput"
+    },
+    "DynamoDB_20120810.TagResource": {
+      "input": "dynamodb.TagResourceInput",
+      "output": "dynamodb.TagResourceOutput"
+    },
+    "DynamoDB_20120810.TransactGetItems": {
+      "input": "dynamodb.TransactGetItemsInput",
+      "output": "dynamodb.TransactGetItemsOutput"
+    },
+    "DynamoDB_20120810.TransactWriteItems": {
+      "input": "dynamodb.TransactWriteItemsInput",
+      "output": "dynamodb.TransactWriteItemsOutput"
+    },
+    "DynamoDB_20120810.UntagResource": {
+      "input": "dynamodb.UntagResourceInput",
+      "output": "dynamodb.UntagResourceOutput"
+    },
+    "DynamoDB_20120810.UpdateContinuousBackups": {
+      "input": "dynamodb.UpdateContinuousBackupsInput",
+      "output": "dynamodb.UpdateContinuousBackupsOutput"
+    },
+    "DynamoDB_20120810.UpdateContributorInsights": {
+      "input": "dynamodb.UpdateContributorInsightsInput",
+      "output": "dynamodb.UpdateContributorInsightsOutput"
+    },
+    "DynamoDB_20120810.UpdateGlobalTable": {
+      "input": "dynamodb.UpdateGlobalTableInput",
+      "output": "dynamodb.UpdateGlobalTableOutput"
+    },
+    "DynamoDB_20120810.UpdateGlobalTableSettings": {
+      "input": "dynamodb.UpdateGlobalTableSettingsInput",
+      "output": "dynamodb.UpdateGlobalTableSettingsOutput"
+    },
+    "DynamoDB_20120810.UpdateItem": {
+      "input": "dynamodb.UpdateItemInput",
+      "output": "dynamodb.UpdateItemOutput"
+    },
+    "DynamoDB_20120810.UpdateKinesisStreamingDestination": {
+      "input": "dynamodb.UpdateKinesisStreamingDestinationInput",
+      "output": "dynamodb.UpdateKinesisStreamingDestinationOutput"
+    },
+    "DynamoDB_20120810.UpdateTable": {
+      "input": "dynamodb.UpdateTableInput",
+      "output": "dynamodb.UpdateTableOutput"
+    },
+    "DynamoDB_20120810.UpdateTableReplicaAutoScaling": {
+      "input": "dynamodb.UpdateTableReplicaAutoScalingInput",
+      "output": "dynamodb.UpdateTableReplicaAutoScalingOutput"
+    },
+    "DynamoDB_20120810.UpdateTimeToLive": {
+      "input": "dynamodb.UpdateTimeToLiveInput",
+      "output": "dynamodb.UpdateTimeToLiveOutput"
+    }
+  },
+  "shapes": {
+    "dynamodb.ArchivalSummary": {
+      "fields": [
+        {
+          "go": "ArchivalBackupArn",
+          "json": "ArchivalBackupArn",
+          "type": "string"
+        },
+        {
+          "go": "ArchivalDateTime",
+          "json": "ArchivalDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ArchivalReason",
+          "json": "ArchivalReason",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.AttributeDefinition": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributeType",
+          "json": "AttributeType",
+          "type": "enum:dynamodb.ScalarAttributeType",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.AttributeValueUpdate": {
+      "fields": [
+        {
+          "go": "Action",
+          "json": "Action",
+          "type": "enum:dynamodb.AttributeAction"
+        },
+        {
+          "go": "Value",
+          "json": "Value",
+          "type": "av"
+        }
+      ]
+    },
+    "dynamodb.AutoScalingPolicyDescription": {
+      "fields": [
+        {
+          "go": "PolicyName",
+          "json": "PolicyName",
+          "type": "string"
+        },
+        {
+          "go": "TargetTrackingScalingPolicyConfiguration",
+          "json": "TargetTrackingScalingPolicyConfiguration",
+          "type": "shape:dynamodb.AutoScalingTargetTrackingScalingPolicyConfigurationDescription"
+        }
+      ]
+    },
+    "dynamodb.AutoScalingPolicyUpdate": {
+      "fields": [
+        {
+          "go": "TargetTrackingScalingPolicyConfiguration",
+          "json": "TargetTrackingScalingPolicyConfiguration",
+          "type": "shape:dynamodb.AutoScalingTargetTrackingScalingPolicyConfigurationUpdate",
+          "required": true
+        },
+        {
+          "go": "PolicyName",
+          "json": "PolicyName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.AutoScalingSettingsDescription": {
+      "fields": [
+        {
+          "go": "AutoScalingDisabled",
+          "json": "AutoScalingDisabled",
+          "type": "bool"
+        },
+        {
+          "go": "AutoScalingRoleArn",
+          "json": "AutoScalingRoleArn",
+          "type": "string"
+        },
+        {
+          "go": "MaximumUnits",
+          "json": "MaximumUnits",
+          "type": "int64"
+        },
+        {
+          "go": "MinimumUnits",
+          "json": "MinimumUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ScalingPolicies",
+          "json": "ScalingPolicies",
+          "type": "list\u003cshape:dynamodb.AutoScalingPolicyDescription\u003e"
+        }
+      ]
+    },
+    "dynamodb.AutoScalingSettingsUpdate": {
+      "fields": [
+        {
+          "go": "AutoScalingDisabled",
+          "json": "AutoScalingDisabled",
+          "type": "bool"
+        },
+        {
+          "go": "AutoScalingRoleArn",
+          "json": "AutoScalingRoleArn",
+          "type": "string"
+        },
+        {
+          "go": "MaximumUnits",
+          "json": "MaximumUnits",
+          "type": "int64"
+        },
+        {
+          "go": "MinimumUnits",
+          "json": "MinimumUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ScalingPolicyUpdate",
+          "json": "ScalingPolicyUpdate",
+          "type": "shape:dynamodb.AutoScalingPolicyUpdate"
+        }
+      ]
+    },
+    "dynamodb.AutoScalingTargetTrackingScalingPolicyConfigurationDescription": {
+      "fields": [
+        {
+          "go": "TargetValue",
+          "json": "TargetValue",
+          "type": "float64",
+          "required": true
+        },
+        {
+          "go": "DisableScaleIn",
+          "json": "DisableScaleIn",
+          "type": "bool"
+        },
+        {
+          "go": "ScaleInCooldown",
+          "json": "ScaleInCooldown",
+          "type": "int32"
+        },
+        {
+          "go": "ScaleOutCooldown",
+          "json": "ScaleOutCooldown",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.AutoScalingTargetTrackingScalingPolicyConfigurationUpdate": {
+      "fields": [
+        {
+          "go": "TargetValue",
+          "json": "TargetValue",
+          "type": "float64",
+          "required": true
+        },
+        {
+          "go": "DisableScaleIn",
+          "json": "DisableScaleIn",
+          "type": "bool"
+        },
+        {
+          "go": "ScaleInCooldown",
+          "json": "ScaleInCooldown",
+          "type": "int32"
+        },
+        {
+          "go": "ScaleOutCooldown",
+          "json": "ScaleOutCooldown",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.BackupDescription": {
+      "fields": [
+        {
+          "go": "BackupDetails",
+          "json": "BackupDetails",
+          "type": "shape:dynamodb.BackupDetails"
+        },
+        {
+          "go": "SourceTableDetails",
+          "json": "SourceTableDetails",
+          "type": "shape:dynamodb.SourceTableDetails"
+        },
+        {
+          "go": "SourceTableFeatureDetails",
+          "json": "SourceTableFeatureDetails",
+          "type": "shape:dynamodb.SourceTableFeatureDetails"
+        }
+      ]
+    },
+    "dynamodb.BackupDetails": {
+      "fields": [
+        {
+          "go": "BackupArn",
+          "json": "BackupArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "BackupCreationDateTime",
+          "json": "BackupCreationDateTime",
+          "type": "timestamp",
+          "required": true
+        },
+        {
+          "go": "BackupName",
+          "json": "BackupName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "BackupStatus",
+          "json": "BackupStatus",
+          "type": "enum:dynamodb.BackupStatus",
+          "required": true
+        },
+        {
+          "go": "BackupType",
+          "json": "BackupType",
+          "type": "enum:dynamodb.BackupType",
+          "required": true
+        },
+        {
+          "go": "BackupExpiryDateTime",
+          "json": "BackupExpiryDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "BackupSizeBytes",
+          "json": "BackupSizeBytes",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.BackupSummary": {
+      "fields": [
+        {
+          "go": "BackupArn",
+          "json": "BackupArn",
+          "type": "string"
+        },
+        {
+          "go": "BackupCreationDateTime",
+          "json": "BackupCreationDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "BackupExpiryDateTime",
+          "json": "BackupExpiryDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "BackupName",
+          "json": "BackupName",
+          "type": "string"
+        },
+        {
+          "go": "BackupSizeBytes",
+          "json": "BackupSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "BackupStatus",
+          "json": "BackupStatus",
+          "type": "enum:dynamodb.BackupStatus"
+        },
+        {
+          "go": "BackupType",
+          "json": "BackupType",
+          "type": "enum:dynamodb.BackupType"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        },
+        {
+          "go": "TableId",
+          "json": "TableId",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.BatchExecuteStatementInput": {
+      "fields": [
+        {
+          "go": "Statements",
+          "json": "Statements",
+          "type": "list\u003cshape:dynamodb.BatchStatementRequest\u003e",
+          "required": true
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        }
+      ]
+    },
+    "dynamodb.BatchExecuteStatementOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "list\u003cshape:dynamodb.ConsumedCapacity\u003e"
+        },
+        {
+          "go": "Responses",
+          "json": "Responses",
+          "type": "list\u003cshape:dynamodb.BatchStatementResponse\u003e"
+        }
+      ]
+    },
+    "dynamodb.BatchGetItemInput": {
+      "fields": [
+        {
+          "go": "RequestItems",
+          "json": "RequestItems",
+          "type": "map\u003cshape:dynamodb.KeysAndAttributes\u003e",
+          "required": true
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        }
+      ]
+    },
+    "dynamodb.BatchGetItemOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "list\u003cshape:dynamodb.ConsumedCapacity\u003e"
+        },
+        {
+          "go": "Responses",
+          "json": "Responses",
+          "type": "map\u003clist\u003cmap\u003cav\u003e\u003e\u003e"
+        },
+        {
+          "go": "UnprocessedKeys",
+          "json": "UnprocessedKeys",
+          "type": "map\u003cshape:dynamodb.KeysAndAttributes\u003e"
+        }
+      ]
+    },
+    "dynamodb.BatchStatementError": {
+      "fields": [
+        {
+          "go": "Code",
+          "json": "Code",
+          "type": "enum:dynamodb.BatchStatementErrorCodeEnum"
+        },
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "Message",
+          "json": "Message",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.BatchStatementRequest": {
+      "fields": [
+        {
+          "go": "Statement",
+          "json": "Statement",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConsistentRead",
+          "json": "ConsistentRead",
+          "type": "bool"
+        },
+        {
+          "go": "Parameters",
+          "json": "Parameters",
+          "type": "list\u003cav\u003e"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.BatchStatementResponse": {
+      "fields": [
+        {
+          "go": "Error",
+          "json": "Error",
+          "type": "shape:dynamodb.BatchStatementError"
+        },
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.BatchWriteItemInput": {
+      "fields": [
+        {
+          "go": "RequestItems",
+          "json": "RequestItems",
+          "type": "map\u003clist\u003cshape:dynamodb.WriteRequest\u003e\u003e",
+          "required": true
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ReturnItemCollectionMetrics",
+          "json": "ReturnItemCollectionMetrics",
+          "type": "enum:dynamodb.ReturnItemCollectionMetrics"
+        }
+      ]
+    },
+    "dynamodb.BatchWriteItemOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "list\u003cshape:dynamodb.ConsumedCapacity\u003e"
+        },
+        {
+          "go": "ItemCollectionMetrics",
+          "json": "ItemCollectionMetrics",
+          "type": "map\u003clist\u003cshape:dynamodb.ItemCollectionMetrics\u003e\u003e"
+        },
+        {
+          "go": "UnprocessedItems",
+          "json": "UnprocessedItems",
+          "type": "map\u003clist\u003cshape:dynamodb.WriteRequest\u003e\u003e"
+        }
+      ]
+    },
+    "dynamodb.BillingModeSummary": {
+      "fields": [
+        {
+          "go": "BillingMode",
+          "json": "BillingMode",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "LastUpdateToPayPerRequestDateTime",
+          "json": "LastUpdateToPayPerRequestDateTime",
+          "type": "timestamp"
+        }
+      ]
+    },
+    "dynamodb.Capacity": {
+      "fields": [
+        {
+          "go": "CapacityUnits",
+          "json": "CapacityUnits",
+          "type": "float64"
+        },
+        {
+          "go": "ReadCapacityUnits",
+          "json": "ReadCapacityUnits",
+          "type": "float64"
+        },
+        {
+          "go": "WriteCapacityUnits",
+          "json": "WriteCapacityUnits",
+          "type": "float64"
+        }
+      ]
+    },
+    "dynamodb.Condition": {
+      "fields": [
+        {
+          "go": "ComparisonOperator",
+          "json": "ComparisonOperator",
+          "type": "enum:dynamodb.ComparisonOperator",
+          "required": true
+        },
+        {
+          "go": "AttributeValueList",
+          "json": "AttributeValueList",
+          "type": "list\u003cav\u003e"
+        }
+      ]
+    },
+    "dynamodb.ConditionCheck": {
+      "fields": [
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.ConsumedCapacity": {
+      "fields": [
+        {
+          "go": "CapacityUnits",
+          "json": "CapacityUnits",
+          "type": "float64"
+        },
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "map\u003cshape:dynamodb.Capacity\u003e"
+        },
+        {
+          "go": "LocalSecondaryIndexes",
+          "json": "LocalSecondaryIndexes",
+          "type": "map\u003cshape:dynamodb.Capacity\u003e"
+        },
+        {
+          "go": "ReadCapacityUnits",
+          "json": "ReadCapacityUnits",
+          "type": "float64"
+        },
+        {
+          "go": "Table",
+          "json": "Table",
+          "type": "shape:dynamodb.Capacity"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        },
+        {
+          "go": "VectorIndexes",
+          "json": "VectorIndexes",
+          "type": "map\u003cshape:dynamodb.VectorCapacity\u003e"
+        },
+        {
+          "go": "WriteCapacityUnits",
+          "json": "WriteCapacityUnits",
+          "type": "float64"
+        }
+      ]
+    },
+    "dynamodb.ContinuousBackupsDescription": {
+      "fields": [
+        {
+          "go": "ContinuousBackupsStatus",
+          "json": "ContinuousBackupsStatus",
+          "type": "enum:dynamodb.ContinuousBackupsStatus",
+          "required": true
+        },
+        {
+          "go": "PointInTimeRecoveryDescription",
+          "json": "PointInTimeRecoveryDescription",
+          "type": "shape:dynamodb.PointInTimeRecoveryDescription"
+        }
+      ]
+    },
+    "dynamodb.ContributorInsightsSummary": {
+      "fields": [
+        {
+          "go": "ContributorInsightsMode",
+          "json": "ContributorInsightsMode",
+          "type": "enum:dynamodb.ContributorInsightsMode"
+        },
+        {
+          "go": "ContributorInsightsStatus",
+          "json": "ContributorInsightsStatus",
+          "type": "enum:dynamodb.ContributorInsightsStatus"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.CreateBackupInput": {
+      "fields": [
+        {
+          "go": "BackupName",
+          "json": "BackupName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.CreateBackupOutput": {
+      "fields": [
+        {
+          "go": "BackupDetails",
+          "json": "BackupDetails",
+          "type": "shape:dynamodb.BackupDetails"
+        }
+      ]
+    },
+    "dynamodb.CreateGlobalSecondaryIndexAction": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e",
+          "required": true
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection",
+          "required": true
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.WarmThroughput"
+        }
+      ]
+    },
+    "dynamodb.CreateGlobalTableInput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ReplicationGroup",
+          "json": "ReplicationGroup",
+          "type": "list\u003cshape:dynamodb.Replica\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.CreateGlobalTableOutput": {
+      "fields": [
+        {
+          "go": "GlobalTableDescription",
+          "json": "GlobalTableDescription",
+          "type": "shape:dynamodb.GlobalTableDescription"
+        }
+      ]
+    },
+    "dynamodb.CreateGlobalTableWitnessGroupMemberAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.CreateReplicaAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.CreateReplicationGroupMemberAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndex\u003e"
+        },
+        {
+          "go": "KMSMasterKeyId",
+          "json": "KMSMasterKeyId",
+          "type": "string"
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughputOverride"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughputOverride"
+        },
+        {
+          "go": "TableClassOverride",
+          "json": "TableClassOverride",
+          "type": "enum:dynamodb.TableClass"
+        }
+      ]
+    },
+    "dynamodb.CreateTableInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributeDefinitions",
+          "json": "AttributeDefinitions",
+          "type": "list\u003cshape:dynamodb.AttributeDefinition\u003e"
+        },
+        {
+          "go": "BillingMode",
+          "json": "BillingMode",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "DeletionProtectionEnabled",
+          "json": "DeletionProtectionEnabled",
+          "type": "bool"
+        },
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndex\u003e"
+        },
+        {
+          "go": "GlobalTableSettingsReplicationMode",
+          "json": "GlobalTableSettingsReplicationMode",
+          "type": "enum:dynamodb.GlobalTableSettingsReplicationMode"
+        },
+        {
+          "go": "GlobalTableSourceArn",
+          "json": "GlobalTableSourceArn",
+          "type": "string"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e"
+        },
+        {
+          "go": "LocalSecondaryIndexes",
+          "json": "LocalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.LocalSecondaryIndex\u003e"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "ResourcePolicy",
+          "json": "ResourcePolicy",
+          "type": "string"
+        },
+        {
+          "go": "SSESpecification",
+          "json": "SSESpecification",
+          "type": "shape:dynamodb.SSESpecification"
+        },
+        {
+          "go": "StreamSpecification",
+          "json": "StreamSpecification",
+          "type": "shape:dynamodb.StreamSpecification"
+        },
+        {
+          "go": "TableClass",
+          "json": "TableClass",
+          "type": "enum:dynamodb.TableClass"
+        },
+        {
+          "go": "Tags",
+          "json": "Tags",
+          "type": "list\u003cshape:dynamodb.Tag\u003e"
+        },
+        {
+          "go": "VectorIndexes",
+          "json": "VectorIndexes",
+          "type": "list\u003cshape:dynamodb.VectorIndex\u003e"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.WarmThroughput"
+        }
+      ]
+    },
+    "dynamodb.CreateTableOutput": {
+      "fields": [
+        {
+          "go": "TableDescription",
+          "json": "TableDescription",
+          "type": "shape:dynamodb.TableDescription"
+        }
+      ]
+    },
+    "dynamodb.CreateVectorIndexAction": {
+      "fields": [
+        {
+          "go": "Dimensions",
+          "json": "Dimensions",
+          "type": "int64",
+          "required": true
+        },
+        {
+          "go": "DistanceFunction",
+          "json": "DistanceFunction",
+          "type": "enum:dynamodb.VectorDistanceFunction",
+          "required": true
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection",
+          "required": true
+        },
+        {
+          "go": "VectorAttribute",
+          "json": "VectorAttribute",
+          "type": "shape:dynamodb.VectorAttributeDefinition",
+          "required": true
+        },
+        {
+          "go": "SearchSchema",
+          "json": "SearchSchema",
+          "type": "list\u003cshape:dynamodb.SearchSchemaElement\u003e"
+        }
+      ]
+    },
+    "dynamodb.CsvOptions": {
+      "fields": [
+        {
+          "go": "Delimiter",
+          "json": "Delimiter",
+          "type": "string"
+        },
+        {
+          "go": "HeaderList",
+          "json": "HeaderList",
+          "type": "list\u003cstring\u003e"
+        }
+      ]
+    },
+    "dynamodb.Delete": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.DeleteBackupInput": {
+      "fields": [
+        {
+          "go": "BackupArn",
+          "json": "BackupArn",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteBackupOutput": {
+      "fields": [
+        {
+          "go": "BackupDescription",
+          "json": "BackupDescription",
+          "type": "shape:dynamodb.BackupDescription"
+        }
+      ]
+    },
+    "dynamodb.DeleteGlobalSecondaryIndexAction": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteGlobalTableWitnessGroupMemberAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteItemInput": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ConditionalOperator",
+          "json": "ConditionalOperator",
+          "type": "enum:dynamodb.ConditionalOperator"
+        },
+        {
+          "go": "Expected",
+          "json": "Expected",
+          "type": "map\u003cshape:dynamodb.ExpectedAttributeValue\u003e"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ReturnItemCollectionMetrics",
+          "json": "ReturnItemCollectionMetrics",
+          "type": "enum:dynamodb.ReturnItemCollectionMetrics"
+        },
+        {
+          "go": "ReturnValues",
+          "json": "ReturnValues",
+          "type": "enum:dynamodb.ReturnValue"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.DeleteItemOutput": {
+      "fields": [
+        {
+          "go": "Attributes",
+          "json": "Attributes",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "ItemCollectionMetrics",
+          "json": "ItemCollectionMetrics",
+          "type": "shape:dynamodb.ItemCollectionMetrics"
+        }
+      ]
+    },
+    "dynamodb.DeleteReplicaAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteReplicationGroupMemberAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteRequest": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteResourcePolicyInput": {
+      "fields": [
+        {
+          "go": "ResourceArn",
+          "json": "ResourceArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ExpectedRevisionId",
+          "json": "ExpectedRevisionId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.DeleteResourcePolicyOutput": {
+      "fields": [
+        {
+          "go": "RevisionId",
+          "json": "RevisionId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.DeleteTableInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DeleteTableOutput": {
+      "fields": [
+        {
+          "go": "TableDescription",
+          "json": "TableDescription",
+          "type": "shape:dynamodb.TableDescription"
+        }
+      ]
+    },
+    "dynamodb.DeleteVectorIndexAction": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeBackupInput": {
+      "fields": [
+        {
+          "go": "BackupArn",
+          "json": "BackupArn",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeBackupOutput": {
+      "fields": [
+        {
+          "go": "BackupDescription",
+          "json": "BackupDescription",
+          "type": "shape:dynamodb.BackupDescription"
+        }
+      ]
+    },
+    "dynamodb.DescribeContinuousBackupsInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeContinuousBackupsOutput": {
+      "fields": [
+        {
+          "go": "ContinuousBackupsDescription",
+          "json": "ContinuousBackupsDescription",
+          "type": "shape:dynamodb.ContinuousBackupsDescription"
+        }
+      ]
+    },
+    "dynamodb.DescribeContributorInsightsInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.DescribeContributorInsightsOutput": {
+      "fields": [
+        {
+          "go": "ContributorInsightsMode",
+          "json": "ContributorInsightsMode",
+          "type": "enum:dynamodb.ContributorInsightsMode"
+        },
+        {
+          "go": "ContributorInsightsRuleList",
+          "json": "ContributorInsightsRuleList",
+          "type": "list\u003cstring\u003e"
+        },
+        {
+          "go": "ContributorInsightsStatus",
+          "json": "ContributorInsightsStatus",
+          "type": "enum:dynamodb.ContributorInsightsStatus"
+        },
+        {
+          "go": "FailureException",
+          "json": "FailureException",
+          "type": "shape:dynamodb.FailureException"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "LastUpdateDateTime",
+          "json": "LastUpdateDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.DescribeEndpointsInput": {
+      "fields": []
+    },
+    "dynamodb.DescribeEndpointsOutput": {
+      "fields": [
+        {
+          "go": "Endpoints",
+          "json": "Endpoints",
+          "type": "list\u003cshape:dynamodb.Endpoint\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeExportInput": {
+      "fields": [
+        {
+          "go": "ExportArn",
+          "json": "ExportArn",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeExportOutput": {
+      "fields": [
+        {
+          "go": "ExportDescription",
+          "json": "ExportDescription",
+          "type": "shape:dynamodb.ExportDescription"
+        }
+      ]
+    },
+    "dynamodb.DescribeGlobalTableInput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeGlobalTableOutput": {
+      "fields": [
+        {
+          "go": "GlobalTableDescription",
+          "json": "GlobalTableDescription",
+          "type": "shape:dynamodb.GlobalTableDescription"
+        }
+      ]
+    },
+    "dynamodb.DescribeGlobalTableSettingsInput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeGlobalTableSettingsOutput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaSettings",
+          "json": "ReplicaSettings",
+          "type": "list\u003cshape:dynamodb.ReplicaSettingsDescription\u003e"
+        }
+      ]
+    },
+    "dynamodb.DescribeImportInput": {
+      "fields": [
+        {
+          "go": "ImportArn",
+          "json": "ImportArn",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeImportOutput": {
+      "fields": [
+        {
+          "go": "ImportTableDescription",
+          "json": "ImportTableDescription",
+          "type": "shape:dynamodb.ImportTableDescription",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeKinesisStreamingDestinationInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeKinesisStreamingDestinationOutput": {
+      "fields": [
+        {
+          "go": "KinesisDataStreamDestinations",
+          "json": "KinesisDataStreamDestinations",
+          "type": "list\u003cshape:dynamodb.KinesisDataStreamDestination\u003e"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.DescribeLimitsInput": {
+      "fields": []
+    },
+    "dynamodb.DescribeLimitsOutput": {
+      "fields": [
+        {
+          "go": "AccountMaxReadCapacityUnits",
+          "json": "AccountMaxReadCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "AccountMaxWriteCapacityUnits",
+          "json": "AccountMaxWriteCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "TableMaxReadCapacityUnits",
+          "json": "TableMaxReadCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "TableMaxWriteCapacityUnits",
+          "json": "TableMaxWriteCapacityUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.DescribeTableInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeTableOutput": {
+      "fields": [
+        {
+          "go": "Table",
+          "json": "Table",
+          "type": "shape:dynamodb.TableDescription"
+        }
+      ]
+    },
+    "dynamodb.DescribeTableReplicaAutoScalingInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeTableReplicaAutoScalingOutput": {
+      "fields": [
+        {
+          "go": "TableAutoScalingDescription",
+          "json": "TableAutoScalingDescription",
+          "type": "shape:dynamodb.TableAutoScalingDescription"
+        }
+      ]
+    },
+    "dynamodb.DescribeTimeToLiveInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.DescribeTimeToLiveOutput": {
+      "fields": [
+        {
+          "go": "TimeToLiveDescription",
+          "json": "TimeToLiveDescription",
+          "type": "shape:dynamodb.TimeToLiveDescription"
+        }
+      ]
+    },
+    "dynamodb.DisableKinesisStreamingDestinationInput": {
+      "fields": [
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "EnableKinesisStreamingConfiguration",
+          "json": "EnableKinesisStreamingConfiguration",
+          "type": "shape:dynamodb.EnableKinesisStreamingConfiguration"
+        }
+      ]
+    },
+    "dynamodb.DisableKinesisStreamingDestinationOutput": {
+      "fields": [
+        {
+          "go": "DestinationStatus",
+          "json": "DestinationStatus",
+          "type": "enum:dynamodb.DestinationStatus"
+        },
+        {
+          "go": "EnableKinesisStreamingConfiguration",
+          "json": "EnableKinesisStreamingConfiguration",
+          "type": "shape:dynamodb.EnableKinesisStreamingConfiguration"
+        },
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.DisassociateReplicationGroupMemberAction": {
+      "fields": [
+        {
+          "go": "DisassociationMode",
+          "json": "DisassociationMode",
+          "type": "enum:dynamodb.DisassociationMode",
+          "required": true
+        },
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.EnableKinesisStreamingConfiguration": {
+      "fields": [
+        {
+          "go": "ApproximateCreationDateTimePrecision",
+          "json": "ApproximateCreationDateTimePrecision",
+          "type": "enum:dynamodb.ApproximateCreationDateTimePrecision"
+        }
+      ]
+    },
+    "dynamodb.EnableKinesisStreamingDestinationInput": {
+      "fields": [
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "EnableKinesisStreamingConfiguration",
+          "json": "EnableKinesisStreamingConfiguration",
+          "type": "shape:dynamodb.EnableKinesisStreamingConfiguration"
+        }
+      ]
+    },
+    "dynamodb.EnableKinesisStreamingDestinationOutput": {
+      "fields": [
+        {
+          "go": "DestinationStatus",
+          "json": "DestinationStatus",
+          "type": "enum:dynamodb.DestinationStatus"
+        },
+        {
+          "go": "EnableKinesisStreamingConfiguration",
+          "json": "EnableKinesisStreamingConfiguration",
+          "type": "shape:dynamodb.EnableKinesisStreamingConfiguration"
+        },
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.Endpoint": {
+      "fields": [
+        {
+          "go": "Address",
+          "json": "Address",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "CachePeriodInMinutes",
+          "json": "CachePeriodInMinutes",
+          "type": "int64",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.ExecuteStatementInput": {
+      "fields": [
+        {
+          "go": "Statement",
+          "json": "Statement",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConsistentRead",
+          "json": "ConsistentRead",
+          "type": "bool"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        },
+        {
+          "go": "Parameters",
+          "json": "Parameters",
+          "type": "list\u003cav\u003e"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.ExecuteStatementOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "Items",
+          "json": "Items",
+          "type": "list\u003cmap\u003cav\u003e\u003e"
+        },
+        {
+          "go": "LastEvaluatedKey",
+          "json": "LastEvaluatedKey",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ExecuteTransactionInput": {
+      "fields": [
+        {
+          "go": "TransactStatements",
+          "json": "TransactStatements",
+          "type": "list\u003cshape:dynamodb.ParameterizedStatement\u003e",
+          "required": true
+        },
+        {
+          "go": "ClientRequestToken",
+          "json": "ClientRequestToken",
+          "type": "string"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        }
+      ]
+    },
+    "dynamodb.ExecuteTransactionOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "list\u003cshape:dynamodb.ConsumedCapacity\u003e"
+        },
+        {
+          "go": "Responses",
+          "json": "Responses",
+          "type": "list\u003cshape:dynamodb.ItemResponse\u003e"
+        }
+      ]
+    },
+    "dynamodb.ExpectedAttributeValue": {
+      "fields": [
+        {
+          "go": "AttributeValueList",
+          "json": "AttributeValueList",
+          "type": "list\u003cav\u003e"
+        },
+        {
+          "go": "ComparisonOperator",
+          "json": "ComparisonOperator",
+          "type": "enum:dynamodb.ComparisonOperator"
+        },
+        {
+          "go": "Exists",
+          "json": "Exists",
+          "type": "bool"
+        },
+        {
+          "go": "Value",
+          "json": "Value",
+          "type": "av"
+        }
+      ]
+    },
+    "dynamodb.ExportDescription": {
+      "fields": [
+        {
+          "go": "BilledSizeBytes",
+          "json": "BilledSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "ClientToken",
+          "json": "ClientToken",
+          "type": "string"
+        },
+        {
+          "go": "EndTime",
+          "json": "EndTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ExportArn",
+          "json": "ExportArn",
+          "type": "string"
+        },
+        {
+          "go": "ExportFormat",
+          "json": "ExportFormat",
+          "type": "enum:dynamodb.ExportFormat"
+        },
+        {
+          "go": "ExportManifest",
+          "json": "ExportManifest",
+          "type": "string"
+        },
+        {
+          "go": "ExportStatus",
+          "json": "ExportStatus",
+          "type": "enum:dynamodb.ExportStatus"
+        },
+        {
+          "go": "ExportTime",
+          "json": "ExportTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ExportType",
+          "json": "ExportType",
+          "type": "enum:dynamodb.ExportType"
+        },
+        {
+          "go": "FailureCode",
+          "json": "FailureCode",
+          "type": "string"
+        },
+        {
+          "go": "FailureMessage",
+          "json": "FailureMessage",
+          "type": "string"
+        },
+        {
+          "go": "FilterSpecification",
+          "json": "FilterSpecification",
+          "type": "shape:dynamodb.FilterSpecification"
+        },
+        {
+          "go": "IncrementalExportSpecification",
+          "json": "IncrementalExportSpecification",
+          "type": "shape:dynamodb.IncrementalExportSpecification"
+        },
+        {
+          "go": "ItemCount",
+          "json": "ItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "S3Bucket",
+          "json": "S3Bucket",
+          "type": "string"
+        },
+        {
+          "go": "S3BucketOwner",
+          "json": "S3BucketOwner",
+          "type": "string"
+        },
+        {
+          "go": "S3Prefix",
+          "json": "S3Prefix",
+          "type": "string"
+        },
+        {
+          "go": "S3SseAlgorithm",
+          "json": "S3SseAlgorithm",
+          "type": "enum:dynamodb.S3SseAlgorithm"
+        },
+        {
+          "go": "S3SseKmsKeyId",
+          "json": "S3SseKmsKeyId",
+          "type": "string"
+        },
+        {
+          "go": "StartTime",
+          "json": "StartTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        },
+        {
+          "go": "TableId",
+          "json": "TableId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ExportSummary": {
+      "fields": [
+        {
+          "go": "ExportArn",
+          "json": "ExportArn",
+          "type": "string"
+        },
+        {
+          "go": "ExportStatus",
+          "json": "ExportStatus",
+          "type": "enum:dynamodb.ExportStatus"
+        },
+        {
+          "go": "ExportType",
+          "json": "ExportType",
+          "type": "enum:dynamodb.ExportType"
+        }
+      ]
+    },
+    "dynamodb.ExportTableToPointInTimeInput": {
+      "fields": [
+        {
+          "go": "S3Bucket",
+          "json": "S3Bucket",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ClientToken",
+          "json": "ClientToken",
+          "type": "string"
+        },
+        {
+          "go": "ExportFormat",
+          "json": "ExportFormat",
+          "type": "enum:dynamodb.ExportFormat"
+        },
+        {
+          "go": "ExportTime",
+          "json": "ExportTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ExportType",
+          "json": "ExportType",
+          "type": "enum:dynamodb.ExportType"
+        },
+        {
+          "go": "FilterSpecification",
+          "json": "FilterSpecification",
+          "type": "shape:dynamodb.FilterSpecification"
+        },
+        {
+          "go": "IncrementalExportSpecification",
+          "json": "IncrementalExportSpecification",
+          "type": "shape:dynamodb.IncrementalExportSpecification"
+        },
+        {
+          "go": "S3BucketOwner",
+          "json": "S3BucketOwner",
+          "type": "string"
+        },
+        {
+          "go": "S3Prefix",
+          "json": "S3Prefix",
+          "type": "string"
+        },
+        {
+          "go": "S3SseAlgorithm",
+          "json": "S3SseAlgorithm",
+          "type": "enum:dynamodb.S3SseAlgorithm"
+        },
+        {
+          "go": "S3SseKmsKeyId",
+          "json": "S3SseKmsKeyId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ExportTableToPointInTimeOutput": {
+      "fields": [
+        {
+          "go": "ExportDescription",
+          "json": "ExportDescription",
+          "type": "shape:dynamodb.ExportDescription"
+        }
+      ]
+    },
+    "dynamodb.FailureException": {
+      "fields": [
+        {
+          "go": "ExceptionDescription",
+          "json": "ExceptionDescription",
+          "type": "string"
+        },
+        {
+          "go": "ExceptionName",
+          "json": "ExceptionName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.FilterSpecification": {
+      "fields": [
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "FilterExpression",
+          "json": "FilterExpression",
+          "type": "string"
+        },
+        {
+          "go": "KeyConditionExpression",
+          "json": "KeyConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ProjectionExpression",
+          "json": "ProjectionExpression",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.Get": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ProjectionExpression",
+          "json": "ProjectionExpression",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.GetItemInput": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributesToGet",
+          "json": "AttributesToGet",
+          "type": "list\u003cstring\u003e"
+        },
+        {
+          "go": "ConsistentRead",
+          "json": "ConsistentRead",
+          "type": "bool"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ProjectionExpression",
+          "json": "ProjectionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        }
+      ]
+    },
+    "dynamodb.GetItemOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e"
+        }
+      ]
+    },
+    "dynamodb.GetResourcePolicyInput": {
+      "fields": [
+        {
+          "go": "ResourceArn",
+          "json": "ResourceArn",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.GetResourcePolicyOutput": {
+      "fields": [
+        {
+          "go": "Policy",
+          "json": "Policy",
+          "type": "string"
+        },
+        {
+          "go": "RevisionId",
+          "json": "RevisionId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.GlobalSecondaryIndex": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e",
+          "required": true
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection",
+          "required": true
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.WarmThroughput"
+        }
+      ]
+    },
+    "dynamodb.GlobalSecondaryIndexAutoScalingUpdate": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "ProvisionedWriteCapacityAutoScalingUpdate",
+          "json": "ProvisionedWriteCapacityAutoScalingUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        }
+      ]
+    },
+    "dynamodb.GlobalSecondaryIndexDescription": {
+      "fields": [
+        {
+          "go": "Backfilling",
+          "json": "Backfilling",
+          "type": "bool"
+        },
+        {
+          "go": "IndexArn",
+          "json": "IndexArn",
+          "type": "string"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "IndexSizeBytes",
+          "json": "IndexSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "IndexStatus",
+          "json": "IndexStatus",
+          "type": "enum:dynamodb.IndexStatus"
+        },
+        {
+          "go": "ItemCount",
+          "json": "ItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughputDescription"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.GlobalSecondaryIndexWarmThroughputDescription"
+        }
+      ]
+    },
+    "dynamodb.GlobalSecondaryIndexInfo": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        }
+      ]
+    },
+    "dynamodb.GlobalSecondaryIndexUpdate": {
+      "fields": [
+        {
+          "go": "Create",
+          "json": "Create",
+          "type": "shape:dynamodb.CreateGlobalSecondaryIndexAction"
+        },
+        {
+          "go": "Delete",
+          "json": "Delete",
+          "type": "shape:dynamodb.DeleteGlobalSecondaryIndexAction"
+        },
+        {
+          "go": "Update",
+          "json": "Update",
+          "type": "shape:dynamodb.UpdateGlobalSecondaryIndexAction"
+        }
+      ]
+    },
+    "dynamodb.GlobalSecondaryIndexWarmThroughputDescription": {
+      "fields": [
+        {
+          "go": "ReadUnitsPerSecond",
+          "json": "ReadUnitsPerSecond",
+          "type": "int64"
+        },
+        {
+          "go": "Status",
+          "json": "Status",
+          "type": "enum:dynamodb.IndexStatus"
+        },
+        {
+          "go": "WriteUnitsPerSecond",
+          "json": "WriteUnitsPerSecond",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.GlobalTable": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string"
+        },
+        {
+          "go": "ReplicationGroup",
+          "json": "ReplicationGroup",
+          "type": "list\u003cshape:dynamodb.Replica\u003e"
+        }
+      ]
+    },
+    "dynamodb.GlobalTableDescription": {
+      "fields": [
+        {
+          "go": "CreationDateTime",
+          "json": "CreationDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "GlobalTableArn",
+          "json": "GlobalTableArn",
+          "type": "string"
+        },
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string"
+        },
+        {
+          "go": "GlobalTableStatus",
+          "json": "GlobalTableStatus",
+          "type": "enum:dynamodb.GlobalTableStatus"
+        },
+        {
+          "go": "ReplicationGroup",
+          "json": "ReplicationGroup",
+          "type": "list\u003cshape:dynamodb.ReplicaDescription\u003e"
+        }
+      ]
+    },
+    "dynamodb.GlobalTableGlobalSecondaryIndexSettingsUpdate": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ProvisionedWriteCapacityAutoScalingSettingsUpdate",
+          "json": "ProvisionedWriteCapacityAutoScalingSettingsUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        },
+        {
+          "go": "ProvisionedWriteCapacityUnits",
+          "json": "ProvisionedWriteCapacityUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.GlobalTableWitnessDescription": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string"
+        },
+        {
+          "go": "WitnessStatus",
+          "json": "WitnessStatus",
+          "type": "enum:dynamodb.WitnessStatus"
+        }
+      ]
+    },
+    "dynamodb.GlobalTableWitnessGroupUpdate": {
+      "fields": [
+        {
+          "go": "Create",
+          "json": "Create",
+          "type": "shape:dynamodb.CreateGlobalTableWitnessGroupMemberAction"
+        },
+        {
+          "go": "Delete",
+          "json": "Delete",
+          "type": "shape:dynamodb.DeleteGlobalTableWitnessGroupMemberAction"
+        }
+      ]
+    },
+    "dynamodb.ImportSummary": {
+      "fields": [
+        {
+          "go": "CloudWatchLogGroupArn",
+          "json": "CloudWatchLogGroupArn",
+          "type": "string"
+        },
+        {
+          "go": "EndTime",
+          "json": "EndTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ImportArn",
+          "json": "ImportArn",
+          "type": "string"
+        },
+        {
+          "go": "ImportStatus",
+          "json": "ImportStatus",
+          "type": "enum:dynamodb.ImportStatus"
+        },
+        {
+          "go": "InputFormat",
+          "json": "InputFormat",
+          "type": "enum:dynamodb.InputFormat"
+        },
+        {
+          "go": "S3BucketSource",
+          "json": "S3BucketSource",
+          "type": "shape:dynamodb.S3BucketSource"
+        },
+        {
+          "go": "StartTime",
+          "json": "StartTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ImportTableDescription": {
+      "fields": [
+        {
+          "go": "ClientToken",
+          "json": "ClientToken",
+          "type": "string"
+        },
+        {
+          "go": "CloudWatchLogGroupArn",
+          "json": "CloudWatchLogGroupArn",
+          "type": "string"
+        },
+        {
+          "go": "EndTime",
+          "json": "EndTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ErrorCount",
+          "json": "ErrorCount",
+          "type": "int64"
+        },
+        {
+          "go": "FailureCode",
+          "json": "FailureCode",
+          "type": "string"
+        },
+        {
+          "go": "FailureMessage",
+          "json": "FailureMessage",
+          "type": "string"
+        },
+        {
+          "go": "ImportArn",
+          "json": "ImportArn",
+          "type": "string"
+        },
+        {
+          "go": "ImportStatus",
+          "json": "ImportStatus",
+          "type": "enum:dynamodb.ImportStatus"
+        },
+        {
+          "go": "ImportedItemCount",
+          "json": "ImportedItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "InputCompressionType",
+          "json": "InputCompressionType",
+          "type": "enum:dynamodb.InputCompressionType"
+        },
+        {
+          "go": "InputFormat",
+          "json": "InputFormat",
+          "type": "enum:dynamodb.InputFormat"
+        },
+        {
+          "go": "InputFormatOptions",
+          "json": "InputFormatOptions",
+          "type": "shape:dynamodb.InputFormatOptions"
+        },
+        {
+          "go": "ProcessedItemCount",
+          "json": "ProcessedItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "ProcessedSizeBytes",
+          "json": "ProcessedSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "S3BucketSource",
+          "json": "S3BucketSource",
+          "type": "shape:dynamodb.S3BucketSource"
+        },
+        {
+          "go": "StartTime",
+          "json": "StartTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        },
+        {
+          "go": "TableCreationParameters",
+          "json": "TableCreationParameters",
+          "type": "shape:dynamodb.TableCreationParameters"
+        },
+        {
+          "go": "TableId",
+          "json": "TableId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ImportTableInput": {
+      "fields": [
+        {
+          "go": "InputFormat",
+          "json": "InputFormat",
+          "type": "enum:dynamodb.InputFormat",
+          "required": true
+        },
+        {
+          "go": "S3BucketSource",
+          "json": "S3BucketSource",
+          "type": "shape:dynamodb.S3BucketSource",
+          "required": true
+        },
+        {
+          "go": "TableCreationParameters",
+          "json": "TableCreationParameters",
+          "type": "shape:dynamodb.TableCreationParameters",
+          "required": true
+        },
+        {
+          "go": "ClientToken",
+          "json": "ClientToken",
+          "type": "string"
+        },
+        {
+          "go": "InputCompressionType",
+          "json": "InputCompressionType",
+          "type": "enum:dynamodb.InputCompressionType"
+        },
+        {
+          "go": "InputFormatOptions",
+          "json": "InputFormatOptions",
+          "type": "shape:dynamodb.InputFormatOptions"
+        }
+      ]
+    },
+    "dynamodb.ImportTableOutput": {
+      "fields": [
+        {
+          "go": "ImportTableDescription",
+          "json": "ImportTableDescription",
+          "type": "shape:dynamodb.ImportTableDescription",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.IncrementalExportSpecification": {
+      "fields": [
+        {
+          "go": "ExportFromTime",
+          "json": "ExportFromTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ExportToTime",
+          "json": "ExportToTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ExportViewType",
+          "json": "ExportViewType",
+          "type": "enum:dynamodb.ExportViewType"
+        }
+      ]
+    },
+    "dynamodb.InputFormatOptions": {
+      "fields": [
+        {
+          "go": "Csv",
+          "json": "Csv",
+          "type": "shape:dynamodb.CsvOptions"
+        }
+      ]
+    },
+    "dynamodb.ItemCollectionMetrics": {
+      "fields": [
+        {
+          "go": "ItemCollectionKey",
+          "json": "ItemCollectionKey",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "SizeEstimateRangeGB",
+          "json": "SizeEstimateRangeGB",
+          "type": "list\u003cfloat64\u003e"
+        }
+      ]
+    },
+    "dynamodb.ItemResponse": {
+      "fields": [
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e"
+        }
+      ]
+    },
+    "dynamodb.KeySchemaElement": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "KeyType",
+          "json": "KeyType",
+          "type": "enum:dynamodb.KeyType",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.KeysAndAttributes": {
+      "fields": [
+        {
+          "go": "Keys",
+          "json": "Keys",
+          "type": "list\u003cmap\u003cav\u003e\u003e",
+          "required": true
+        },
+        {
+          "go": "AttributesToGet",
+          "json": "AttributesToGet",
+          "type": "list\u003cstring\u003e"
+        },
+        {
+          "go": "ConsistentRead",
+          "json": "ConsistentRead",
+          "type": "bool"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ProjectionExpression",
+          "json": "ProjectionExpression",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.KinesisDataStreamDestination": {
+      "fields": [
+        {
+          "go": "ApproximateCreationDateTimePrecision",
+          "json": "ApproximateCreationDateTimePrecision",
+          "type": "enum:dynamodb.ApproximateCreationDateTimePrecision"
+        },
+        {
+          "go": "DestinationStatus",
+          "json": "DestinationStatus",
+          "type": "enum:dynamodb.DestinationStatus"
+        },
+        {
+          "go": "DestinationStatusDescription",
+          "json": "DestinationStatusDescription",
+          "type": "string"
+        },
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListBackupsInput": {
+      "fields": [
+        {
+          "go": "BackupType",
+          "json": "BackupType",
+          "type": "enum:dynamodb.BackupTypeFilter"
+        },
+        {
+          "go": "ExclusiveStartBackupArn",
+          "json": "ExclusiveStartBackupArn",
+          "type": "string"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        },
+        {
+          "go": "TimeRangeLowerBound",
+          "json": "TimeRangeLowerBound",
+          "type": "timestamp"
+        },
+        {
+          "go": "TimeRangeUpperBound",
+          "json": "TimeRangeUpperBound",
+          "type": "timestamp"
+        }
+      ]
+    },
+    "dynamodb.ListBackupsOutput": {
+      "fields": [
+        {
+          "go": "BackupSummaries",
+          "json": "BackupSummaries",
+          "type": "list\u003cshape:dynamodb.BackupSummary\u003e"
+        },
+        {
+          "go": "LastEvaluatedBackupArn",
+          "json": "LastEvaluatedBackupArn",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListContributorInsightsInput": {
+      "fields": [
+        {
+          "go": "MaxResults",
+          "json": "MaxResults",
+          "type": "int32"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListContributorInsightsOutput": {
+      "fields": [
+        {
+          "go": "ContributorInsightsSummaries",
+          "json": "ContributorInsightsSummaries",
+          "type": "list\u003cshape:dynamodb.ContributorInsightsSummary\u003e"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListExportsInput": {
+      "fields": [
+        {
+          "go": "MaxResults",
+          "json": "MaxResults",
+          "type": "int32"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListExportsOutput": {
+      "fields": [
+        {
+          "go": "ExportSummaries",
+          "json": "ExportSummaries",
+          "type": "list\u003cshape:dynamodb.ExportSummary\u003e"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListGlobalTablesInput": {
+      "fields": [
+        {
+          "go": "ExclusiveStartGlobalTableName",
+          "json": "ExclusiveStartGlobalTableName",
+          "type": "string"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListGlobalTablesOutput": {
+      "fields": [
+        {
+          "go": "GlobalTables",
+          "json": "GlobalTables",
+          "type": "list\u003cshape:dynamodb.GlobalTable\u003e"
+        },
+        {
+          "go": "LastEvaluatedGlobalTableName",
+          "json": "LastEvaluatedGlobalTableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListImportsInput": {
+      "fields": [
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        },
+        {
+          "go": "PageSize",
+          "json": "PageSize",
+          "type": "int32"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListImportsOutput": {
+      "fields": [
+        {
+          "go": "ImportSummaryList",
+          "json": "ImportSummaryList",
+          "type": "list\u003cshape:dynamodb.ImportSummary\u003e"
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListTablesInput": {
+      "fields": [
+        {
+          "go": "ExclusiveStartTableName",
+          "json": "ExclusiveStartTableName",
+          "type": "string"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.ListTablesOutput": {
+      "fields": [
+        {
+          "go": "LastEvaluatedTableName",
+          "json": "LastEvaluatedTableName",
+          "type": "string"
+        },
+        {
+          "go": "TableNames",
+          "json": "TableNames",
+          "type": "list\u003cstring\u003e"
+        }
+      ]
+    },
+    "dynamodb.ListTagsOfResourceInput": {
+      "fields": [
+        {
+          "go": "ResourceArn",
+          "json": "ResourceArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ListTagsOfResourceOutput": {
+      "fields": [
+        {
+          "go": "NextToken",
+          "json": "NextToken",
+          "type": "string"
+        },
+        {
+          "go": "Tags",
+          "json": "Tags",
+          "type": "list\u003cshape:dynamodb.Tag\u003e"
+        }
+      ]
+    },
+    "dynamodb.LocalSecondaryIndex": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e",
+          "required": true
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.LocalSecondaryIndexDescription": {
+      "fields": [
+        {
+          "go": "IndexArn",
+          "json": "IndexArn",
+          "type": "string"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "IndexSizeBytes",
+          "json": "IndexSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "ItemCount",
+          "json": "ItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e"
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection"
+        }
+      ]
+    },
+    "dynamodb.LocalSecondaryIndexInfo": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e"
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection"
+        }
+      ]
+    },
+    "dynamodb.OnDemandThroughput": {
+      "fields": [
+        {
+          "go": "MaxReadRequestUnits",
+          "json": "MaxReadRequestUnits",
+          "type": "int64"
+        },
+        {
+          "go": "MaxWriteRequestUnits",
+          "json": "MaxWriteRequestUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.OnDemandThroughputOverride": {
+      "fields": [
+        {
+          "go": "MaxReadRequestUnits",
+          "json": "MaxReadRequestUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.ParameterizedStatement": {
+      "fields": [
+        {
+          "go": "Statement",
+          "json": "Statement",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Parameters",
+          "json": "Parameters",
+          "type": "list\u003cav\u003e"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.PointInTimeRecoveryDescription": {
+      "fields": [
+        {
+          "go": "EarliestRestorableDateTime",
+          "json": "EarliestRestorableDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "LatestRestorableDateTime",
+          "json": "LatestRestorableDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "PointInTimeRecoveryStatus",
+          "json": "PointInTimeRecoveryStatus",
+          "type": "enum:dynamodb.PointInTimeRecoveryStatus"
+        },
+        {
+          "go": "RecoveryPeriodInDays",
+          "json": "RecoveryPeriodInDays",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.PointInTimeRecoverySpecification": {
+      "fields": [
+        {
+          "go": "PointInTimeRecoveryEnabled",
+          "json": "PointInTimeRecoveryEnabled",
+          "type": "bool",
+          "required": true
+        },
+        {
+          "go": "RecoveryPeriodInDays",
+          "json": "RecoveryPeriodInDays",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.Projection": {
+      "fields": [
+        {
+          "go": "NonKeyAttributes",
+          "json": "NonKeyAttributes",
+          "type": "list\u003cstring\u003e"
+        },
+        {
+          "go": "ProjectionType",
+          "json": "ProjectionType",
+          "type": "enum:dynamodb.ProjectionType"
+        }
+      ]
+    },
+    "dynamodb.ProvisionedThroughput": {
+      "fields": [
+        {
+          "go": "ReadCapacityUnits",
+          "json": "ReadCapacityUnits",
+          "type": "int64",
+          "required": true
+        },
+        {
+          "go": "WriteCapacityUnits",
+          "json": "WriteCapacityUnits",
+          "type": "int64",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.ProvisionedThroughputDescription": {
+      "fields": [
+        {
+          "go": "LastDecreaseDateTime",
+          "json": "LastDecreaseDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "LastIncreaseDateTime",
+          "json": "LastIncreaseDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "NumberOfDecreasesToday",
+          "json": "NumberOfDecreasesToday",
+          "type": "int64"
+        },
+        {
+          "go": "ReadCapacityUnits",
+          "json": "ReadCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "WriteCapacityUnits",
+          "json": "WriteCapacityUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.ProvisionedThroughputOverride": {
+      "fields": [
+        {
+          "go": "ReadCapacityUnits",
+          "json": "ReadCapacityUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.Put": {
+      "fields": [
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.PutItemInput": {
+      "fields": [
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ConditionalOperator",
+          "json": "ConditionalOperator",
+          "type": "enum:dynamodb.ConditionalOperator"
+        },
+        {
+          "go": "Expected",
+          "json": "Expected",
+          "type": "map\u003cshape:dynamodb.ExpectedAttributeValue\u003e"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ReturnItemCollectionMetrics",
+          "json": "ReturnItemCollectionMetrics",
+          "type": "enum:dynamodb.ReturnItemCollectionMetrics"
+        },
+        {
+          "go": "ReturnValues",
+          "json": "ReturnValues",
+          "type": "enum:dynamodb.ReturnValue"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.PutItemOutput": {
+      "fields": [
+        {
+          "go": "Attributes",
+          "json": "Attributes",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "ItemCollectionMetrics",
+          "json": "ItemCollectionMetrics",
+          "type": "shape:dynamodb.ItemCollectionMetrics"
+        }
+      ]
+    },
+    "dynamodb.PutRequest": {
+      "fields": [
+        {
+          "go": "Item",
+          "json": "Item",
+          "type": "map\u003cav\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.PutResourcePolicyInput": {
+      "fields": [
+        {
+          "go": "Policy",
+          "json": "Policy",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ResourceArn",
+          "json": "ResourceArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConfirmRemoveSelfResourceAccess",
+          "json": "ConfirmRemoveSelfResourceAccess",
+          "type": "bool"
+        },
+        {
+          "go": "ExpectedRevisionId",
+          "json": "ExpectedRevisionId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.PutResourcePolicyOutput": {
+      "fields": [
+        {
+          "go": "RevisionId",
+          "json": "RevisionId",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.QueryInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributesToGet",
+          "json": "AttributesToGet",
+          "type": "list\u003cstring\u003e"
+        },
+        {
+          "go": "ConditionalOperator",
+          "json": "ConditionalOperator",
+          "type": "enum:dynamodb.ConditionalOperator"
+        },
+        {
+          "go": "ConsistentRead",
+          "json": "ConsistentRead",
+          "type": "bool"
+        },
+        {
+          "go": "ExclusiveStartKey",
+          "json": "ExclusiveStartKey",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "FilterExpression",
+          "json": "FilterExpression",
+          "type": "string"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "KeyConditionExpression",
+          "json": "KeyConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "KeyConditions",
+          "json": "KeyConditions",
+          "type": "map\u003cshape:dynamodb.Condition\u003e"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "ProjectionExpression",
+          "json": "ProjectionExpression",
+          "type": "string"
+        },
+        {
+          "go": "QueryFilter",
+          "json": "QueryFilter",
+          "type": "map\u003cshape:dynamodb.Condition\u003e"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ScanIndexForward",
+          "json": "ScanIndexForward",
+          "type": "bool"
+        },
+        {
+          "go": "Select",
+          "json": "Select",
+          "type": "enum:dynamodb.Select"
+        }
+      ]
+    },
+    "dynamodb.QueryOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "Count",
+          "json": "Count",
+          "type": "int32"
+        },
+        {
+          "go": "Items",
+          "json": "Items",
+          "type": "list\u003cmap\u003cav\u003e\u003e"
+        },
+        {
+          "go": "LastEvaluatedKey",
+          "json": "LastEvaluatedKey",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ScannedCount",
+          "json": "ScannedCount",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.Replica": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.ReplicaAutoScalingDescription": {
+      "fields": [
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndexAutoScalingDescription\u003e"
+        },
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaProvisionedReadCapacityAutoScalingSettings",
+          "json": "ReplicaProvisionedReadCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ReplicaProvisionedWriteCapacityAutoScalingSettings",
+          "json": "ReplicaProvisionedWriteCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ReplicaStatus",
+          "json": "ReplicaStatus",
+          "type": "enum:dynamodb.ReplicaStatus"
+        }
+      ]
+    },
+    "dynamodb.ReplicaAutoScalingUpdate": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ReplicaGlobalSecondaryIndexUpdates",
+          "json": "ReplicaGlobalSecondaryIndexUpdates",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndexAutoScalingUpdate\u003e"
+        },
+        {
+          "go": "ReplicaProvisionedReadCapacityAutoScalingUpdate",
+          "json": "ReplicaProvisionedReadCapacityAutoScalingUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        }
+      ]
+    },
+    "dynamodb.ReplicaDescription": {
+      "fields": [
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndexDescription\u003e"
+        },
+        {
+          "go": "GlobalTableSettingsReplicationMode",
+          "json": "GlobalTableSettingsReplicationMode",
+          "type": "enum:dynamodb.GlobalTableSettingsReplicationMode"
+        },
+        {
+          "go": "KMSMasterKeyId",
+          "json": "KMSMasterKeyId",
+          "type": "string"
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughputOverride"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughputOverride"
+        },
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaArn",
+          "json": "ReplicaArn",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaInaccessibleDateTime",
+          "json": "ReplicaInaccessibleDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "ReplicaStatus",
+          "json": "ReplicaStatus",
+          "type": "enum:dynamodb.ReplicaStatus"
+        },
+        {
+          "go": "ReplicaStatusDescription",
+          "json": "ReplicaStatusDescription",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaStatusPercentProgress",
+          "json": "ReplicaStatusPercentProgress",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaTableClassSummary",
+          "json": "ReplicaTableClassSummary",
+          "type": "shape:dynamodb.TableClassSummary"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.TableWarmThroughputDescription"
+        }
+      ]
+    },
+    "dynamodb.ReplicaGlobalSecondaryIndex": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughputOverride"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughputOverride"
+        }
+      ]
+    },
+    "dynamodb.ReplicaGlobalSecondaryIndexAutoScalingDescription": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "IndexStatus",
+          "json": "IndexStatus",
+          "type": "enum:dynamodb.IndexStatus"
+        },
+        {
+          "go": "ProvisionedReadCapacityAutoScalingSettings",
+          "json": "ProvisionedReadCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ProvisionedWriteCapacityAutoScalingSettings",
+          "json": "ProvisionedWriteCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        }
+      ]
+    },
+    "dynamodb.ReplicaGlobalSecondaryIndexAutoScalingUpdate": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "ProvisionedReadCapacityAutoScalingUpdate",
+          "json": "ProvisionedReadCapacityAutoScalingUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        }
+      ]
+    },
+    "dynamodb.ReplicaGlobalSecondaryIndexDescription": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughputOverride"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughputOverride"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.GlobalSecondaryIndexWarmThroughputDescription"
+        }
+      ]
+    },
+    "dynamodb.ReplicaGlobalSecondaryIndexSettingsDescription": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "IndexStatus",
+          "json": "IndexStatus",
+          "type": "enum:dynamodb.IndexStatus"
+        },
+        {
+          "go": "ProvisionedReadCapacityAutoScalingSettings",
+          "json": "ProvisionedReadCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ProvisionedReadCapacityUnits",
+          "json": "ProvisionedReadCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ProvisionedWriteCapacityAutoScalingSettings",
+          "json": "ProvisionedWriteCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ProvisionedWriteCapacityUnits",
+          "json": "ProvisionedWriteCapacityUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.ReplicaGlobalSecondaryIndexSettingsUpdate": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ProvisionedReadCapacityAutoScalingSettingsUpdate",
+          "json": "ProvisionedReadCapacityAutoScalingSettingsUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        },
+        {
+          "go": "ProvisionedReadCapacityUnits",
+          "json": "ProvisionedReadCapacityUnits",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.ReplicaSettingsDescription": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ReplicaBillingModeSummary",
+          "json": "ReplicaBillingModeSummary",
+          "type": "shape:dynamodb.BillingModeSummary"
+        },
+        {
+          "go": "ReplicaGlobalSecondaryIndexSettings",
+          "json": "ReplicaGlobalSecondaryIndexSettings",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndexSettingsDescription\u003e"
+        },
+        {
+          "go": "ReplicaProvisionedReadCapacityAutoScalingSettings",
+          "json": "ReplicaProvisionedReadCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ReplicaProvisionedReadCapacityUnits",
+          "json": "ReplicaProvisionedReadCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ReplicaProvisionedWriteCapacityAutoScalingSettings",
+          "json": "ReplicaProvisionedWriteCapacityAutoScalingSettings",
+          "type": "shape:dynamodb.AutoScalingSettingsDescription"
+        },
+        {
+          "go": "ReplicaProvisionedWriteCapacityUnits",
+          "json": "ReplicaProvisionedWriteCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ReplicaStatus",
+          "json": "ReplicaStatus",
+          "type": "enum:dynamodb.ReplicaStatus"
+        },
+        {
+          "go": "ReplicaTableClassSummary",
+          "json": "ReplicaTableClassSummary",
+          "type": "shape:dynamodb.TableClassSummary"
+        }
+      ]
+    },
+    "dynamodb.ReplicaSettingsUpdate": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ReplicaGlobalSecondaryIndexSettingsUpdate",
+          "json": "ReplicaGlobalSecondaryIndexSettingsUpdate",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndexSettingsUpdate\u003e"
+        },
+        {
+          "go": "ReplicaProvisionedReadCapacityAutoScalingSettingsUpdate",
+          "json": "ReplicaProvisionedReadCapacityAutoScalingSettingsUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        },
+        {
+          "go": "ReplicaProvisionedReadCapacityUnits",
+          "json": "ReplicaProvisionedReadCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ReplicaTableClass",
+          "json": "ReplicaTableClass",
+          "type": "enum:dynamodb.TableClass"
+        }
+      ]
+    },
+    "dynamodb.ReplicaUpdate": {
+      "fields": [
+        {
+          "go": "Create",
+          "json": "Create",
+          "type": "shape:dynamodb.CreateReplicaAction"
+        },
+        {
+          "go": "Delete",
+          "json": "Delete",
+          "type": "shape:dynamodb.DeleteReplicaAction"
+        }
+      ]
+    },
+    "dynamodb.ReplicationGroupUpdate": {
+      "fields": [
+        {
+          "go": "Create",
+          "json": "Create",
+          "type": "shape:dynamodb.CreateReplicationGroupMemberAction"
+        },
+        {
+          "go": "Delete",
+          "json": "Delete",
+          "type": "shape:dynamodb.DeleteReplicationGroupMemberAction"
+        },
+        {
+          "go": "Disassociate",
+          "json": "Disassociate",
+          "type": "shape:dynamodb.DisassociateReplicationGroupMemberAction"
+        },
+        {
+          "go": "Update",
+          "json": "Update",
+          "type": "shape:dynamodb.UpdateReplicationGroupMemberAction"
+        }
+      ]
+    },
+    "dynamodb.RestoreSummary": {
+      "fields": [
+        {
+          "go": "RestoreDateTime",
+          "json": "RestoreDateTime",
+          "type": "timestamp",
+          "required": true
+        },
+        {
+          "go": "RestoreInProgress",
+          "json": "RestoreInProgress",
+          "type": "bool",
+          "required": true
+        },
+        {
+          "go": "SourceBackupArn",
+          "json": "SourceBackupArn",
+          "type": "string"
+        },
+        {
+          "go": "SourceTableArn",
+          "json": "SourceTableArn",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.RestoreTableFromBackupInput": {
+      "fields": [
+        {
+          "go": "BackupArn",
+          "json": "BackupArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TargetTableName",
+          "json": "TargetTableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "BillingModeOverride",
+          "json": "BillingModeOverride",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "GlobalSecondaryIndexOverride",
+          "json": "GlobalSecondaryIndexOverride",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndex\u003e"
+        },
+        {
+          "go": "LocalSecondaryIndexOverride",
+          "json": "LocalSecondaryIndexOverride",
+          "type": "list\u003cshape:dynamodb.LocalSecondaryIndex\u003e"
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "SSESpecificationOverride",
+          "json": "SSESpecificationOverride",
+          "type": "shape:dynamodb.SSESpecification"
+        },
+        {
+          "go": "VectorIndexOverride",
+          "json": "VectorIndexOverride",
+          "type": "list\u003cshape:dynamodb.VectorIndex\u003e"
+        }
+      ]
+    },
+    "dynamodb.RestoreTableFromBackupOutput": {
+      "fields": [
+        {
+          "go": "TableDescription",
+          "json": "TableDescription",
+          "type": "shape:dynamodb.TableDescription"
+        }
+      ]
+    },
+    "dynamodb.RestoreTableToPointInTimeInput": {
+      "fields": [
+        {
+          "go": "TargetTableName",
+          "json": "TargetTableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "BillingModeOverride",
+          "json": "BillingModeOverride",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "GlobalSecondaryIndexOverride",
+          "json": "GlobalSecondaryIndexOverride",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndex\u003e"
+        },
+        {
+          "go": "LocalSecondaryIndexOverride",
+          "json": "LocalSecondaryIndexOverride",
+          "type": "list\u003cshape:dynamodb.LocalSecondaryIndex\u003e"
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "RestoreDateTime",
+          "json": "RestoreDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "SSESpecificationOverride",
+          "json": "SSESpecificationOverride",
+          "type": "shape:dynamodb.SSESpecification"
+        },
+        {
+          "go": "SourceTableArn",
+          "json": "SourceTableArn",
+          "type": "string"
+        },
+        {
+          "go": "SourceTableName",
+          "json": "SourceTableName",
+          "type": "string"
+        },
+        {
+          "go": "UseLatestRestorableTime",
+          "json": "UseLatestRestorableTime",
+          "type": "bool"
+        },
+        {
+          "go": "VectorIndexOverride",
+          "json": "VectorIndexOverride",
+          "type": "list\u003cshape:dynamodb.VectorIndex\u003e"
+        }
+      ]
+    },
+    "dynamodb.RestoreTableToPointInTimeOutput": {
+      "fields": [
+        {
+          "go": "TableDescription",
+          "json": "TableDescription",
+          "type": "shape:dynamodb.TableDescription"
+        }
+      ]
+    },
+    "dynamodb.S3BucketSource": {
+      "fields": [
+        {
+          "go": "S3Bucket",
+          "json": "S3Bucket",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "S3BucketOwner",
+          "json": "S3BucketOwner",
+          "type": "string"
+        },
+        {
+          "go": "S3KeyPrefix",
+          "json": "S3KeyPrefix",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.SSEDescription": {
+      "fields": [
+        {
+          "go": "InaccessibleEncryptionDateTime",
+          "json": "InaccessibleEncryptionDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "KMSMasterKeyArn",
+          "json": "KMSMasterKeyArn",
+          "type": "string"
+        },
+        {
+          "go": "SSEType",
+          "json": "SSEType",
+          "type": "enum:dynamodb.SSEType"
+        },
+        {
+          "go": "Status",
+          "json": "Status",
+          "type": "enum:dynamodb.SSEStatus"
+        }
+      ]
+    },
+    "dynamodb.SSESpecification": {
+      "fields": [
+        {
+          "go": "Enabled",
+          "json": "Enabled",
+          "type": "bool"
+        },
+        {
+          "go": "KMSMasterKeyId",
+          "json": "KMSMasterKeyId",
+          "type": "string"
+        },
+        {
+          "go": "SSEType",
+          "json": "SSEType",
+          "type": "enum:dynamodb.SSEType"
+        }
+      ]
+    },
+    "dynamodb.ScanInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributesToGet",
+          "json": "AttributesToGet",
+          "type": "list\u003cstring\u003e"
+        },
+        {
+          "go": "ConditionalOperator",
+          "json": "ConditionalOperator",
+          "type": "enum:dynamodb.ConditionalOperator"
+        },
+        {
+          "go": "ConsistentRead",
+          "json": "ConsistentRead",
+          "type": "bool"
+        },
+        {
+          "go": "ExclusiveStartKey",
+          "json": "ExclusiveStartKey",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "FilterExpression",
+          "json": "FilterExpression",
+          "type": "string"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "ProjectionExpression",
+          "json": "ProjectionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ScanFilter",
+          "json": "ScanFilter",
+          "type": "map\u003cshape:dynamodb.Condition\u003e"
+        },
+        {
+          "go": "Segment",
+          "json": "Segment",
+          "type": "int32"
+        },
+        {
+          "go": "Select",
+          "json": "Select",
+          "type": "enum:dynamodb.Select"
+        },
+        {
+          "go": "TotalSegments",
+          "json": "TotalSegments",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.ScanOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "Count",
+          "json": "Count",
+          "type": "int32"
+        },
+        {
+          "go": "Items",
+          "json": "Items",
+          "type": "list\u003cmap\u003cav\u003e\u003e"
+        },
+        {
+          "go": "LastEvaluatedKey",
+          "json": "LastEvaluatedKey",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ScannedCount",
+          "json": "ScannedCount",
+          "type": "int32"
+        }
+      ]
+    },
+    "dynamodb.SearchSchemaElement": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "SearchSchemaElementType",
+          "json": "SearchSchemaElementType",
+          "type": "enum:dynamodb.SearchSchemaElementType",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.SourceTableDetails": {
+      "fields": [
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e",
+          "required": true
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput",
+          "required": true
+        },
+        {
+          "go": "TableCreationDateTime",
+          "json": "TableCreationDateTime",
+          "type": "timestamp",
+          "required": true
+        },
+        {
+          "go": "TableId",
+          "json": "TableId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "BillingMode",
+          "json": "BillingMode",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "ItemCount",
+          "json": "ItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        },
+        {
+          "go": "TableSizeBytes",
+          "json": "TableSizeBytes",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.SourceTableFeatureDetails": {
+      "fields": [
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndexInfo\u003e"
+        },
+        {
+          "go": "LocalSecondaryIndexes",
+          "json": "LocalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.LocalSecondaryIndexInfo\u003e"
+        },
+        {
+          "go": "SSEDescription",
+          "json": "SSEDescription",
+          "type": "shape:dynamodb.SSEDescription"
+        },
+        {
+          "go": "StreamDescription",
+          "json": "StreamDescription",
+          "type": "shape:dynamodb.StreamSpecification"
+        },
+        {
+          "go": "TimeToLiveDescription",
+          "json": "TimeToLiveDescription",
+          "type": "shape:dynamodb.TimeToLiveDescription"
+        },
+        {
+          "go": "VectorIndexes",
+          "json": "VectorIndexes",
+          "type": "list\u003cshape:dynamodb.VectorIndexInfo\u003e"
+        }
+      ]
+    },
+    "dynamodb.StreamSpecification": {
+      "fields": [
+        {
+          "go": "StreamEnabled",
+          "json": "StreamEnabled",
+          "type": "bool",
+          "required": true
+        },
+        {
+          "go": "StreamViewType",
+          "json": "StreamViewType",
+          "type": "enum:dynamodb.StreamViewType"
+        }
+      ]
+    },
+    "dynamodb.TableAutoScalingDescription": {
+      "fields": [
+        {
+          "go": "Replicas",
+          "json": "Replicas",
+          "type": "list\u003cshape:dynamodb.ReplicaAutoScalingDescription\u003e"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        },
+        {
+          "go": "TableStatus",
+          "json": "TableStatus",
+          "type": "enum:dynamodb.TableStatus"
+        }
+      ]
+    },
+    "dynamodb.TableClassSummary": {
+      "fields": [
+        {
+          "go": "LastUpdateDateTime",
+          "json": "LastUpdateDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "TableClass",
+          "json": "TableClass",
+          "type": "enum:dynamodb.TableClass"
+        }
+      ]
+    },
+    "dynamodb.TableCreationParameters": {
+      "fields": [
+        {
+          "go": "AttributeDefinitions",
+          "json": "AttributeDefinitions",
+          "type": "list\u003cshape:dynamodb.AttributeDefinition\u003e",
+          "required": true
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "BillingMode",
+          "json": "BillingMode",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndex\u003e"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "SSESpecification",
+          "json": "SSESpecification",
+          "type": "shape:dynamodb.SSESpecification"
+        },
+        {
+          "go": "VectorIndexes",
+          "json": "VectorIndexes",
+          "type": "list\u003cshape:dynamodb.VectorIndex\u003e"
+        }
+      ]
+    },
+    "dynamodb.TableDescription": {
+      "fields": [
+        {
+          "go": "ArchivalSummary",
+          "json": "ArchivalSummary",
+          "type": "shape:dynamodb.ArchivalSummary"
+        },
+        {
+          "go": "AttributeDefinitions",
+          "json": "AttributeDefinitions",
+          "type": "list\u003cshape:dynamodb.AttributeDefinition\u003e"
+        },
+        {
+          "go": "BillingModeSummary",
+          "json": "BillingModeSummary",
+          "type": "shape:dynamodb.BillingModeSummary"
+        },
+        {
+          "go": "CreationDateTime",
+          "json": "CreationDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "DeletionProtectionEnabled",
+          "json": "DeletionProtectionEnabled",
+          "type": "bool"
+        },
+        {
+          "go": "DisassociationProtectionEnabled",
+          "json": "DisassociationProtectionEnabled",
+          "type": "bool"
+        },
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndexDescription\u003e"
+        },
+        {
+          "go": "GlobalTableSettingsReplicationMode",
+          "json": "GlobalTableSettingsReplicationMode",
+          "type": "enum:dynamodb.GlobalTableSettingsReplicationMode"
+        },
+        {
+          "go": "GlobalTableVersion",
+          "json": "GlobalTableVersion",
+          "type": "string"
+        },
+        {
+          "go": "GlobalTableWitnesses",
+          "json": "GlobalTableWitnesses",
+          "type": "list\u003cshape:dynamodb.GlobalTableWitnessDescription\u003e"
+        },
+        {
+          "go": "ItemCount",
+          "json": "ItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:dynamodb.KeySchemaElement\u003e"
+        },
+        {
+          "go": "LatestStreamArn",
+          "json": "LatestStreamArn",
+          "type": "string"
+        },
+        {
+          "go": "LatestStreamLabel",
+          "json": "LatestStreamLabel",
+          "type": "string"
+        },
+        {
+          "go": "LocalSecondaryIndexes",
+          "json": "LocalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.LocalSecondaryIndexDescription\u003e"
+        },
+        {
+          "go": "MultiRegionConsistency",
+          "json": "MultiRegionConsistency",
+          "type": "enum:dynamodb.MultiRegionConsistency"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughputDescription"
+        },
+        {
+          "go": "Replicas",
+          "json": "Replicas",
+          "type": "list\u003cshape:dynamodb.ReplicaDescription\u003e"
+        },
+        {
+          "go": "RestoreSummary",
+          "json": "RestoreSummary",
+          "type": "shape:dynamodb.RestoreSummary"
+        },
+        {
+          "go": "SSEDescription",
+          "json": "SSEDescription",
+          "type": "shape:dynamodb.SSEDescription"
+        },
+        {
+          "go": "StreamSpecification",
+          "json": "StreamSpecification",
+          "type": "shape:dynamodb.StreamSpecification"
+        },
+        {
+          "go": "TableArn",
+          "json": "TableArn",
+          "type": "string"
+        },
+        {
+          "go": "TableClassSummary",
+          "json": "TableClassSummary",
+          "type": "shape:dynamodb.TableClassSummary"
+        },
+        {
+          "go": "TableId",
+          "json": "TableId",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        },
+        {
+          "go": "TableSizeBytes",
+          "json": "TableSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "TableStatus",
+          "json": "TableStatus",
+          "type": "enum:dynamodb.TableStatus"
+        },
+        {
+          "go": "VectorIndexes",
+          "json": "VectorIndexes",
+          "type": "list\u003cshape:dynamodb.VectorIndexDescription\u003e"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.TableWarmThroughputDescription"
+        }
+      ]
+    },
+    "dynamodb.TableWarmThroughputDescription": {
+      "fields": [
+        {
+          "go": "ReadUnitsPerSecond",
+          "json": "ReadUnitsPerSecond",
+          "type": "int64"
+        },
+        {
+          "go": "Status",
+          "json": "Status",
+          "type": "enum:dynamodb.TableStatus"
+        },
+        {
+          "go": "WriteUnitsPerSecond",
+          "json": "WriteUnitsPerSecond",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.Tag": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Value",
+          "json": "Value",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.TagResourceInput": {
+      "fields": [
+        {
+          "go": "ResourceArn",
+          "json": "ResourceArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Tags",
+          "json": "Tags",
+          "type": "list\u003cshape:dynamodb.Tag\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.TagResourceOutput": {
+      "fields": []
+    },
+    "dynamodb.TimeToLiveDescription": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string"
+        },
+        {
+          "go": "TimeToLiveStatus",
+          "json": "TimeToLiveStatus",
+          "type": "enum:dynamodb.TimeToLiveStatus"
+        }
+      ]
+    },
+    "dynamodb.TimeToLiveSpecification": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Enabled",
+          "json": "Enabled",
+          "type": "bool",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.TransactGetItem": {
+      "fields": [
+        {
+          "go": "Get",
+          "json": "Get",
+          "type": "shape:dynamodb.Get",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.TransactGetItemsInput": {
+      "fields": [
+        {
+          "go": "TransactItems",
+          "json": "TransactItems",
+          "type": "list\u003cshape:dynamodb.TransactGetItem\u003e",
+          "required": true
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        }
+      ]
+    },
+    "dynamodb.TransactGetItemsOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "list\u003cshape:dynamodb.ConsumedCapacity\u003e"
+        },
+        {
+          "go": "Responses",
+          "json": "Responses",
+          "type": "list\u003cshape:dynamodb.ItemResponse\u003e"
+        }
+      ]
+    },
+    "dynamodb.TransactWriteItem": {
+      "fields": [
+        {
+          "go": "ConditionCheck",
+          "json": "ConditionCheck",
+          "type": "shape:dynamodb.ConditionCheck"
+        },
+        {
+          "go": "Delete",
+          "json": "Delete",
+          "type": "shape:dynamodb.Delete"
+        },
+        {
+          "go": "Put",
+          "json": "Put",
+          "type": "shape:dynamodb.Put"
+        },
+        {
+          "go": "Update",
+          "json": "Update",
+          "type": "shape:dynamodb.Update"
+        }
+      ]
+    },
+    "dynamodb.TransactWriteItemsInput": {
+      "fields": [
+        {
+          "go": "TransactItems",
+          "json": "TransactItems",
+          "type": "list\u003cshape:dynamodb.TransactWriteItem\u003e",
+          "required": true
+        },
+        {
+          "go": "ClientRequestToken",
+          "json": "ClientRequestToken",
+          "type": "string"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ReturnItemCollectionMetrics",
+          "json": "ReturnItemCollectionMetrics",
+          "type": "enum:dynamodb.ReturnItemCollectionMetrics"
+        }
+      ]
+    },
+    "dynamodb.TransactWriteItemsOutput": {
+      "fields": [
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "list\u003cshape:dynamodb.ConsumedCapacity\u003e"
+        },
+        {
+          "go": "ItemCollectionMetrics",
+          "json": "ItemCollectionMetrics",
+          "type": "map\u003clist\u003cshape:dynamodb.ItemCollectionMetrics\u003e\u003e"
+        }
+      ]
+    },
+    "dynamodb.UntagResourceInput": {
+      "fields": [
+        {
+          "go": "ResourceArn",
+          "json": "ResourceArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TagKeys",
+          "json": "TagKeys",
+          "type": "list\u003cstring\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.UntagResourceOutput": {
+      "fields": []
+    },
+    "dynamodb.Update": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "UpdateExpression",
+          "json": "UpdateExpression",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        }
+      ]
+    },
+    "dynamodb.UpdateContinuousBackupsInput": {
+      "fields": [
+        {
+          "go": "PointInTimeRecoverySpecification",
+          "json": "PointInTimeRecoverySpecification",
+          "type": "shape:dynamodb.PointInTimeRecoverySpecification",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.UpdateContinuousBackupsOutput": {
+      "fields": [
+        {
+          "go": "ContinuousBackupsDescription",
+          "json": "ContinuousBackupsDescription",
+          "type": "shape:dynamodb.ContinuousBackupsDescription"
+        }
+      ]
+    },
+    "dynamodb.UpdateContributorInsightsInput": {
+      "fields": [
+        {
+          "go": "ContributorInsightsAction",
+          "json": "ContributorInsightsAction",
+          "type": "enum:dynamodb.ContributorInsightsAction",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ContributorInsightsMode",
+          "json": "ContributorInsightsMode",
+          "type": "enum:dynamodb.ContributorInsightsMode"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.UpdateContributorInsightsOutput": {
+      "fields": [
+        {
+          "go": "ContributorInsightsMode",
+          "json": "ContributorInsightsMode",
+          "type": "enum:dynamodb.ContributorInsightsMode"
+        },
+        {
+          "go": "ContributorInsightsStatus",
+          "json": "ContributorInsightsStatus",
+          "type": "enum:dynamodb.ContributorInsightsStatus"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.UpdateGlobalSecondaryIndexAction": {
+      "fields": [
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.WarmThroughput"
+        }
+      ]
+    },
+    "dynamodb.UpdateGlobalTableInput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ReplicaUpdates",
+          "json": "ReplicaUpdates",
+          "type": "list\u003cshape:dynamodb.ReplicaUpdate\u003e",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.UpdateGlobalTableOutput": {
+      "fields": [
+        {
+          "go": "GlobalTableDescription",
+          "json": "GlobalTableDescription",
+          "type": "shape:dynamodb.GlobalTableDescription"
+        }
+      ]
+    },
+    "dynamodb.UpdateGlobalTableSettingsInput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "GlobalTableBillingMode",
+          "json": "GlobalTableBillingMode",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "GlobalTableGlobalSecondaryIndexSettingsUpdate",
+          "json": "GlobalTableGlobalSecondaryIndexSettingsUpdate",
+          "type": "list\u003cshape:dynamodb.GlobalTableGlobalSecondaryIndexSettingsUpdate\u003e"
+        },
+        {
+          "go": "GlobalTableProvisionedWriteCapacityAutoScalingSettingsUpdate",
+          "json": "GlobalTableProvisionedWriteCapacityAutoScalingSettingsUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        },
+        {
+          "go": "GlobalTableProvisionedWriteCapacityUnits",
+          "json": "GlobalTableProvisionedWriteCapacityUnits",
+          "type": "int64"
+        },
+        {
+          "go": "ReplicaSettingsUpdate",
+          "json": "ReplicaSettingsUpdate",
+          "type": "list\u003cshape:dynamodb.ReplicaSettingsUpdate\u003e"
+        }
+      ]
+    },
+    "dynamodb.UpdateGlobalTableSettingsOutput": {
+      "fields": [
+        {
+          "go": "GlobalTableName",
+          "json": "GlobalTableName",
+          "type": "string"
+        },
+        {
+          "go": "ReplicaSettings",
+          "json": "ReplicaSettings",
+          "type": "list\u003cshape:dynamodb.ReplicaSettingsDescription\u003e"
+        }
+      ]
+    },
+    "dynamodb.UpdateItemInput": {
+      "fields": [
+        {
+          "go": "Key",
+          "json": "Key",
+          "type": "map\u003cav\u003e",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributeUpdates",
+          "json": "AttributeUpdates",
+          "type": "map\u003cshape:dynamodb.AttributeValueUpdate\u003e"
+        },
+        {
+          "go": "ConditionExpression",
+          "json": "ConditionExpression",
+          "type": "string"
+        },
+        {
+          "go": "ConditionalOperator",
+          "json": "ConditionalOperator",
+          "type": "enum:dynamodb.ConditionalOperator"
+        },
+        {
+          "go": "Expected",
+          "json": "Expected",
+          "type": "map\u003cshape:dynamodb.ExpectedAttributeValue\u003e"
+        },
+        {
+          "go": "ExpressionAttributeNames",
+          "json": "ExpressionAttributeNames",
+          "type": "map\u003cstring\u003e"
+        },
+        {
+          "go": "ExpressionAttributeValues",
+          "json": "ExpressionAttributeValues",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ReturnConsumedCapacity",
+          "json": "ReturnConsumedCapacity",
+          "type": "enum:dynamodb.ReturnConsumedCapacity"
+        },
+        {
+          "go": "ReturnItemCollectionMetrics",
+          "json": "ReturnItemCollectionMetrics",
+          "type": "enum:dynamodb.ReturnItemCollectionMetrics"
+        },
+        {
+          "go": "ReturnValues",
+          "json": "ReturnValues",
+          "type": "enum:dynamodb.ReturnValue"
+        },
+        {
+          "go": "ReturnValuesOnConditionCheckFailure",
+          "json": "ReturnValuesOnConditionCheckFailure",
+          "type": "enum:dynamodb.ReturnValuesOnConditionCheckFailure"
+        },
+        {
+          "go": "UpdateExpression",
+          "json": "UpdateExpression",
+          "type": "string"
+        }
+      ]
+    },
+    "dynamodb.UpdateItemOutput": {
+      "fields": [
+        {
+          "go": "Attributes",
+          "json": "Attributes",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "ConsumedCapacity",
+          "json": "ConsumedCapacity",
+          "type": "shape:dynamodb.ConsumedCapacity"
+        },
+        {
+          "go": "ItemCollectionMetrics",
+          "json": "ItemCollectionMetrics",
+          "type": "shape:dynamodb.ItemCollectionMetrics"
+        }
+      ]
+    },
+    "dynamodb.UpdateKinesisStreamingConfiguration": {
+      "fields": [
+        {
+          "go": "ApproximateCreationDateTimePrecision",
+          "json": "ApproximateCreationDateTimePrecision",
+          "type": "enum:dynamodb.ApproximateCreationDateTimePrecision"
+        }
+      ]
+    },
+    "dynamodb.UpdateKinesisStreamingDestinationInput": {
+      "fields": [
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "UpdateKinesisStreamingConfiguration",
+          "json": "UpdateKinesisStreamingConfiguration",
+          "type": "shape:dynamodb.UpdateKinesisStreamingConfiguration"
+        }
+      ]
+    },
+    "dynamodb.UpdateKinesisStreamingDestinationOutput": {
+      "fields": [
+        {
+          "go": "DestinationStatus",
+          "json": "DestinationStatus",
+          "type": "enum:dynamodb.DestinationStatus"
+        },
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        },
+        {
+          "go": "UpdateKinesisStreamingConfiguration",
+          "json": "UpdateKinesisStreamingConfiguration",
+          "type": "shape:dynamodb.UpdateKinesisStreamingConfiguration"
+        }
+      ]
+    },
+    "dynamodb.UpdateReplicationGroupMemberAction": {
+      "fields": [
+        {
+          "go": "RegionName",
+          "json": "RegionName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "GlobalSecondaryIndexes",
+          "json": "GlobalSecondaryIndexes",
+          "type": "list\u003cshape:dynamodb.ReplicaGlobalSecondaryIndex\u003e"
+        },
+        {
+          "go": "KMSMasterKeyId",
+          "json": "KMSMasterKeyId",
+          "type": "string"
+        },
+        {
+          "go": "OnDemandThroughputOverride",
+          "json": "OnDemandThroughputOverride",
+          "type": "shape:dynamodb.OnDemandThroughputOverride"
+        },
+        {
+          "go": "ProvisionedThroughputOverride",
+          "json": "ProvisionedThroughputOverride",
+          "type": "shape:dynamodb.ProvisionedThroughputOverride"
+        },
+        {
+          "go": "TableClassOverride",
+          "json": "TableClassOverride",
+          "type": "enum:dynamodb.TableClass"
+        }
+      ]
+    },
+    "dynamodb.UpdateTableInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "AttributeDefinitions",
+          "json": "AttributeDefinitions",
+          "type": "list\u003cshape:dynamodb.AttributeDefinition\u003e"
+        },
+        {
+          "go": "BillingMode",
+          "json": "BillingMode",
+          "type": "enum:dynamodb.BillingMode"
+        },
+        {
+          "go": "DeletionProtectionEnabled",
+          "json": "DeletionProtectionEnabled",
+          "type": "bool"
+        },
+        {
+          "go": "DisassociationProtectionEnabled",
+          "json": "DisassociationProtectionEnabled",
+          "type": "bool"
+        },
+        {
+          "go": "GlobalSecondaryIndexUpdates",
+          "json": "GlobalSecondaryIndexUpdates",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndexUpdate\u003e"
+        },
+        {
+          "go": "GlobalTableSettingsReplicationMode",
+          "json": "GlobalTableSettingsReplicationMode",
+          "type": "enum:dynamodb.GlobalTableSettingsReplicationMode"
+        },
+        {
+          "go": "GlobalTableWitnessUpdates",
+          "json": "GlobalTableWitnessUpdates",
+          "type": "list\u003cshape:dynamodb.GlobalTableWitnessGroupUpdate\u003e"
+        },
+        {
+          "go": "MultiRegionConsistency",
+          "json": "MultiRegionConsistency",
+          "type": "enum:dynamodb.MultiRegionConsistency"
+        },
+        {
+          "go": "OnDemandThroughput",
+          "json": "OnDemandThroughput",
+          "type": "shape:dynamodb.OnDemandThroughput"
+        },
+        {
+          "go": "ProvisionedThroughput",
+          "json": "ProvisionedThroughput",
+          "type": "shape:dynamodb.ProvisionedThroughput"
+        },
+        {
+          "go": "ReplicaUpdates",
+          "json": "ReplicaUpdates",
+          "type": "list\u003cshape:dynamodb.ReplicationGroupUpdate\u003e"
+        },
+        {
+          "go": "SSESpecification",
+          "json": "SSESpecification",
+          "type": "shape:dynamodb.SSESpecification"
+        },
+        {
+          "go": "StreamSpecification",
+          "json": "StreamSpecification",
+          "type": "shape:dynamodb.StreamSpecification"
+        },
+        {
+          "go": "TableClass",
+          "json": "TableClass",
+          "type": "enum:dynamodb.TableClass"
+        },
+        {
+          "go": "VectorIndexUpdates",
+          "json": "VectorIndexUpdates",
+          "type": "list\u003cshape:dynamodb.VectorIndexUpdate\u003e"
+        },
+        {
+          "go": "WarmThroughput",
+          "json": "WarmThroughput",
+          "type": "shape:dynamodb.WarmThroughput"
+        }
+      ]
+    },
+    "dynamodb.UpdateTableOutput": {
+      "fields": [
+        {
+          "go": "TableDescription",
+          "json": "TableDescription",
+          "type": "shape:dynamodb.TableDescription"
+        }
+      ]
+    },
+    "dynamodb.UpdateTableReplicaAutoScalingInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "GlobalSecondaryIndexUpdates",
+          "json": "GlobalSecondaryIndexUpdates",
+          "type": "list\u003cshape:dynamodb.GlobalSecondaryIndexAutoScalingUpdate\u003e"
+        },
+        {
+          "go": "ProvisionedWriteCapacityAutoScalingUpdate",
+          "json": "ProvisionedWriteCapacityAutoScalingUpdate",
+          "type": "shape:dynamodb.AutoScalingSettingsUpdate"
+        },
+        {
+          "go": "ReplicaUpdates",
+          "json": "ReplicaUpdates",
+          "type": "list\u003cshape:dynamodb.ReplicaAutoScalingUpdate\u003e"
+        }
+      ]
+    },
+    "dynamodb.UpdateTableReplicaAutoScalingOutput": {
+      "fields": [
+        {
+          "go": "TableAutoScalingDescription",
+          "json": "TableAutoScalingDescription",
+          "type": "shape:dynamodb.TableAutoScalingDescription"
+        }
+      ]
+    },
+    "dynamodb.UpdateTimeToLiveInput": {
+      "fields": [
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "TimeToLiveSpecification",
+          "json": "TimeToLiveSpecification",
+          "type": "shape:dynamodb.TimeToLiveSpecification",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.UpdateTimeToLiveOutput": {
+      "fields": [
+        {
+          "go": "TimeToLiveSpecification",
+          "json": "TimeToLiveSpecification",
+          "type": "shape:dynamodb.TimeToLiveSpecification"
+        }
+      ]
+    },
+    "dynamodb.VectorAttributeDefinition": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    "dynamodb.VectorCapacity": {
+      "fields": [
+        {
+          "go": "VectorSearchRequestBytes",
+          "json": "VectorSearchRequestBytes",
+          "type": "float64"
+        },
+        {
+          "go": "VectorWriteRequestBytes",
+          "json": "VectorWriteRequestBytes",
+          "type": "float64"
+        }
+      ]
+    },
+    "dynamodb.VectorIndex": {
+      "fields": [
+        {
+          "go": "Dimensions",
+          "json": "Dimensions",
+          "type": "int64",
+          "required": true
+        },
+        {
+          "go": "DistanceFunction",
+          "json": "DistanceFunction",
+          "type": "enum:dynamodb.VectorDistanceFunction",
+          "required": true
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection",
+          "required": true
+        },
+        {
+          "go": "VectorAttribute",
+          "json": "VectorAttribute",
+          "type": "shape:dynamodb.VectorAttributeDefinition",
+          "required": true
+        },
+        {
+          "go": "SearchSchema",
+          "json": "SearchSchema",
+          "type": "list\u003cshape:dynamodb.SearchSchemaElement\u003e"
+        }
+      ]
+    },
+    "dynamodb.VectorIndexDescription": {
+      "fields": [
+        {
+          "go": "Backfilling",
+          "json": "Backfilling",
+          "type": "bool"
+        },
+        {
+          "go": "Dimensions",
+          "json": "Dimensions",
+          "type": "int64"
+        },
+        {
+          "go": "DistanceFunction",
+          "json": "DistanceFunction",
+          "type": "enum:dynamodb.VectorDistanceFunction"
+        },
+        {
+          "go": "IndexArn",
+          "json": "IndexArn",
+          "type": "string"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "IndexSizeBytes",
+          "json": "IndexSizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "IndexStatus",
+          "json": "IndexStatus",
+          "type": "enum:dynamodb.IndexStatus"
+        },
+        {
+          "go": "ItemCount",
+          "json": "ItemCount",
+          "type": "int64"
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection"
+        },
+        {
+          "go": "SearchSchema",
+          "json": "SearchSchema",
+          "type": "list\u003cshape:dynamodb.SearchSchemaElement\u003e"
+        },
+        {
+          "go": "VectorAttribute",
+          "json": "VectorAttribute",
+          "type": "shape:dynamodb.VectorAttributeDefinition"
+        }
+      ]
+    },
+    "dynamodb.VectorIndexInfo": {
+      "fields": [
+        {
+          "go": "Dimensions",
+          "json": "Dimensions",
+          "type": "int64"
+        },
+        {
+          "go": "DistanceFunction",
+          "json": "DistanceFunction",
+          "type": "enum:dynamodb.VectorDistanceFunction"
+        },
+        {
+          "go": "IndexName",
+          "json": "IndexName",
+          "type": "string"
+        },
+        {
+          "go": "Projection",
+          "json": "Projection",
+          "type": "shape:dynamodb.Projection"
+        },
+        {
+          "go": "SearchSchema",
+          "json": "SearchSchema",
+          "type": "list\u003cshape:dynamodb.SearchSchemaElement\u003e"
+        },
+        {
+          "go": "VectorAttribute",
+          "json": "VectorAttribute",
+          "type": "shape:dynamodb.VectorAttributeDefinition"
+        }
+      ]
+    },
+    "dynamodb.VectorIndexUpdate": {
+      "fields": [
+        {
+          "go": "Create",
+          "json": "Create",
+          "type": "shape:dynamodb.CreateVectorIndexAction"
+        },
+        {
+          "go": "Delete",
+          "json": "Delete",
+          "type": "shape:dynamodb.DeleteVectorIndexAction"
+        }
+      ]
+    },
+    "dynamodb.WarmThroughput": {
+      "fields": [
+        {
+          "go": "ReadUnitsPerSecond",
+          "json": "ReadUnitsPerSecond",
+          "type": "int64"
+        },
+        {
+          "go": "WriteUnitsPerSecond",
+          "json": "WriteUnitsPerSecond",
+          "type": "int64"
+        }
+      ]
+    },
+    "dynamodb.WriteRequest": {
+      "fields": [
+        {
+          "go": "DeleteRequest",
+          "json": "DeleteRequest",
+          "type": "shape:dynamodb.DeleteRequest"
+        },
+        {
+          "go": "PutRequest",
+          "json": "PutRequest",
+          "type": "shape:dynamodb.PutRequest"
+        }
+      ]
+    },
+    "streams.DescribeStreamInput": {
+      "fields": [
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ExclusiveStartShardId",
+          "json": "ExclusiveStartShardId",
+          "type": "string"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "ShardFilter",
+          "json": "ShardFilter",
+          "type": "shape:streams.ShardFilter"
+        }
+      ]
+    },
+    "streams.DescribeStreamOutput": {
+      "fields": [
+        {
+          "go": "StreamDescription",
+          "json": "StreamDescription",
+          "type": "shape:streams.StreamDescription"
+        }
+      ]
+    },
+    "streams.GetRecordsInput": {
+      "fields": [
+        {
+          "go": "ShardIterator",
+          "json": "ShardIterator",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        }
+      ]
+    },
+    "streams.GetRecordsOutput": {
+      "fields": [
+        {
+          "go": "NextShardIterator",
+          "json": "NextShardIterator",
+          "type": "string"
+        },
+        {
+          "go": "Records",
+          "json": "Records",
+          "type": "list\u003cshape:streams.Record\u003e"
+        }
+      ]
+    },
+    "streams.GetShardIteratorInput": {
+      "fields": [
+        {
+          "go": "ShardId",
+          "json": "ShardId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "ShardIteratorType",
+          "json": "ShardIteratorType",
+          "type": "enum:streams.ShardIteratorType",
+          "required": true
+        },
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "SequenceNumber",
+          "json": "SequenceNumber",
+          "type": "string"
+        },
+        {
+          "go": "Timestamp",
+          "json": "Timestamp",
+          "type": "timestamp"
+        }
+      ]
+    },
+    "streams.GetShardIteratorOutput": {
+      "fields": [
+        {
+          "go": "ShardIterator",
+          "json": "ShardIterator",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.Identity": {
+      "fields": [
+        {
+          "go": "PrincipalId",
+          "json": "PrincipalId",
+          "type": "string"
+        },
+        {
+          "go": "Type",
+          "json": "Type",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.KeySchemaElement": {
+      "fields": [
+        {
+          "go": "AttributeName",
+          "json": "AttributeName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "go": "KeyType",
+          "json": "KeyType",
+          "type": "enum:streams.KeyType",
+          "required": true
+        }
+      ]
+    },
+    "streams.ListStreamsInput": {
+      "fields": [
+        {
+          "go": "ExclusiveStartStreamArn",
+          "json": "ExclusiveStartStreamArn",
+          "type": "string"
+        },
+        {
+          "go": "Limit",
+          "json": "Limit",
+          "type": "int32"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.ListStreamsOutput": {
+      "fields": [
+        {
+          "go": "LastEvaluatedStreamArn",
+          "json": "LastEvaluatedStreamArn",
+          "type": "string"
+        },
+        {
+          "go": "Streams",
+          "json": "Streams",
+          "type": "list\u003cshape:streams.Stream\u003e"
+        }
+      ]
+    },
+    "streams.Record": {
+      "fields": [
+        {
+          "go": "AwsRegion",
+          "json": "awsRegion",
+          "type": "string"
+        },
+        {
+          "go": "Dynamodb",
+          "json": "dynamodb",
+          "type": "shape:streams.StreamRecord"
+        },
+        {
+          "go": "EventID",
+          "json": "eventID",
+          "type": "string"
+        },
+        {
+          "go": "EventName",
+          "json": "eventName",
+          "type": "enum:streams.OperationType"
+        },
+        {
+          "go": "EventSource",
+          "json": "eventSource",
+          "type": "string"
+        },
+        {
+          "go": "EventVersion",
+          "json": "eventVersion",
+          "type": "string"
+        },
+        {
+          "go": "UserIdentity",
+          "json": "userIdentity",
+          "type": "shape:streams.Identity"
+        }
+      ]
+    },
+    "streams.SequenceNumberRange": {
+      "fields": [
+        {
+          "go": "EndingSequenceNumber",
+          "json": "EndingSequenceNumber",
+          "type": "string"
+        },
+        {
+          "go": "StartingSequenceNumber",
+          "json": "StartingSequenceNumber",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.Shard": {
+      "fields": [
+        {
+          "go": "ParentShardId",
+          "json": "ParentShardId",
+          "type": "string"
+        },
+        {
+          "go": "SequenceNumberRange",
+          "json": "SequenceNumberRange",
+          "type": "shape:streams.SequenceNumberRange"
+        },
+        {
+          "go": "ShardId",
+          "json": "ShardId",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.ShardFilter": {
+      "fields": [
+        {
+          "go": "ShardId",
+          "json": "ShardId",
+          "type": "string"
+        },
+        {
+          "go": "Type",
+          "json": "Type",
+          "type": "enum:streams.ShardFilterType"
+        }
+      ]
+    },
+    "streams.Stream": {
+      "fields": [
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string"
+        },
+        {
+          "go": "StreamLabel",
+          "json": "StreamLabel",
+          "type": "string"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.StreamDescription": {
+      "fields": [
+        {
+          "go": "CreationRequestDateTime",
+          "json": "CreationRequestDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "KeySchema",
+          "json": "KeySchema",
+          "type": "list\u003cshape:streams.KeySchemaElement\u003e"
+        },
+        {
+          "go": "LastEvaluatedShardId",
+          "json": "LastEvaluatedShardId",
+          "type": "string"
+        },
+        {
+          "go": "Shards",
+          "json": "Shards",
+          "type": "list\u003cshape:streams.Shard\u003e"
+        },
+        {
+          "go": "StreamArn",
+          "json": "StreamArn",
+          "type": "string"
+        },
+        {
+          "go": "StreamLabel",
+          "json": "StreamLabel",
+          "type": "string"
+        },
+        {
+          "go": "StreamStatus",
+          "json": "StreamStatus",
+          "type": "enum:streams.StreamStatus"
+        },
+        {
+          "go": "StreamViewType",
+          "json": "StreamViewType",
+          "type": "enum:streams.StreamViewType"
+        },
+        {
+          "go": "TableName",
+          "json": "TableName",
+          "type": "string"
+        }
+      ]
+    },
+    "streams.StreamRecord": {
+      "fields": [
+        {
+          "go": "ApproximateCreationDateTime",
+          "json": "ApproximateCreationDateTime",
+          "type": "timestamp"
+        },
+        {
+          "go": "Keys",
+          "json": "Keys",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "NewImage",
+          "json": "NewImage",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "OldImage",
+          "json": "OldImage",
+          "type": "map\u003cav\u003e"
+        },
+        {
+          "go": "SequenceNumber",
+          "json": "SequenceNumber",
+          "type": "string"
+        },
+        {
+          "go": "SizeBytes",
+          "json": "SizeBytes",
+          "type": "int64"
+        },
+        {
+          "go": "StreamViewType",
+          "json": "StreamViewType",
+          "type": "enum:streams.StreamViewType"
+        }
+      ]
+    }
+  },
+  "enums": {
+    "dynamodb.ApproximateCreationDateTimePrecision": [
+      "MILLISECOND",
+      "MICROSECOND"
+    ],
+    "dynamodb.AttributeAction": [
+      "ADD",
+      "PUT",
+      "DELETE"
+    ],
+    "dynamodb.BackupStatus": [
+      "CREATING",
+      "DELETED",
+      "AVAILABLE"
+    ],
+    "dynamodb.BackupType": [
+      "USER",
+      "SYSTEM",
+      "AWS_BACKUP"
+    ],
+    "dynamodb.BackupTypeFilter": [
+      "USER",
+      "SYSTEM",
+      "AWS_BACKUP",
+      "ALL"
+    ],
+    "dynamodb.BatchStatementErrorCodeEnum": [
+      "ConditionalCheckFailed",
+      "ItemCollectionSizeLimitExceeded",
+      "RequestLimitExceeded",
+      "ValidationError",
+      "ProvisionedThroughputExceeded",
+      "TransactionConflict",
+      "ThrottlingError",
+      "InternalServerError",
+      "ResourceNotFound",
+      "AccessDenied",
+      "DuplicateItem"
+    ],
+    "dynamodb.BillingMode": [
+      "PROVISIONED",
+      "PAY_PER_REQUEST"
+    ],
+    "dynamodb.ComparisonOperator": [
+      "EQ",
+      "NE",
+      "IN",
+      "LE",
+      "LT",
+      "GE",
+      "GT",
+      "BETWEEN",
+      "NOT_NULL",
+      "NULL",
+      "CONTAINS",
+      "NOT_CONTAINS",
+      "BEGINS_WITH"
+    ],
+    "dynamodb.ConditionalOperator": [
+      "AND",
+      "OR"
+    ],
+    "dynamodb.ContinuousBackupsStatus": [
+      "ENABLED",
+      "DISABLED"
+    ],
+    "dynamodb.ContributorInsightsAction": [
+      "ENABLE",
+      "DISABLE"
+    ],
+    "dynamodb.ContributorInsightsMode": [
+      "ACCESSED_AND_THROTTLED_KEYS",
+      "THROTTLED_KEYS"
+    ],
+    "dynamodb.ContributorInsightsStatus": [
+      "ENABLING",
+      "ENABLED",
+      "DISABLING",
+      "DISABLED",
+      "FAILED"
+    ],
+    "dynamodb.DestinationStatus": [
+      "ENABLING",
+      "ACTIVE",
+      "DISABLING",
+      "DISABLED",
+      "ENABLE_FAILED",
+      "UPDATING"
+    ],
+    "dynamodb.DisassociationMode": [
+      "WAIT_FOR_REPLICATION"
+    ],
+    "dynamodb.ExportFormat": [
+      "DYNAMODB_JSON",
+      "ION"
+    ],
+    "dynamodb.ExportStatus": [
+      "IN_PROGRESS",
+      "COMPLETED",
+      "FAILED"
+    ],
+    "dynamodb.ExportType": [
+      "FULL_EXPORT",
+      "INCREMENTAL_EXPORT"
+    ],
+    "dynamodb.ExportViewType": [
+      "NEW_IMAGE",
+      "NEW_AND_OLD_IMAGES"
+    ],
+    "dynamodb.GlobalTableSettingsReplicationMode": [
+      "ENABLED",
+      "DISABLED",
+      "ENABLED_WITH_OVERRIDES"
+    ],
+    "dynamodb.GlobalTableStatus": [
+      "CREATING",
+      "ACTIVE",
+      "DELETING",
+      "UPDATING"
+    ],
+    "dynamodb.ImportStatus": [
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLING",
+      "CANCELLED",
+      "FAILED"
+    ],
+    "dynamodb.IndexStatus": [
+      "CREATING",
+      "UPDATING",
+      "DELETING",
+      "ACTIVE"
+    ],
+    "dynamodb.InputCompressionType": [
+      "GZIP",
+      "ZSTD",
+      "NONE"
+    ],
+    "dynamodb.InputFormat": [
+      "DYNAMODB_JSON",
+      "ION",
+      "CSV"
+    ],
+    "dynamodb.KeyType": [
+      "HASH",
+      "RANGE"
+    ],
+    "dynamodb.MultiRegionConsistency": [
+      "EVENTUAL",
+      "STRONG"
+    ],
+    "dynamodb.PointInTimeRecoveryStatus": [
+      "ENABLED",
+      "DISABLED"
+    ],
+    "dynamodb.ProjectionType": [
+      "ALL",
+      "KEYS_ONLY",
+      "INCLUDE"
+    ],
+    "dynamodb.ReplicaStatus": [
+      "CREATING",
+      "CREATION_FAILED",
+      "UPDATING",
+      "DELETING",
+      "ACTIVE",
+      "REGION_DISABLED",
+      "INACCESSIBLE_ENCRYPTION_CREDENTIALS",
+      "ARCHIVING",
+      "ARCHIVED",
+      "REPLICATION_NOT_AUTHORIZED"
+    ],
+    "dynamodb.ReturnConsumedCapacity": [
+      "INDEXES",
+      "TOTAL",
+      "NONE"
+    ],
+    "dynamodb.ReturnItemCollectionMetrics": [
+      "SIZE",
+      "NONE"
+    ],
+    "dynamodb.ReturnValue": [
+      "NONE",
+      "ALL_OLD",
+      "UPDATED_OLD",
+      "ALL_NEW",
+      "UPDATED_NEW"
+    ],
+    "dynamodb.ReturnValuesOnConditionCheckFailure": [
+      "ALL_OLD",
+      "NONE"
+    ],
+    "dynamodb.S3SseAlgorithm": [
+      "AES256",
+      "KMS"
+    ],
+    "dynamodb.SSEStatus": [
+      "ENABLING",
+      "ENABLED",
+      "DISABLING",
+      "DISABLED",
+      "UPDATING"
+    ],
+    "dynamodb.SSEType": [
+      "AES256",
+      "KMS"
+    ],
+    "dynamodb.ScalarAttributeType": [
+      "S",
+      "N",
+      "B"
+    ],
+    "dynamodb.SearchSchemaElementType": [
+      "HASH",
+      "INLINE_FILTER"
+    ],
+    "dynamodb.Select": [
+      "ALL_ATTRIBUTES",
+      "ALL_PROJECTED_ATTRIBUTES",
+      "SPECIFIC_ATTRIBUTES",
+      "COUNT"
+    ],
+    "dynamodb.StreamViewType": [
+      "NEW_IMAGE",
+      "OLD_IMAGE",
+      "NEW_AND_OLD_IMAGES",
+      "KEYS_ONLY"
+    ],
+    "dynamodb.TableClass": [
+      "STANDARD",
+      "STANDARD_INFREQUENT_ACCESS"
+    ],
+    "dynamodb.TableStatus": [
+      "CREATING",
+      "UPDATING",
+      "DELETING",
+      "ACTIVE",
+      "INACCESSIBLE_ENCRYPTION_CREDENTIALS",
+      "ARCHIVING",
+      "ARCHIVED",
+      "REPLICATION_NOT_AUTHORIZED"
+    ],
+    "dynamodb.TimeToLiveStatus": [
+      "ENABLING",
+      "DISABLING",
+      "ENABLED",
+      "DISABLED"
+    ],
+    "dynamodb.VectorDistanceFunction": [
+      "COSINE",
+      "DOT_PRODUCT",
+      "EUCLIDEAN"
+    ],
+    "dynamodb.WitnessStatus": [
+      "CREATING",
+      "DELETING",
+      "ACTIVE"
+    ],
+    "streams.KeyType": [
+      "HASH",
+      "RANGE"
+    ],
+    "streams.OperationType": [
+      "INSERT",
+      "MODIFY",
+      "REMOVE"
+    ],
+    "streams.ShardFilterType": [
+      "CHILD_SHARDS"
+    ],
+    "streams.ShardIteratorType": [
+      "TRIM_HORIZON",
+      "LATEST",
+      "AT_SEQUENCE_NUMBER",
+      "AFTER_SEQUENCE_NUMBER",
+      "AT_TIMESTAMP"
+    ],
+    "streams.StreamStatus": [
+      "ENABLING",
+      "ENABLED",
+      "DISABLING",
+      "DISABLED"
+    ],
+    "streams.StreamViewType": [
+      "NEW_IMAGE",
+      "OLD_IMAGE",
+      "NEW_AND_OLD_IMAGES",
+      "KEYS_ONLY"
+    ]
+  }
+}

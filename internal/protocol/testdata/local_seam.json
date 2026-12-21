@@ -1,0 +1,565 @@
+{
+ "source": "DynamoDB Local http://localhost:8001, 2026-12-21 (tmp/verif/seam_corpus.py, tmp/verif/seam_local.py); table advseam (pk S) existed",
+ "cases": [
+  {
+   "name": "put_empty_av",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}",
+   "local": {
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_multi_av",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {\"S\": \"a\", \"N\": \"1\"}}}",
+   "local": {
+    "message": "Supplied AttributeValue has more than one datatypes set, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_empty_ss",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {\"SS\": []}}}",
+   "local": {
+    "message": "One or more parameter values were invalid: An string set  may not be empty",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_null_attr",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": null}}",
+   "local": {
+    "message": "The supplied Item contains a null AttributeValue: x is null",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_null_item",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": null}",
+   "local": {
+    "message": "Item to put in PutItem cannot be null",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_item_array",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": []}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_item_string",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": \"abc\"}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_s_number",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {\"S\": 1}}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "put_bad_b64",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {\"B\": \"!!!!\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_bad_b64_len",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {\"B\": \"abc\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_av_unknown_member",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {\"S\": \"a\", \"Foo\": 1}}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "put_eav_empty",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}}, \"ConditionExpression\": \"attribute_not_exists(pk) OR pk = :v\", \"ExpressionAttributeValues\": {\":v\": {}}}",
+   "local": {
+    "message": "ExpressionAttributeValues contains invalid value: Supplied AttributeValue is empty, must contain exactly one of the supported datatypes for key :v",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_eav_null",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}}, \"ConditionExpression\": \"attribute_not_exists(pk) OR pk = :v\", \"ExpressionAttributeValues\": {\":v\": null}}",
+   "local": {
+    "message": "ExpressionAttributeValues contains invalid value: The supplied Item contains a null AttributeValue for key :v",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_eav_multi",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}}, \"ConditionExpression\": \"attribute_not_exists(pk) OR pk = :v\", \"ExpressionAttributeValues\": {\":w\": {\"S\": \"a\"}, \":v\": {\"S\": \"a\", \"BOOL\": true}}}",
+   "local": {
+    "message": "ExpressionAttributeValues contains invalid value: Supplied AttributeValue has more than one datatypes set, must contain exactly one of the supported datatypes for key :v",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_eav_badnum",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}}, \"ConditionExpression\": \"attribute_not_exists(pk) OR pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"N\": \"abc\"}}}",
+   "local": {
+    "message": "ExpressionAttributeValues contains invalid value: A value provided cannot be converted into a number for key :v",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "put_tablename_obj",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": {}, \"Item\": {\"pk\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_tablename_list",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": [], \"Item\": {\"pk\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_tablename_bool",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": true, \"Item\": {\"pk\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "Cannot do operations on a non-existent table",
+    "status": 400,
+    "type": "ResourceNotFoundException"
+   }
+  },
+  {
+   "name": "put_returnvalues_obj",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}}, \"ReturnValues\": {}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_validation_then_serial",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}, \"ReturnValues\": {}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_serial_then_validation",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"ReturnValues\": {}, \"TableName\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "put_dup_tablename",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"TableName\":\"nope\",\"TableName\":\"advseam\",\"Item\":{\"pk\":{\"S\":\"dup\"}}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "put_case_key",
+   "target": "DynamoDB_20120810.PutItem",
+   "body": "{\"tablename\": \"advseam\", \"Item\": {\"pk\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "query_limit_str",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"Limit\": \"abc\", \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_limit_frac",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"Limit\": 1.5, \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "query_limit_big",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"Limit\": 99999999999, \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_limit_obj",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"Limit\": {}, \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_limit_bool",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"Limit\": true, \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_consistent_str",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"ConsistentRead\": \"true\", \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "query_consistent_num",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"ConsistentRead\": 1, \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "query_attrs_str",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"AttributesToGet\": \"pk\", \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_eav_list",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": [{\"S\": \"a\"}]}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_eav_str",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"KeyConditionExpression\": \"pk = :v\", \"ExpressionAttributeValues\": \"x\"}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "query_ean_num",
+   "target": "DynamoDB_20120810.Query",
+   "body": "{\"TableName\": \"advseam\", \"KeyConditionExpression\": \"#p = :v\", \"ExpressionAttributeNames\": {\"#p\": 5}, \"ExpressionAttributeValues\": {\":v\": {\"S\": \"a\"}}}",
+   "local": {
+    "message": "Query condition missed key schema element",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "scan_esk_empty_av",
+   "target": "DynamoDB_20120810.Scan",
+   "body": "{\"TableName\": \"advseam\", \"ExclusiveStartKey\": {\"pk\": {}}}",
+   "local": {
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "scan_segment_str",
+   "target": "DynamoDB_20120810.Scan",
+   "body": "{\"TableName\": \"advseam\", \"Segment\": \"0\", \"TotalSegments\": 2}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "bwi_empty_av",
+   "target": "DynamoDB_20120810.BatchWriteItem",
+   "body": "{\"RequestItems\": {\"advseam\": [{\"PutRequest\": {\"Item\": {\"pk\": {\"S\": \"a\"}, \"x\": {}}}}]}}",
+   "local": {
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "bwi_items_obj",
+   "target": "DynamoDB_20120810.BatchWriteItem",
+   "body": "{\"RequestItems\": {\"advseam\": {}}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "update_attrupd_empty",
+   "target": "DynamoDB_20120810.UpdateItem",
+   "body": "{\"TableName\": \"advseam\", \"Key\": {\"pk\": {\"S\": \"a\"}}, \"AttributeUpdates\": {\"x\": {\"Value\": {}, \"Action\": \"PUT\"}}}",
+   "local": {
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "update_expected_multi",
+   "target": "DynamoDB_20120810.UpdateItem",
+   "body": "{\"TableName\": \"advseam\", \"Key\": {\"pk\": {\"S\": \"a\"}}, \"Expected\": {\"x\": {\"Value\": {\"S\": \"a\", \"N\": \"1\"}}}, \"AttributeUpdates\": {\"x\": {\"Value\": {\"S\": \"b\"}, \"Action\": \"PUT\"}}}",
+   "local": {
+    "message": "Supplied AttributeValue has more than one datatypes set, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "update_expected_avl_empty",
+   "target": "DynamoDB_20120810.UpdateItem",
+   "body": "{\"TableName\": \"advseam\", \"Key\": {\"pk\": {\"S\": \"a\"}}, \"Expected\": {\"x\": {\"ComparisonOperator\": \"EQ\", \"AttributeValueList\": [{}]}}, \"AttributeUpdates\": {\"x\": {\"Value\": {\"S\": \"b\"}, \"Action\": \"PUT\"}}}",
+   "local": {
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "exec_param_empty",
+   "target": "DynamoDB_20120810.ExecuteStatement",
+   "body": "{\"Statement\": \"SELECT * FROM advseam WHERE pk = ?\", \"Parameters\": [{}]}",
+   "local": {
+    "message": "Supplied AttributeValue is empty, must contain exactly one of the supported datatypes",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "exec_param_null",
+   "target": "DynamoDB_20120810.ExecuteStatement",
+   "body": "{\"Statement\": \"SELECT * FROM advseam WHERE pk = ?\", \"Parameters\": [null]}",
+   "local": {
+    "message": "The supplied Item contains a null AttributeValue",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "body_empty",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "body_ws",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "  \n ",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "body_null",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "null",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "body_array",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "[]",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "body_string",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "\"advseam\"",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "body_number",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "5",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "body_trailing",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "{\"TableName\":\"advseam\"} xx",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "body_two",
+   "target": "DynamoDB_20120810.DescribeTable",
+   "body": "{\"TableName\":\"advseam\"}{\"TableName\":\"nope\"}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "ct_capacity_str",
+   "target": "DynamoDB_20120810.CreateTable",
+   "body": "{\"TableName\": \"advseam2\", \"AttributeDefinitions\": [{\"AttributeName\": \"pk\", \"AttributeType\": \"S\"}], \"KeySchema\": [{\"AttributeName\": \"pk\", \"KeyType\": \"HASH\"}], \"ProvisionedThroughput\": {\"ReadCapacityUnits\": \"x\", \"WriteCapacityUnits\": 1}}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  },
+  {
+   "name": "ct_capacity_frac",
+   "target": "DynamoDB_20120810.CreateTable",
+   "body": "{\"TableName\": \"advseam3\", \"AttributeDefinitions\": [{\"AttributeName\": \"pk\", \"AttributeType\": \"S\"}], \"KeySchema\": [{\"AttributeName\": \"pk\", \"KeyType\": \"HASH\"}], \"ProvisionedThroughput\": {\"ReadCapacityUnits\": 1.7, \"WriteCapacityUnits\": 1}}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "listtables_limit_neg_frac",
+   "target": "DynamoDB_20120810.ListTables",
+   "body": "{\"Limit\": -0.5}",
+   "local": {
+    "message": "Limit must be greater than or equal to 1",
+    "status": 400,
+    "type": "ValidationException"
+   }
+  },
+  {
+   "name": "listtables_limit_exp",
+   "target": "DynamoDB_20120810.ListTables",
+   "body": "{\"Limit\": 10.0}",
+   "local": {
+    "message": null,
+    "status": 200,
+    "type": "OK"
+   }
+  },
+  {
+   "name": "listtables_limit_huge_exp",
+   "target": "DynamoDB_20120810.ListTables",
+   "body": "{\"Limit\": Infinity}",
+   "local": {
+    "message": "The request processing has failed because of an unknown error, exception or failure.",
+    "status": 500,
+    "type": "InternalFailure"
+   }
+  }
+ ]
+}

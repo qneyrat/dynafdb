@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.Scan",
+ "request": "{\"TableName\": \"apioracle\", \"FilterExpression\": \"v > :z\", \"ExpressionAttributeValues\": {\":z\": {\"N\": \"0\"}}, \"Segment\": 0, \"TotalSegments\": 1, \"ReturnConsumedCapacity\": \"TOTAL\"}",
+ "response": "{\"Items\":[{\"sk\":{\"N\":\"2\"},\"pk\":{\"S\":\"a\"},\"v\":{\"N\":\"8\"},\"g\":{\"S\":\"y\"},\"w\":{\"SS\":[\"q\"]}}],\"Count\":1,\"ScannedCount\":2,\"ConsumedCapacity\":{\"TableName\":\"apioracle\",\"CapacityUnits\":0.5}}"
+}

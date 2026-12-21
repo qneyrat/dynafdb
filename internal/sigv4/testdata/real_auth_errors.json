@@ -1,0 +1,436 @@
+{
+ "source": "https://dynamodb.us-east-1.amazonaws.com, probed 2026-12-21 with dummy credentials (tmp/protocol/gen_sigv4_golden.py)",
+ "cases": [
+  {
+   "name": "no_auth",
+   "request_headers": {},
+   "server_date": "Mon, 21 Dec 2026 10:44:00 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#MissingAuthenticationTokenException",
+   "message": "Request is missing Authentication Token"
+  },
+  {
+   "name": "empty",
+   "request_headers": {
+    "Authorization": "",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:00 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#MissingAuthenticationTokenException",
+   "message": "Request is missing Authentication Token"
+  },
+  {
+   "name": "garbage",
+   "request_headers": {
+    "Authorization": "garbage"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:00 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#MissingAuthenticationTokenException",
+   "message": "Request is missing Authentication Token"
+  },
+  {
+   "name": "sigv2",
+   "request_headers": {
+    "Authorization": "AWS AKIAIOSFODNN7EXAMPLE:abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:01 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#MissingAuthenticationTokenException",
+   "message": "Request is missing Authentication Token"
+  },
+  {
+   "name": "bearer",
+   "request_headers": {
+    "Authorization": "Bearer xyz",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:01 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Invalid key=value pair (missing equal-sign) in Authorization header (hashed with SHA-256 and encoded with Base64): 'zyc3Ntxgrok+f83ynVWygiLlbsRSBgJKn5TLWxgJTvs='."
+  },
+  {
+   "name": "alg_only",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:01 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires 'Credential' parameter. Authorization header requires 'Signature' parameter. Authorization header requires 'SignedHeaders' parameter. Authorization header requires existence of either a 'X-Amz-Date' or a 'Date' header. (Hashed with SHA-256 and encoded with Base64) Authorization=YI2YWea8FSxnksZL2ETHbs5elHm9HQufxTLK0W0ffV0="
+  },
+  {
+   "name": "no_cred",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 SignedHeaders=host, Signature=abcd"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:02 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires 'Credential' parameter. Authorization header requires existence of either a 'X-Amz-Date' or a 'Date' header. (Hashed with SHA-256 and encoded with Base64) Authorization=8xKE0Wl27vyVmclDzYRvJ0+qVi7T3ykHaCCqdSH+KLs="
+  },
+  {
+   "name": "no_sig",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:02 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires 'Signature' parameter. Authorization header requires existence of either a 'X-Amz-Date' or a 'Date' header. (Hashed with SHA-256 and encoded with Base64) Authorization=U5fIn8mouMEHRncoZ0lbuYtBEFb4/Dplw/iG/LteovU="
+  },
+  {
+   "name": "no_signed",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, Signature=abcd"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:02 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires 'SignedHeaders' parameter. Authorization header requires existence of either a 'X-Amz-Date' or a 'Date' header. (Hashed with SHA-256 and encoded with Base64) Authorization=1jv8dx+dy4oO02vsYS4J1Y+OwdHrZHnhVzbbDxQjq4k="
+  },
+  {
+   "name": "no_date",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host, Signature=abcd"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:03 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires existence of either a 'X-Amz-Date' or a 'Date' header. (Hashed with SHA-256 and encoded with Base64) Authorization=VSDRnwislWrJ06PATmmTbV4Q21/0WiiA15gZqqWD9yU="
+  },
+  {
+   "name": "noeq",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:03 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Invalid key=value pair (missing equal-sign) in Authorization header (hashed with SHA-256 and encoded with Base64): 'KfSoC26UaBDGXxo5AUFS45c1cmAbyLKDOxOTKcZYWt4='."
+  },
+  {
+   "name": "noeq_middle",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:04 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Invalid key=value pair (missing equal-sign) in Authorization header (hashed with SHA-256 and encoded with Base64): 'bQJRUYE1pZiYTq3Kg/O6KpkDBr1rlV3lm4X2JtR0iJg='."
+  },
+  {
+   "name": "lower_params",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, signedheaders=host;x-amz-date, signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:04 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires 'Credential' parameter. Authorization header requires 'Signature' parameter. Authorization header requires 'SignedHeaders' parameter. (Hashed with SHA-256 and encoded with Base64) Authorization=KhqWBrI/tuxbWyOwKh64tTS5c8JbLl/tfSiOn5H1U0A="
+  },
+  {
+   "name": "other_alg_no_date",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA512 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host, Signature=abcd"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:04 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Authorization header requires existence of either a 'X-Amz-Date' or a 'Date' header. (Hashed with SHA-256 and encoded with Base64) Authorization=T3x7G077y5t2ougwu0KnpRNQ3tINFKO++LPfKjDSNv4="
+  },
+  {
+   "name": "other_alg",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA512 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:05 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Unsupported AWS 'algorithm': 'AWS4-HMAC-SHA512'. "
+  },
+  {
+   "name": "cred_parts",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:05 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Credential must have exactly 5 slash-delimited elements, e.g. keyid/date/region/service/term, got 'AKIAIOSFODNN7EXAMPLE/20261221/us-east-1'"
+  },
+  {
+   "name": "bad_date_fmt",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "garbage"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:05 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Date must be in ISO-8601 'basic format'. Got 'garbage'. See http://en.wikipedia.org/wiki/ISO_8601"
+  },
+  {
+   "name": "rfc1123_date_header",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;date, Signature=abcd",
+    "Date": "Mon, 21 Dec 2026 10:43:59 GMT"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:06 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#IncompleteSignatureException",
+   "message": "Date must be in ISO-8601 'basic format'. Got 'Mon, 21 Dec 2026 10:43:59 GMT'. See http://en.wikipedia.org/wiki/ISO_8601"
+  },
+  {
+   "name": "wrong_region",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/eu-west-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:06 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Credential should be scoped to a valid region. "
+  },
+  {
+   "name": "wrong_service",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:06 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Credential should be scoped to correct service: 'dynamodb'. "
+  },
+  {
+   "name": "wrong_term",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws5_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:07 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Credential should be scoped with a valid terminator: 'aws4_request'. "
+  },
+  {
+   "name": "wrong_region_service_term",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/eu-west-1/s3/aws5_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:07 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Credential should be scoped to a valid region. Credential should be scoped to correct service: 'dynamodb'. Credential should be scoped with a valid terminator: 'aws4_request'. "
+  },
+  {
+   "name": "scope_date_mismatch",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20200101/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:08 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Date in Credential scope does not match YYYYMMDD from ISO-8601 version of date from HTTP. "
+  },
+  {
+   "name": "scope_date_bad_fmt",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/2026-12-21/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:08 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Date in Credential scope does not match YYYYMMDD from ISO-8601 version of date from HTTP. "
+  },
+  {
+   "name": "host_unsigned",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:08 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "'Host' or ':authority' must be a 'SignedHeader' in the AWS Authorization."
+  },
+  {
+   "name": "expired",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20200101/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20200101T000000Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:09 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Signature expired: 20200101T000000Z is now earlier than 20261221T102909Z (20261221T104409Z - 15 min.)"
+  },
+  {
+   "name": "expired_and_wrong_region",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20200101/eu-west-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20200101T000000Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:09 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Signature expired: 20200101T000000Z is now earlier than 20261221T102909Z (20261221T104409Z - 15 min.)"
+  },
+  {
+   "name": "expired_and_host_unsigned",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20200101/us-east-1/dynamodb/aws4_request, SignedHeaders=x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20200101T000000Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:09 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Signature expired: 20200101T000000Z is now earlier than 20261221T102909Z (20261221T104409Z - 15 min.)"
+  },
+  {
+   "name": "future",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T124359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:10 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#InvalidSignatureException",
+   "message": "Signature not yet current: 20261221T124359Z is still later than 20261221T105910Z (20261221T104410Z + 15 min.)"
+  },
+  {
+   "name": "unknown_key",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:10 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "nospace_commas",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request,SignedHeaders=host;x-amz-date,Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:11 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "dup_param",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:11 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "unknown_param",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, Foo=bar, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:11 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "signed_missing_header",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date;x-foo, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:12 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "sig_not_hex",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=zz",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:12 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "empty_key",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:13 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "date_unsigned",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:13 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "both_dates",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z",
+    "Date": "garbage"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:13 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "iso_in_date_header",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;date, Signature=abcd",
+    "Date": "20261221T104359Z"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:14 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  },
+  {
+   "name": "security_token",
+   "request_headers": {
+    "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/dynamodb/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=abcd",
+    "X-Amz-Date": "20261221T104359Z",
+    "X-Amz-Security-Token": "bogus"
+   },
+   "server_date": "Mon, 21 Dec 2026 10:44:14 GMT",
+   "status": 400,
+   "type": "com.amazon.coral.service#UnrecognizedClientException",
+   "message": "The security token included in the request is invalid."
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "botocore": "1.45.5",
+ "input": {},
+ "input_has_av": false,
+ "output": {
+  "Endpoints": [
+   {
+    "Address": "string-1",
+    "CachePeriodInMinutes": 100002
+   }
+  ]
+ },
+ "output_has_av": false
+}

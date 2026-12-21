@@ -1,0 +1,13 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ResourceArn": "resourcearnstring-1",
+  "TagKeys": [
+   "tagkeystring-2",
+   "tagkeystring-3"
+  ]
+ },
+ "input_has_av": false,
+ "output": {},
+ "output_has_av": false
+}

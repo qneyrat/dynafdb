@@ -1,0 +1,195 @@
+{
+ "cases": {
+  "ccf_allold": {
+   "body": {
+    "Item": {
+     "pk": {
+      "S": "a"
+     },
+     "v": {
+      "N": "1"
+     }
+    },
+    "Message": "The conditional request failed",
+    "__type": "com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "ccf_plain": {
+   "body": {
+    "Message": "The conditional request failed",
+    "__type": "com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "create_again": {
+   "body": {
+    "Message": "Cannot create preexisting table",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceInUseException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "describe_missing": {
+   "body": {
+    "Message": "Cannot do operations on a non-existent table",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "limit_zero": {
+   "body": {
+    "Message": "Limit must be greater than or equal to 1",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "list_tables_ok": {
+   "body": {
+    "TableNames": [
+     "numprobe",
+     "xhash",
+     "xrange"
+    ]
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": true,
+   "status": 200
+  },
+  "null_field": {
+   "body": {
+    "Message": "Value null at 'tableName' failed to satisfy constraint: Member must not be null",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "streams_bad_seq": {
+   "body": {
+    "Message": "1 validation error detected: Value '1' at 'sequenceNumber' failed to satisfy constraint: Member must have length greater than or equal to 21",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "streams_describe_missing": {
+   "body": {
+    "Message": "Requested resource not found: Stream: arn:aws:dynamodb:us-east-1:000000000000:table/nope/stream/2020-01-01T00:00:00.000 not found",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "streams_get_records_bad_iter": {
+   "body": {
+    "Message": "Invalid ShardIterator",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "streams_shard_missing": {
+   "body": {
+    "Message": "Shard does not exist",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "tablename_short": {
+   "body": {
+    "Message": "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "tx_cancel": {
+   "body": {
+    "CancellationReasons": [
+     {
+      "Code": "ConditionalCheckFailed",
+      "Item": {
+       "pk": {
+        "S": "a"
+       },
+       "v": {
+        "N": "1"
+       }
+      },
+      "Message": "The conditional request failed"
+     },
+     {
+      "Code": "None"
+     }
+    ],
+    "Message": "Transaction cancelled, please refer cancellation reasons for specific reasons [ConditionalCheckFailed, None]",
+    "__type": "com.amazonaws.dynamodb.v20120810#TransactionCanceledException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "tx_cancel_noold": {
+   "body": {
+    "CancellationReasons": [
+     {
+      "Code": "None"
+     },
+     {
+      "Code": "ConditionalCheckFailed",
+      "Message": "The conditional request failed."
+     }
+    ],
+    "Message": "Transaction cancelled, please refer cancellation reasons for specific reasons [None, ConditionalCheckFailed]",
+    "__type": "com.amazonaws.dynamodb.v20120810#TransactionCanceledException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "tx_idem_2": {
+   "body": {
+    "Message": "",
+    "__type": "com.amazonaws.dynamodb.v20120810#IdempotentParameterMismatchException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "unknown_op": {
+   "body": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  },
+  "validation_item": {
+   "body": {
+    "Message": "One of the required keys was not given a value",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "content_type": "application/x-amz-json-1.0",
+   "has_crc32": false,
+   "status": 400
+  }
+ },
+ "source": "DynamoDB Local (http://localhost:8001, Jetty 12.1.14) probed 2026-12-21 via tmp/protocol/probe.py; error bodies use \"Message\" and the v20120810 prefix everywhere, unlike the real service"
+}

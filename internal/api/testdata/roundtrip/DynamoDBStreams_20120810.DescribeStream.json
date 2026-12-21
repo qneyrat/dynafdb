@@ -1,0 +1,41 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ExclusiveStartShardId": "shardid-3xxxxxxxxxxxxxxxxxxx",
+  "Limit": 2,
+  "ShardFilter": {
+   "ShardId": "shardid-5xxxxxxxxxxxxxxxxxxx",
+   "Type": "CHILD_SHARDS"
+  },
+  "StreamArn": "streamarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx"
+ },
+ "input_has_av": false,
+ "output": {
+  "StreamDescription": {
+   "CreationRequestDateTime": 1797849353.257,
+   "KeySchema": [
+    {
+     "AttributeName": "keyschemaattributename-7",
+     "KeyType": "HASH"
+    }
+   ],
+   "LastEvaluatedShardId": "shardid-13xxxxxxxxxxxxxxxxxx",
+   "Shards": [
+    {
+     "ParentShardId": "shardid-12xxxxxxxxxxxxxxxxxx",
+     "SequenceNumberRange": {
+      "EndingSequenceNumber": "sequencenumber-11xxxx",
+      "StartingSequenceNumber": "sequencenumber-10xxxx"
+     },
+     "ShardId": "shardid-9xxxxxxxxxxxxxxxxxxx"
+    }
+   ],
+   "StreamArn": "streamarn-1xxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "StreamLabel": "string-2",
+   "StreamStatus": "DISABLED",
+   "StreamViewType": "NEW_IMAGE",
+   "TableName": "tablename-6"
+  }
+ },
+ "output_has_av": false
+}

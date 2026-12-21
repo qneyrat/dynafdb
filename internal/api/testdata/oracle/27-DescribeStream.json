@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDBStreams_20120810.DescribeStream",
+ "request": "{\"StreamArn\": \"arn:aws:dynamodb:ddblocal:000000000000:table/apioracle/stream/2026-12-21T10:43:13.599\", \"Limit\": 10}",
+ "response": "{\"StreamDescription\":{\"StreamArn\":\"arn:aws:dynamodb:ddblocal:000000000000:table/apioracle/stream/2026-12-21T10:43:13.599\",\"StreamLabel\":\"2026-12-21T10:43:13.599\",\"StreamStatus\":\"ENABLED\",\"StreamViewType\":\"NEW_AND_OLD_IMAGES\",\"CreationRequestDateTime\":1797849793.599,\"TableName\":\"apioracle\",\"KeySchema\":[{\"AttributeName\":\"pk\",\"KeyType\":\"HASH\"},{\"AttributeName\":\"sk\",\"KeyType\":\"RANGE\"}],\"Shards\":[{\"ShardId\":\"shardId-00000001797849793608-4961bf63\",\"SequenceNumberRange\":{\"StartingSequenceNumber\":\"000000000000000001765\"}}]}}"
+}

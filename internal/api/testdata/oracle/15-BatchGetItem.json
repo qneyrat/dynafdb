@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.BatchGetItem",
+ "request": "{\"RequestItems\": {\"apioracle\": {\"Keys\": [{\"pk\": {\"S\": \"a\"}, \"sk\": {\"N\": \"1\"}}, {\"pk\": {\"S\": \"b\"}, \"sk\": {\"N\": \"1\"}}], \"ProjectionExpression\": \"pk, sk, #v\", \"ExpressionAttributeNames\": {\"#v\": \"v\"}, \"ConsistentRead\": true}}, \"ReturnConsumedCapacity\": \"TOTAL\"}",
+ "response": "{\"Responses\":{\"apioracle\":[{\"sk\":{\"N\":\"1\"},\"pk\":{\"S\":\"b\"}},{\"sk\":{\"N\":\"1\"},\"pk\":{\"S\":\"a\"}}]},\"UnprocessedKeys\":{},\"ConsumedCapacity\":[{\"TableName\":\"apioracle\",\"CapacityUnits\":2.0}]}"
+}

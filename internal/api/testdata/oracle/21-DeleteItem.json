@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.DeleteItem",
+ "request": "{\"TableName\": \"apioracle\", \"Key\": {\"pk\": {\"S\": \"t\"}, \"sk\": {\"N\": \"1\"}}, \"ReturnValues\": \"ALL_OLD\", \"ReturnConsumedCapacity\": \"TOTAL\"}",
+ "response": "{\"Attributes\":{\"sk\":{\"N\":\"1\"},\"pk\":{\"S\":\"t\"}},\"ConsumedCapacity\":{\"TableName\":\"apioracle\",\"CapacityUnits\":1.0}}"
+}

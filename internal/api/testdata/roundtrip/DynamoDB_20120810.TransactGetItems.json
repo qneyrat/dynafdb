@@ -1,0 +1,194 @@
+{
+ "botocore": "1.45.5",
+ "input": {
+  "ReturnConsumedCapacity": "NONE",
+  "TransactItems": [
+   {
+    "Get": {
+     "ExpressionAttributeNames": {
+      "key21": "attributename-22"
+     },
+     "Key": {
+      "bin": {
+       "B": "AwEC"
+      },
+      "bs": {
+       "BS": [
+        "AAE=",
+        "Bg=="
+       ]
+      },
+      "flag": {
+       "BOOL": false
+      },
+      "list": {
+       "L": [
+        {
+         "S": "text-10"
+        },
+        {
+         "N": "11.5"
+        },
+        {
+         "BOOL": true
+        }
+       ]
+      },
+      "map": {
+       "M": {
+        "deep": {
+         "L": [
+          {
+           "S": "text-16"
+          },
+          {
+           "N": "17.5"
+          },
+          {
+           "BOOL": true
+          }
+         ]
+        },
+        "inner": {
+         "S": "text-14"
+        }
+       }
+      },
+      "nothing": {
+       "NULL": true
+      },
+      "ns": {
+       "NS": [
+        "5",
+        "-1E+3"
+       ]
+      },
+      "pk": {
+       "S": "text-1"
+      },
+      "sk": {
+       "N": "2.5"
+      },
+      "ss": {
+       "SS": [
+        "a4",
+        "b4"
+       ]
+      }
+     },
+     "ProjectionExpression": "projectionexpression-20",
+     "TableName": "tablearn-19"
+    }
+   }
+  ]
+ },
+ "input_has_av": true,
+ "output": {
+  "ConsumedCapacity": [
+   {
+    "CapacityUnits": 3.5,
+    "GlobalSecondaryIndexes": {
+     "key12": {
+      "CapacityUnits": 16.5,
+      "ReadCapacityUnits": 14.5,
+      "WriteCapacityUnits": 15.5
+     }
+    },
+    "LocalSecondaryIndexes": {
+     "key8": {
+      "CapacityUnits": 12.5,
+      "ReadCapacityUnits": 10.5,
+      "WriteCapacityUnits": 11.5
+     }
+    },
+    "ReadCapacityUnits": 4.5,
+    "Table": {
+     "CapacityUnits": 8.5,
+     "ReadCapacityUnits": 6.5,
+     "WriteCapacityUnits": 7.5
+    },
+    "TableName": "tablearn-1",
+    "VectorIndexes": {
+     "key16": {
+      "VectorSearchRequestBytes": 18.5,
+      "VectorWriteRequestBytes": 19.5
+     }
+    },
+    "WriteCapacityUnits": 5.5
+   }
+  ],
+  "Responses": [
+   {
+    "Item": {
+     "bin": {
+      "B": "FQEC"
+     },
+     "bs": {
+      "BS": [
+       "AAE=",
+       "GA=="
+      ]
+     },
+     "flag": {
+      "BOOL": false
+     },
+     "list": {
+      "L": [
+       {
+        "S": "text-28"
+       },
+       {
+        "N": "29.5"
+       },
+       {
+        "BOOL": true
+       }
+      ]
+     },
+     "map": {
+      "M": {
+       "deep": {
+        "L": [
+         {
+          "S": "text-34"
+         },
+         {
+          "N": "35.5"
+         },
+         {
+          "BOOL": true
+         }
+        ]
+       },
+       "inner": {
+        "S": "text-32"
+       }
+      }
+     },
+     "nothing": {
+      "NULL": true
+     },
+     "ns": {
+      "NS": [
+       "23",
+       "-1E+3"
+      ]
+     },
+     "pk": {
+      "S": "text-19"
+     },
+     "sk": {
+      "N": "20.5"
+     },
+     "ss": {
+      "SS": [
+       "a22",
+       "b22"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "output_has_av": true
+}

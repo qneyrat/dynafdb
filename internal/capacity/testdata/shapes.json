@@ -1,0 +1,266 @@
+{
+ "put_none": {
+  "op": "PutItem",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "put_noidx_none": {
+  "op": "PutItem",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "get_none": {
+  "op": "GetItem",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "query_gsi_none": {
+  "op": "Query",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "query_lsi_none": {
+  "op": "Query",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "twrite_none": {
+  "op": "TransactWriteItems",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "bwrite_none": {
+  "op": "BatchWriteItem",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "bget_two_tables_none": {
+  "op": "BatchGetItem",
+  "status": 200,
+  "ConsumedCapacity": null
+ },
+ "put_total": {
+  "op": "PutItem",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 4.0
+  }
+ },
+ "put_noidx_total": {
+  "op": "PutItem",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 1.0
+  }
+ },
+ "get_total": {
+  "op": "GetItem",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 0.5
+  }
+ },
+ "query_gsi_total": {
+  "op": "Query",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 0.5
+  }
+ },
+ "query_lsi_total": {
+  "op": "Query",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 0.5
+  }
+ },
+ "twrite_total": {
+  "op": "TransactWriteItems",
+  "status": 200,
+  "ConsumedCapacity": [
+   {
+    "TableName": "typcap",
+    "CapacityUnits": 12.0
+   }
+  ]
+ },
+ "bwrite_total": {
+  "op": "BatchWriteItem",
+  "status": 200,
+  "ConsumedCapacity": [
+   {
+    "TableName": "typcap",
+    "CapacityUnits": 8.0
+   }
+  ]
+ },
+ "bget_two_tables_total": {
+  "op": "BatchGetItem",
+  "status": 200,
+  "ConsumedCapacity": [
+   {
+    "TableName": "typcap",
+    "CapacityUnits": 0.5
+   },
+   {
+    "TableName": "typs",
+    "CapacityUnits": 0.0
+   }
+  ]
+ },
+ "put_indexes": {
+  "op": "PutItem",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 4.0,
+   "Table": {
+    "CapacityUnits": 1.0
+   },
+   "LocalSecondaryIndexes": {
+    "lsi1": {
+     "CapacityUnits": 1.0
+    }
+   },
+   "GlobalSecondaryIndexes": {
+    "gsi1": {
+     "CapacityUnits": 1.0
+    },
+    "gsi2": {
+     "CapacityUnits": 1.0
+    }
+   }
+  }
+ },
+ "put_noidx_indexes": {
+  "op": "PutItem",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 1.0,
+   "Table": {
+    "CapacityUnits": 1.0
+   }
+  }
+ },
+ "get_indexes": {
+  "op": "GetItem",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 0.5,
+   "Table": {
+    "CapacityUnits": 0.5
+   }
+  }
+ },
+ "query_gsi_indexes": {
+  "op": "Query",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 0.5,
+   "Table": {
+    "CapacityUnits": 0.0
+   },
+   "GlobalSecondaryIndexes": {
+    "gsi1": {
+     "CapacityUnits": 0.5
+    }
+   }
+  }
+ },
+ "query_lsi_indexes": {
+  "op": "Query",
+  "status": 200,
+  "ConsumedCapacity": {
+   "TableName": "typcap",
+   "CapacityUnits": 0.5,
+   "Table": {
+    "CapacityUnits": 0.0
+   },
+   "LocalSecondaryIndexes": {
+    "lsi1": {
+     "CapacityUnits": 0.5
+    }
+   }
+  }
+ },
+ "twrite_indexes": {
+  "op": "TransactWriteItems",
+  "status": 200,
+  "ConsumedCapacity": [
+   {
+    "TableName": "typcap",
+    "CapacityUnits": 12.0,
+    "Table": {
+     "CapacityUnits": 6.0
+    },
+    "LocalSecondaryIndexes": {
+     "lsi1": {
+      "CapacityUnits": 2.0
+     }
+    },
+    "GlobalSecondaryIndexes": {
+     "gsi1": {
+      "CapacityUnits": 2.0
+     },
+     "gsi2": {
+      "CapacityUnits": 2.0
+     }
+    }
+   }
+  ]
+ },
+ "bwrite_indexes": {
+  "op": "BatchWriteItem",
+  "status": 200,
+  "ConsumedCapacity": [
+   {
+    "TableName": "typcap",
+    "CapacityUnits": 8.0,
+    "Table": {
+     "CapacityUnits": 2.0
+    },
+    "LocalSecondaryIndexes": {
+     "lsi1": {
+      "CapacityUnits": 2.0
+     }
+    },
+    "GlobalSecondaryIndexes": {
+     "gsi1": {
+      "CapacityUnits": 2.0
+     },
+     "gsi2": {
+      "CapacityUnits": 2.0
+     }
+    }
+   }
+  ]
+ },
+ "bget_two_tables_indexes": {
+  "op": "BatchGetItem",
+  "status": 200,
+  "ConsumedCapacity": [
+   {
+    "TableName": "typcap",
+    "CapacityUnits": 0.5,
+    "Table": {
+     "CapacityUnits": 0.5
+    }
+   },
+   {
+    "TableName": "typs",
+    "CapacityUnits": 0.0,
+    "Table": {
+     "CapacityUnits": 0.0
+    }
+   }
+  ]
+ }
+}

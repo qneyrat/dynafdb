@@ -1,0 +1,5 @@
+{
+ "target": "DynamoDB_20120810.ListTables",
+ "request": "{\"Limit\": 1}",
+ "response": "{\"TableNames\":[\"apioracle\"],\"LastEvaluatedTableName\":\"apioracle\"}"
+}
