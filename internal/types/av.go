@@ -78,16 +78,16 @@ type AV struct {
 type Item map[string]AV
 
 // Constructors.
-func S(s string) AV           { return AV{Kind: KindS, S: s} }
-func N(canonical string) AV   { return AV{Kind: KindN, N: canonical} }
-func B(b []byte) AV           { return AV{Kind: KindB, B: b} }
-func SS(v ...string) AV       { return AV{Kind: KindSS, SS: v} }
-func NS(canon ...string) AV   { return AV{Kind: KindNS, NS: canon} }
-func BS(v ...[]byte) AV       { return AV{Kind: KindBS, BS: v} }
-func Bool(v bool) AV          { return AV{Kind: KindBOOL, BOOL: v} }
-func Null() AV                { return AV{Kind: KindNULL, BOOL: true} }
-func L(v ...AV) AV            { return AV{Kind: KindL, L: v} }
-func M(m map[string]AV) AV    { return AV{Kind: KindM, M: m} }
+func S(s string) AV         { return AV{Kind: KindS, S: s} }
+func N(canonical string) AV { return AV{Kind: KindN, N: canonical} }
+func B(b []byte) AV         { return AV{Kind: KindB, B: b} }
+func SS(v ...string) AV     { return AV{Kind: KindSS, SS: v} }
+func NS(canon ...string) AV { return AV{Kind: KindNS, NS: canon} }
+func BS(v ...[]byte) AV     { return AV{Kind: KindBS, BS: v} }
+func Bool(v bool) AV        { return AV{Kind: KindBOOL, BOOL: v} }
+func Null() AV              { return AV{Kind: KindNULL, BOOL: true} }
+func L(v ...AV) AV          { return AV{Kind: KindL, L: v} }
+func M(m map[string]AV) AV  { return AV{Kind: KindM, M: m} }
 
 // KeyType is HASH or RANGE.
 type KeyType string
