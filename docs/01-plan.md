@@ -275,7 +275,7 @@ Sortie : l'encodage des nombres trie exactement comme DynamoDB sur 1 M de cas g�
 
 Sortie : les suites cœur d'ExtendDB passent ; boto3, SDK Go et SDK JS font un CRUD + Query complet sans changement de code.
 
-État : boto3 et aws-sdk-go-v2 testés ; SDK JS non testé. Suites : 3 754 / 5 895 tests de référence passent, hors PartiQL et clés de GSI multi-attributs, il reste une quarantaine d'échecs.
+État : boto3 et aws-sdk-go-v2 testés ; SDK JS non testé. Suites : 3 979 / 5 895 tests de référence passent (vérification P4 du 21/12/2026 ; 3 754 avant les clés de GSI multi-attributs). Sur les 1 916 échecs, 1 747 sont dans les fichiers `test_partiql_*` et 117 autres tombent sur une opération non implémentée (PartiQL surtout, P5) ; il en reste 52.
 
 ### P2 — Index et transactions
 
@@ -299,14 +299,17 @@ Sortie : un consommateur KCL tourne 24 h sous charge sans trou ni doublon hors r
 
 ### P4 — Exploitation et charge
 
-- [ ] M — Robustesse : retries FDB sans 500 sous contention, opérations de contrôle idempotentes (UpdateTable, split de stream), point d'interception commun aux handlers.
-- [ ] M — Clés de GSI multi-attributs (jusqu'à 4 HASH + 4 RANGE).
-- [ ] M — Throttling RCU/WCU, modes provisionné et à la demande.
-- [ ] M — Métriques Prometheus, traces OpenTelemetry, export de `status json` FDB.
+- [x] M — Robustesse : retries FDB sans 500 sous contention, opérations de contrôle idempotentes (UpdateTable, split de stream), point d'interception commun aux handlers.
+- [x] M — Clés de GSI multi-attributs (jusqu'à 4 HASH + 4 RANGE).
+- [x] M — Throttling RCU/WCU, modes provisionné et à la demande.
+- [x] M — Métriques Prometheus, export de `status json` FDB.
+- [ ] M — Traces OpenTelemetry (exporteur OTLP/HTTP écrit, jamais reçu par un vrai collecteur).
 - [ ] M — Déploiement k8s (fdb-kubernetes-operator), HPA sur l'API.
 - [ ] M — Campagne YCSB : courbe débit / latence p99 en fonction du nombre de pods et de processus FDB ; mesure de l'écart sur les items chauds.
 
 Sortie : courbe de passage à l'échelle publiée dans `docs/`, avec ses limites.
+
+État (vérification du 21/12/2026) : tous les tests Go passent avec `-race` (trois passages de suite), le différentiel contre DynamoDB Local compris. Suites externes : 3 979 / 5 895 tests de référence passent (3 754 avant), aucune régression test par test ; les 225 gagnés sont les clés de GSI multi-attributs. Il reste 1 916 échecs : 1 747 dans les fichiers `test_partiql_*`, 117 autres sur une opération non implémentée (PartiQL surtout, P5), et 52 autres (ordre des validations dans les transactions, numéros de séquence de stream, messages de `SerializationException`…). Pendant ce passage, aucune réponse 5xx, aucun budget de retry épuisé, aucune ligne ERROR dans le journal, pour 33 000 conflits FDB réessayés. `test/smoke.py` : aucun écart avec Local. Throttling vérifié par les tests et sur le binaire (`-throttle=on`, table à 1 WCU : refus `ProvisionedThroughputExceededException` comptés dans les métriques, capacité consommée enregistrée) ; ses messages et choix d'erreurs, comme le 503 du budget de retry, ne sont pas vérifiés contre le vrai service (Local ne throttle pas). k8s : rien de déployé ; d'après le rapport de l'agent ops (non revérifié ici), chart et manifestes validés hors ligne seulement (kubeconform, `helm template`). Charge : la campagne n'a tourné que dans le conteneur de dev, sur un seul Mac ([04-bench.md](04-bench.md)) : la courbe de passage à l'échelle sur un vrai cluster, qui est la sortie de P4, reste à faire. Ce que la campagne a montré : un processus API plafonne vers 20 000 lectures/s (cause probable : le thread réseau du client FDB, non démontrée), et un item chaud tient environ 500 à 580 `ADD`/s.
 
 ### P5 — Données
 

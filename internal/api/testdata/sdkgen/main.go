@@ -585,7 +585,10 @@ func (m *model) goType(rt reflect.Type, fieldName string, top bool) string {
 			return name
 		}
 		return "string"
-	case reflect.Bool, reflect.Int32, reflect.Int64, reflect.Float64:
+	case reflect.Float64:
+		// api.Double encodes as DynamoDB does ("1.0", not "1").
+		return "Double"
+	case reflect.Bool, reflect.Int32, reflect.Int64:
 		return rt.Kind().String()
 	}
 	log.Fatalf("goType: unsupported %v", rt)

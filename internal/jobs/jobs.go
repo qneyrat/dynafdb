@@ -297,7 +297,7 @@ func (q *Queue) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-// Prune deletes the jobs that ended (DONE or FAILED) before cutoff and
+// Prune deletes the jobs that ended (DONE, FAILED or ABORTED) before cutoff and
 // returns how many.
 func (q *Queue) Prune(ctx context.Context, cutoff time.Time) (int, error) {
 	list, err := q.List(ctx)
@@ -306,7 +306,7 @@ func (q *Queue) Prune(ctx context.Context, cutoff time.Time) (int, error) {
 	}
 	n := 0
 	for _, j := range list {
-		if (j.Status == StatusDone || j.Status == StatusFailed) && !j.Ended.IsZero() && j.Ended.Before(cutoff) {
+		if j.Finished() && !j.Ended.IsZero() && j.Ended.Before(cutoff) {
 			if err := q.Delete(ctx, j.ID); err != nil {
 				return n, err
 			}
@@ -346,7 +346,7 @@ func (q *Queue) due(ctx context.Context, s Schedule) (string, error) {
 	})
 }
 
-// Wait polls a job until it is DONE or FAILED.
+// Wait polls a job until it is DONE, FAILED or ABORTED.
 func (q *Queue) Wait(ctx context.Context, id string, every time.Duration) (*Job, error) {
 	for {
 		j, err := q.Get(ctx, id)
@@ -356,7 +356,7 @@ func (q *Queue) Wait(ctx context.Context, id string, every time.Duration) (*Job,
 		if j == nil {
 			return nil, fmt.Errorf("jobs: no job %s", id)
 		}
-		if j.Status == StatusDone || j.Status == StatusFailed {
+		if j.Finished() {
 			return j, nil
 		}
 		select {

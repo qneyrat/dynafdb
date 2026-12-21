@@ -128,6 +128,11 @@
 // for more than the retention. The last phase forgets the store entries of
 // dropped tables. The same step checks the split counters.
 //
+// OldestRecord(tr, table) returns the time of the oldest record still
+// stored (first key of every shard of every generation, snapshot reads
+// issued at once); its age minus the retention is how far the purge is
+// behind (metric dynafdb_stream_purge_backlog_seconds).
+//
 // # Known differences
 //
 //   - DeleteTable drops the stream records with the table's key space (one

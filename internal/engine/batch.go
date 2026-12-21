@@ -133,6 +133,10 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 		}
 		bt.proj = proj
 	}
+	gated, err := gateKeys(ctx, tables)
+	if err != nil {
+		return nil, err
+	}
 	stored, err := fdbx.Read(ctx, e.DB, func(tr fdb.ReadTransaction) ([][]Stored, error) {
 		fs := make([][]itemFuture, len(tables))
 		for i, bt := range tables {
@@ -171,7 +175,7 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 	total := 0
 	for i, bt := range tables {
 		items := []types.Item{}
-		var unprocessed []types.Item
+		unprocessed := gated[bt.name]
 		c := tally.Table(bt.name)
 		for j, s := range stored[i] {
 			if s.Item == nil {
@@ -192,6 +196,7 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 			out.UnprocessedKeys[bt.name] = ka
 		}
 	}
+	capacity.RecordTally(ctx, capacity.Read, &tally)
 	out.ConsumedCapacity = consumedList(&tally, in.ReturnConsumedCapacity)
 	return out, nil
 }
@@ -208,20 +213,20 @@ func consumedList(t *capacity.Tally, mode *api.ReturnConsumedCapacity) []api.Con
 	}
 	var out []api.ConsumedCapacity
 	for _, r := range t.Reports(m) {
-		cc := &api.ConsumedCapacity{TableName: api.Ptr(r.TableName), CapacityUnits: api.Ptr(r.CapacityUnits)}
+		cc := &api.ConsumedCapacity{TableName: api.Ptr(r.TableName), CapacityUnits: api.Ptr(api.Double(r.CapacityUnits))}
 		if r.Table != nil {
-			cc.Table = &api.Capacity{CapacityUnits: api.Ptr(r.Table.CapacityUnits)}
+			cc.Table = &api.Capacity{CapacityUnits: api.Ptr(api.Double(r.Table.CapacityUnits))}
 		}
 		if len(r.GlobalSecondaryIndexes) > 0 {
 			cc.GlobalSecondaryIndexes = map[string]api.Capacity{}
 			for k, v := range r.GlobalSecondaryIndexes {
-				cc.GlobalSecondaryIndexes[k] = api.Capacity{CapacityUnits: api.Ptr(v.CapacityUnits)}
+				cc.GlobalSecondaryIndexes[k] = api.Capacity{CapacityUnits: api.Ptr(api.Double(v.CapacityUnits))}
 			}
 		}
 		if len(r.LocalSecondaryIndexes) > 0 {
 			cc.LocalSecondaryIndexes = map[string]api.Capacity{}
 			for k, v := range r.LocalSecondaryIndexes {
-				cc.LocalSecondaryIndexes[k] = api.Capacity{CapacityUnits: api.Ptr(v.CapacityUnits)}
+				cc.LocalSecondaryIndexes[k] = api.Capacity{CapacityUnits: api.Ptr(api.Double(v.CapacityUnits))}
 			}
 		}
 		out = append(out, *cc)
@@ -312,6 +317,11 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		}
 	}
 
+	writes, gatedWrites, err := gateWrites(ctx, names, writes)
+	if err != nil {
+		return nil, err
+	}
+
 	origin := OriginFromContext(ctx, "BatchWriteItem")
 	if origin.RequestID == "" {
 		origin.RequestID = protocol.NewUUID()
@@ -368,22 +378,25 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		return nil, firstErr
 	}
 	out := &api.BatchWriteItemOutput{UnprocessedItems: map[string][]api.WriteRequest{}}
-	for _, w := range failed {
+	for _, w := range append(gatedWrites, failed...) {
 		out.UnprocessedItems[w.table] = append(out.UnprocessedItems[w.table], w.req)
 	}
+	capacity.RecordTally(ctx, capacity.Write, &tally)
 	out.ConsumedCapacity = consumedList(&tally, in.ReturnConsumedCapacity)
 	return out, nil
 }
 
-// contended reports a group transaction that gave up on contention:
-// conflicts until the transaction timeout (not_committed), the timeout
-// itself, or a read version too old. Its requests go to UnprocessedItems,
-// also when no other group committed, rather than failing the request with
-// a 500 (found by test/differential's load test: 16 clients writing
-// batches of 8 hot items). The writes are unconditional and idempotent, so
-// a group that did commit before a timeout is safe to send again.
+// contended reports a group transaction that gave up on contention: the
+// fdbx loop spent its retry budget (*fdbx.RetryError: conflicts, timeouts),
+// or a conflict, timeout or too old read version surfaced otherwise. Its
+// requests go to UnprocessedItems, also when no other group committed,
+// rather than failing the request (found by test/differential's load test:
+// 16 clients writing batches of 8 hot items). The writes are unconditional
+// and idempotent, so a group that did commit before a timeout is safe to
+// send again.
 func contended(err error) bool {
-	return fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
+	var re *fdbx.RetryError
+	return errors.As(err, &re) || fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
 }
 
 // writeGroup applies writes in one transaction (unconditional puts and

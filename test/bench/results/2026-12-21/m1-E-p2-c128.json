@@ -1,0 +1,54 @@
+{
+  "workload": "E",
+  "desc": "95% short scan (Query, 1-100 items), 5% insert",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 128,
+  "endpoints": 2,
+  "target_ops_s": 0,
+  "records": 1193120,
+  "label": "m1-E-p2-c128",
+  "client_cpu_s": 62.96978700000001,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 6327,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 35.578450325990616,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 248944,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 6327,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 3305.448923114851,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 90.64429162795568,
+    "dynafdb_requests_total{error=\"\",operation=\"PutItem\",status=\"200\"}": 6327,
+    "dynafdb_requests_total{error=\"\",operation=\"Query\",status=\"200\"}": 121341,
+    "go_gc_duration_seconds_count": 7208,
+    "go_gc_duration_seconds_sum": 5.348890876000006,
+    "go_memstats_heap_inuse_bytes": 22437888,
+    "process_cpu_seconds_total": 145.05999999999995,
+    "process_resident_memory_bytes": 246747136
+  },
+  "result": {
+    "throughput_ops_s": 4253.166666666667,
+    "attempts_ops_s": 4253.166666666667,
+    "ops": {
+      "insert": {
+        "count": 6329,
+        "mean_us": 21933.732,
+        "p50_us": 21364.736,
+        "p95_us": 34340.864,
+        "p99_us": 41156.608,
+        "p999_us": 49020.928,
+        "max_us": 59547.334
+      },
+      "scan": {
+        "count": 121266,
+        "mean_us": 30519.099,
+        "p50_us": 30015.488,
+        "p95_us": 50069.504,
+        "p99_us": 59506.688,
+        "p999_us": 69730.304,
+        "max_us": 93500.208
+      }
+    },
+    "next_id": 1201595,
+    "seconds": 30
+  },
+  "started": "2026-12-21T20:17:05.522521+01:00"
+}

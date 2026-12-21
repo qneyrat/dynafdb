@@ -1,0 +1,12 @@
+# Build context of deploy/Dockerfile (repository root): only the module.
+.git
+tmp
+bin
+test
+docs
+deploy
+scripts
+**/*.test
+**/.DS_Store
+**/__pycache__
+.venv

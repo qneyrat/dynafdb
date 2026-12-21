@@ -46,8 +46,12 @@ func (c *Catalog) TagResource(ctx context.Context, in *api.TagResourceInput) (*a
 	if len(tags) == 0 {
 		return nil, validation("1 validation error detected: Value null at 'tags' failed to satisfy constraint: Member must not be null")
 	}
-	_, err = fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (*Table, error) {
-		return c.mutateTags(tr, name, *in.ResourceArn, func(t *Table) error {
+	t0, err := c.tagTarget(ctx, name, *in.ResourceArn)
+	if err != nil {
+		return nil, err
+	}
+	_, err = RunMarked(ctx, c, t0, func(tr fdb.Transaction) (struct{}, error) {
+		return struct{}{}, c.mutateTags(tr, t0, *in.ResourceArn, func(t *Table) error {
 			for _, nt := range tags {
 				replaced := false
 				for i := range t.Tags {
@@ -84,8 +88,12 @@ func (c *Catalog) UntagResource(ctx context.Context, in *api.UntagResourceInput)
 	for _, k := range in.TagKeys {
 		drop[k] = true
 	}
-	_, err = fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (*Table, error) {
-		return c.mutateTags(tr, name, *in.ResourceArn, func(t *Table) error {
+	t0, err := c.tagTarget(ctx, name, *in.ResourceArn)
+	if err != nil {
+		return nil, err
+	}
+	_, err = RunMarked(ctx, c, t0, func(tr fdb.Transaction) (struct{}, error) {
+		return struct{}{}, c.mutateTags(tr, t0, *in.ResourceArn, func(t *Table) error {
 			out := t.Tags[:0]
 			for _, tg := range t.Tags {
 				if !drop[tg.Key] {
@@ -102,19 +110,32 @@ func (c *Catalog) UntagResource(ctx context.Context, in *api.UntagResourceInput)
 	return &api.UntagResourceOutput{}, nil
 }
 
-func (c *Catalog) mutateTags(tr fdb.Transaction, name, arn string, fn func(t *Table) error) (*Table, error) {
-	cur, err := c.ReadForUpdate(tr, name)
+// tagTarget looks up the table of a tagging request (before its marked
+// transaction).
+func (c *Catalog) tagTarget(ctx context.Context, name, arn string) (*Table, error) {
+	t, err := c.lookup(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	if cur == nil || cur.Status == StatusDeleting {
+	if t == nil || t.Status == StatusDeleting {
 		return nil, arnNotFound(arn)
+	}
+	return t, nil
+}
+
+func (c *Catalog) mutateTags(tr fdb.Transaction, t0 *Table, arn string, fn func(t *Table) error) error {
+	cur, err := c.ReadForUpdate(tr, t0.Name)
+	if err != nil {
+		return err
+	}
+	if cur == nil || cur.Status == StatusDeleting || cur.ID != t0.ID {
+		return arnNotFound(arn)
 	}
 	t := cur.Clone()
 	if err := fn(t); err != nil {
-		return nil, err
+		return err
 	}
-	return t, c.Save(tr, t)
+	return c.Save(tr, t)
 }
 
 // ListTagsOfResource lists the tags of a table, sorted by key, in one page.

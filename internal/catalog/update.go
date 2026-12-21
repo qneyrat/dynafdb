@@ -6,7 +6,6 @@ import (
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
 	"github.com/qneyrat/dynafdb/internal/api"
-	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/keys"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
@@ -30,7 +29,10 @@ type IndexHooks struct {
 func (c *Catalog) SetIndexHooks(h IndexHooks) { c.indexHooks = h }
 
 // UpdateTable changes capacity, streams, deletion protection, table class
-// and global secondary indexes.
+// and global secondary indexes. The change carries an idempotency marker
+// (RunMarked): replayed after an unknown commit result, it answers the
+// first description instead of "Table already has an enabled stream" or
+// "Index is being created".
 func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*api.UpdateTableOutput, error) {
 	if err := CheckTableName(in.TableName); err != nil {
 		return nil, err
@@ -40,16 +42,23 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 			return nil, err
 		}
 	}
-	type res struct {
-		t           *Table
-		items, size int64
+	t0, err := c.lookup(ctx, *in.TableName)
+	if err != nil {
+		return nil, err
 	}
-	r, err := fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (res, error) {
+	if t0 == nil || t0.Status == StatusDeleting {
+		return nil, NotFound()
+	}
+	type res struct {
+		T           *Table
+		Items, Size int64
+	}
+	r, err := RunMarked(ctx, c, t0, func(tr fdb.Transaction) (res, error) {
 		cur, err := c.ReadForUpdate(tr, *in.TableName)
 		if err != nil {
 			return res{}, err
 		}
-		if cur == nil || cur.Status == StatusDeleting {
+		if cur == nil || cur.Status == StatusDeleting || cur.ID != t0.ID {
 			return res{}, NotFound()
 		}
 		items, size, err := c.Stats(tr, cur)
@@ -68,7 +77,7 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 	if err != nil {
 		return nil, err
 	}
-	return &api.UpdateTableOutput{TableDescription: c.Describe(r.t, r.items, r.size)}, nil
+	return &api.UpdateTableOutput{TableDescription: c.Describe(r.T, r.Items, r.Size)}, nil
 }
 
 func (c *Catalog) applyUpdate(tr fdb.Transaction, t *Table, in *api.UpdateTableInput) error {
@@ -299,8 +308,9 @@ func gsiRange(prefix []byte, num uint64) ([]byte, []byte) {
 func pruneAttributeDefinitions(t *Table) {
 	used := map[string]bool{t.KeySchema.PartitionKey: true, t.KeySchema.SortKey: true}
 	for _, ix := range t.Indexes() {
-		used[ix.KeySchema.PartitionKey] = true
-		used[ix.KeySchema.SortKey] = true
+		for _, n := range ix.KeyNames() {
+			used[n] = true
+		}
 	}
 	out := t.AttributeDefinitions[:0]
 	for _, a := range t.AttributeDefinitions {

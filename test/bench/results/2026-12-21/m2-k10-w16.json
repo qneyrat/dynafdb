@@ -1,0 +1,48 @@
+{
+  "workload": "H",
+  "desc": "100% UpdateItem ADD on hot keys",
+  "dist": "hot",
+  "client": "raw",
+  "clients": 16,
+  "endpoints": 2,
+  "target_ops_s": 0,
+  "records": 0,
+  "hot_keys": 10,
+  "label": "m2-k10-w16",
+  "client_cpu_s": 7.893796,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 29728,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 65066,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 40.97045378099956,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 81.60504968899977,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 65059,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 65065,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 23.77098974900057,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 437.4441809139962,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 29734,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 65065,
+    "go_gc_duration_seconds_count": 524,
+    "go_gc_duration_seconds_sum": 0.03321627099999999,
+    "go_memstats_heap_inuse_bytes": 8585216,
+    "process_cpu_seconds_total": 31.930000000000007,
+    "process_resident_memory_bytes": 129617920
+  },
+  "result": {
+    "throughput_ops_s": 2168.4666666666667,
+    "attempts_ops_s": 2168.4666666666667,
+    "ops": {
+      "add": {
+        "count": 65054,
+        "mean_us": 7375.608,
+        "p50_us": 2146.304,
+        "p95_us": 26869.76,
+        "p99_us": 67633.152,
+        "p999_us": 214958.08,
+        "max_us": 596150.5
+      }
+    },
+    "next_id": 0,
+    "seconds": 30
+  },
+  "started": "2026-12-21T21:20:55.770933+01:00"
+}

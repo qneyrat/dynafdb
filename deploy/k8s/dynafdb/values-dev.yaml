@@ -1,0 +1,50 @@
+# Development: one small FDB cluster (single redundancy, fake fault
+# domains so it fits on one node, AIO off as in the operator samples), one
+# API pod without HPA, one worker, no authentication.
+#   helm template dev deploy/k8s/dynafdb -f deploy/k8s/dynafdb/values-dev.yaml
+image:
+  tag: dev
+  pullPolicy: IfNotPresent
+dynafdb:
+  cell: dev
+  auth: none
+  logLevel: debug
+api:
+  replicas: 1
+  hpa:
+    enabled: false
+  pdb:
+    enabled: false
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {memory: 512Mi}
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 512Mi}
+fdb:
+  redundancyMode: single
+  faultDomainKey: foundationdb.org/none
+  roleCounts: {}
+  processCounts:
+    storage: 1
+    log: 1
+    stateless: -1
+    cluster_controller: 1
+  customParameters:
+    - knob_disable_posix_kernel_aio=1
+  storage:
+    volumeSize: 16G
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {memory: 2Gi}
+  log:
+    volumeSize: 16G
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {memory: 2Gi}
+  stateless:
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}

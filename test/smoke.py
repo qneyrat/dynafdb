@@ -125,8 +125,9 @@ def main():
     ap.add_argument("--dynafdb", default="http://localhost:8000")
     ap.add_argument("--oracle", default="http://localhost:8001")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--table-prefix", default="smoke-", help="prefix of the table name (shared oracle: one per agent)")
     a = ap.parse_args()
-    table = "smoke-" + uuid.uuid4().hex[:8]
+    table = a.table_prefix + uuid.uuid4().hex[:8]
     ours = list(scenario(client(a.dynafdb), table))
     theirs = list(scenario(client(a.oracle), table))
     bad = 0

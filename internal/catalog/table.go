@@ -82,10 +82,15 @@ type Index struct {
 	Name string `json:"name"`
 	// Num identifies the index in keys (keys.LSIKey, keys.GSIKey); unique
 	// within the table and never reused.
-	Num        uint64          `json:"num"`
-	Global     bool            `json:"global"`
-	KeySchema  types.KeySchema `json:"keySchema"`
-	Projection Projection      `json:"projection"`
+	Num       uint64          `json:"num"`
+	Global    bool            `json:"global"`
+	KeySchema types.KeySchema `json:"keySchema"`
+	// Multi is the key of a GSI with several HASH or several RANGE
+	// attributes (multi-attribute keys, up to 4 + 4); KeySchema then holds
+	// its first HASH and first RANGE attribute only. nil for every other
+	// index: use HashAttrs, RangeAttrs and KeyNames, which cover both.
+	Multi      *MultiKey  `json:"multiKey,omitempty"`
+	Projection Projection `json:"projection"`
 	// Status is ACTIVE, CREATING (online creation: written by every write,
 	// not readable, backfill running), or DELETING.
 	Status      string    `json:"status"`
@@ -94,6 +99,61 @@ type Index struct {
 	Write       int64     `json:"write,omitempty"` // GSI provisioned WCU
 	OnDemand    *OnDemand `json:"onDemand,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
+}
+
+// MultiKey lists the key attributes of a GSI with a multi-attribute key, in
+// key schema order.
+type MultiKey struct {
+	Hash  []types.KeyAttr `json:"hash"`
+	Range []types.KeyAttr `json:"range,omitempty"`
+}
+
+// IsMulti reports whether ix has a multi-attribute key (more than one HASH
+// or more than one RANGE attribute).
+func (ix *Index) IsMulti() bool { return ix.Multi != nil }
+
+// HashAttrs returns the HASH attributes of the index key, in key schema
+// order (one, except for a multi-attribute GSI key).
+func (ix *Index) HashAttrs() []types.KeyAttr {
+	if ix.Multi != nil {
+		return ix.Multi.Hash
+	}
+	return []types.KeyAttr{{Name: ix.KeySchema.PartitionKey, Kind: ix.KeySchema.PartitionKind}}
+}
+
+// RangeAttrs returns the RANGE attributes of the index key, in key schema
+// order (none or one, except for a multi-attribute GSI key).
+func (ix *Index) RangeAttrs() []types.KeyAttr {
+	if ix.Multi != nil {
+		return ix.Multi.Range
+	}
+	if !ix.KeySchema.HasSortKey() {
+		return nil
+	}
+	return []types.KeyAttr{{Name: ix.KeySchema.SortKey, Kind: ix.KeySchema.SortKind}}
+}
+
+// KeyNames returns the names of the index key attributes: the HASH ones,
+// then the RANGE ones.
+func (ix *Index) KeyNames() []string {
+	var out []string
+	for _, a := range ix.HashAttrs() {
+		out = append(out, a.Name)
+	}
+	for _, a := range ix.RangeAttrs() {
+		out = append(out, a.Name)
+	}
+	return out
+}
+
+// IsKeyAttr reports whether name is one of the index key attributes.
+func (ix *Index) IsKeyAttr(name string) bool {
+	for _, n := range ix.KeyNames() {
+		if n == name {
+			return true
+		}
+	}
+	return false
 }
 
 // Projection of an index.
@@ -193,7 +253,7 @@ func (t *Table) AttributeType(name string) string {
 // Projects reports whether the index stores attribute name (key
 // attributes of the table and of the index are always projected).
 func (ix *Index) Projects(t *Table, name string) bool {
-	if ix.Projection.Type == ProjectAll || isKeyAttr(t.KeySchema, name) || isKeyAttr(ix.KeySchema, name) {
+	if ix.Projection.Type == ProjectAll || isKeyAttr(t.KeySchema, name) || ix.IsKeyAttr(name) {
 		return true
 	}
 	if ix.Projection.Type == ProjectInclude {
@@ -230,6 +290,22 @@ func (t *Table) SetExt(name string, v any) error {
 	}
 	t.Ext[name] = raw
 	return nil
+}
+
+// indexKeySchemaAPI renders the key schema of an index (every attribute of
+// a multi-attribute key) as KeySchemaElements.
+func indexKeySchemaAPI(ix *Index) []api.KeySchemaElement {
+	if ix.Multi == nil {
+		return keySchemaAPI(ix.KeySchema)
+	}
+	var out []api.KeySchemaElement
+	for _, a := range ix.Multi.Hash {
+		out = append(out, api.KeySchemaElement{AttributeName: api.Ptr(a.Name), KeyType: api.Ptr(api.KeyType("HASH"))})
+	}
+	for _, a := range ix.Multi.Range {
+		out = append(out, api.KeySchemaElement{AttributeName: api.Ptr(a.Name), KeyType: api.Ptr(api.KeyType("RANGE"))})
+	}
+	return out
 }
 
 // keySchemaAPI renders a types.KeySchema as KeySchemaElements.

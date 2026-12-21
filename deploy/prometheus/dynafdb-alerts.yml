@@ -1,0 +1,133 @@
+# Recommended alerts for dynafdb (Prometheus rule file). The runbook of
+# each alert is in docs/observability.md (anchor = alert name, lower case).
+# Series come from the admin listener of every dynafdb process
+# (-admin-listen, /metrics); cell gauges (dynafdb_fdb_*, dynafdb_jobs,
+# backlogs) are reported by every process, hence max()/min().
+# Thresholds are starting points, not measured on a production load.
+groups:
+  - name: dynafdb
+    rules:
+      - alert: DynafdbFDBUnavailable
+        expr: min(dynafdb_fdb_database_available) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: FoundationDB reports the database unavailable
+          runbook: docs/observability.md#dynafdbfdbunavailable
+      - alert: DynafdbFDBStatusUnreadable
+        expr: max(dynafdb_fdb_status_up) == 0 or max(dynafdb_fdb_status_age_seconds) > 180
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: No process could read FoundationDB's status document
+          runbook: docs/observability.md#dynafdbfdbstatusunreadable
+      - alert: DynafdbFDBRecovering
+        expr: max(dynafdb_fdb_recovery_state{state!="fully_recovered"}) == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "FoundationDB recovery state {{ $labels.state }}"
+          runbook: docs/observability.md#dynafdbfdbrecovering
+      - alert: DynafdbFDBFaultToleranceLost
+        # Not for a "single" redundancy cluster (development), where it is always 0.
+        expr: min(dynafdb_fdb_fault_tolerance_zone_failures{kind="data"}) < 1
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: One more zone failure would lose data
+          runbook: docs/observability.md#dynafdbfdbfaulttolerancelost
+      - alert: DynafdbFDBRatekeeperLimiting
+        expr: max by (reason) (dynafdb_fdb_ratekeeper_limited_by{priority="default",reason!="workload"}) == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "FoundationDB ratekeeper limits transactions: {{ $labels.reason }}"
+          runbook: docs/observability.md#dynafdbfdbratekeeperlimiting
+      - alert: DynafdbFDBDiskLow
+        expr: min(dynafdb_fdb_disk_free_ratio_min) < 0.15
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: An FDB process has less than 15% free disk
+          runbook: docs/observability.md#dynafdbfdbdisklow
+      - alert: DynafdbNotReady
+        expr: dynafdb_ready == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} answers 503 on /readyz"
+          runbook: docs/observability.md#dynafdbnotready
+      - alert: DynafdbServerErrors
+        expr: |
+          sum(rate(dynafdb_requests_total{status=~"5.."}[5m]))
+            / sum(rate(dynafdb_requests_total[5m])) > 0.01
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 1% of requests answer 5xx
+          runbook: docs/observability.md#dynafdbservererrors
+      - alert: DynafdbRetryBudgetSpent
+        expr: sum(rate(dynafdb_fdb_retry_budget_exhausted_total[5m])) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Requests spend their FDB retry budget (503 ServiceUnavailable)
+          runbook: docs/observability.md#dynafdbretrybudgetspent
+      - alert: DynafdbHighConflictRatio
+        expr: sum(rate(dynafdb_fdb_conflicts_total[5m])) / sum(rate(dynafdb_fdb_commits_total[5m])) > 0.2
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: More than one conflict per five commits
+          runbook: docs/observability.md#dynafdbhighconflictratio
+      - alert: DynafdbHighLatency
+        expr: |
+          histogram_quantile(0.99, sum by (le, operation) (rate(dynafdb_request_duration_seconds_bucket{operation!~"Scan|Query|CreateTable|DeleteTable|UpdateTable"}[5m]))) > 0.5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "p99 of {{ $labels.operation }} above 500 ms"
+          runbook: docs/observability.md#dynafdbhighlatency
+      - alert: DynafdbJobFailed
+        expr: max by (kind) (dynafdb_jobs{status="FAILED"}) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "A {{ $labels.kind }} job FAILED"
+          runbook: docs/observability.md#dynafdbjobfailed
+      - alert: DynafdbJobStuck
+        expr: max by (kind) (dynafdb_job_oldest_pending_age_seconds) > 3600
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "A {{ $labels.kind }} job has been PENDING for more than an hour"
+          runbook: docs/observability.md#dynafdbjobstuck
+      - alert: DynafdbNoWorker
+        expr: |
+          time() - max(dynafdb_job_last_success_timestamp_seconds{kind="ttl.sweep"}) > 600
+            or absent(dynafdb_job_last_success_timestamp_seconds{kind="ttl.sweep"})
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: No TTL sweep finished for 10 minutes (no worker, or workers stuck)
+          runbook: docs/observability.md#dynafdbnoworker
+      - alert: DynafdbTTLBacklog
+        expr: max by (table) (dynafdb_ttl_backlog_seconds) > 900
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Expired items of {{ $labels.table }} wait more than 15 min for deletion"
+          runbook: docs/observability.md#dynafdbttlbacklog
+      - alert: DynafdbStreamPurgeBacklog
+        expr: max by (table) (dynafdb_stream_purge_backlog_seconds) > 600
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Stream records of {{ $labels.table }} outlive the retention by more than 10 min"
+          runbook: docs/observability.md#dynafdbstreampurgebacklog
+      - alert: DynafdbThrottling
+        expr: sum by (table) (rate(dynafdb_throttled_requests_total[5m])) > 1
+        for: 10m
+        labels: {severity: info}
+        annotations:
+          summary: "Requests on {{ $labels.table }} are throttled"
+          runbook: docs/observability.md#dynafdbthrottling

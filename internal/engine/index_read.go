@@ -114,6 +114,9 @@ func ScanIndex(tr fdb.ReadTransaction, t *catalog.Table, ix *catalog.Index, o Ra
 }
 
 func decodeIndexKey(t *catalog.Table, ix *catalog.Index, k []byte) (types.Item, error) {
+	if ix.IsMulti() {
+		return keys.DecodeGSIMultiKey(t.Prefix, ix.Num, ix.HashAttrs(), ix.RangeAttrs(), t.KeySchema, k)
+	}
 	if ix.Global {
 		return keys.DecodeGSIKey(t.Prefix, ix.Num, ix.KeySchema, t.KeySchema, k)
 	}

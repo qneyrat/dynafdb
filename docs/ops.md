@@ -1,0 +1,187 @@
+# Exploiter dynafdb
+
+Ce document couvre le déploiement, le dimensionnement de départ, la mise à jour de FoundationDB et les runbooks. Les décisions sont dans [00-decisions.md](00-decisions.md), l'architecture dans [01-plan.md](01-plan.md) §4 et §6.
+
+État au 2026-12-21 : rien n'a été déployé sur un vrai cluster Kubernetes. Le chart est validé statiquement (`helm lint`, `helm template`, `kubeconform -strict` avec le schéma du CRD `FoundationDBCluster`), l'image se construit et ses binaires démarrent. Les chiffres de dimensionnement sont des points de départ, pas des mesures : la campagne YCSB de P4 les remplacera.
+
+## Ce qui tourne
+
+| Élément | Rôle | Passage à l'échelle |
+|---|---|---|
+| `dynafdb -roles api` | HTTP JSON 1.0, SigV4, expressions, capacité. Sans état. | Ajouter des pods (HPA sur le CPU). |
+| `dynafdb -roles worker` | Jobs de fond à bail : backfill de GSI et de TTL, balayage TTL, purge des streams, suppression de tables, GC des marqueurs. | Ajouter des pods ; chaque job est découpé en tâches prises par bail. Il en faut au moins un : seuls les workers enfilent les jobs périodiques. |
+| FoundationDB | Toutes les données, le catalogue, les jobs. | Ajouter des processus storage (et log) au `FoundationDBCluster`. |
+| `dynafdbctl` | Administration d'une cellule (clés, jobs, index, TTL). Livré dans la même image. | — |
+
+Une cellule est un répertoire `["dynafdb", <cell>]` dans le cluster FDB (`-cell`). Plusieurs cellules peuvent partager un cluster ; `dynafdbctl cells list` les liste.
+
+## Image
+
+`deploy/Dockerfile`, construite depuis la racine du dépôt :
+
+```sh
+container build -f deploy/Dockerfile -t dynafdb:0.1.0 .   # Apple container, en dev
+docker build -f deploy/Dockerfile -t dynafdb:0.1.0 .      # ailleurs
+```
+
+- build Go avec cgo contre `libfdb_c` 7.4.8 (paquet `foundationdb-clients` officiel, sha256 vérifié) ;
+- runtime `debian:bookworm-slim` avec `libfdb_c.so`, `fdbcli`, `tini`, utilisateur 10001 sans shell ;
+- binaires `/usr/local/bin/dynafdb` (point d'entrée) et `/usr/local/bin/dynafdbctl` ;
+- `FDB_CLUSTER_FILE=/etc/foundationdb/fdb.cluster` par défaut, remplacé par le chart.
+
+`.dockerignore` limite le contexte à `go.mod`, `go.sum`, `cmd/` et `internal/` (pas de `tmp/`, qui contient des clones de suites sous AGPL).
+
+## Kubernetes
+
+Le chart Helm est dans `deploy/k8s/dynafdb`. Il suppose l'[opérateur FoundationDB](https://github.com/FoundationDB/fdb-kubernetes-operator) v2.x installé et qui surveille le namespace (la mise en page du `FoundationDBCluster` suit ses exemples au tag v2.41.0). Pour le `ServiceMonitor`, il faut les CRD de prometheus-operator.
+
+```sh
+helm template prod deploy/k8s/dynafdb -n dynafdb -f deploy/k8s/dynafdb/values-prod.yaml
+deploy/k8s/validate.sh /tmp/out    # lint + template + kubeconform (hors ligne, KUBECONFIG=/dev/null)
+```
+
+Ce que le chart crée :
+
+- un `FoundationDBCluster` (`fdb.create`) : image unifiée (`imageType: unified`, le défaut de l'opérateur v2.41.0, posé explicitement), `redundancy_mode`, `storage_engine: ssd-2` (`ssd` en est l'alias en 7.x), comptes de rôles et de processus, ressources par classe (storage, log, stateless), volumes, compte de service et `Role` des pods FDB repris des exemples de l'opérateur ;
+- deux `Deployment` : `<release>-dynafdb-api` (`-roles api`, sans `replicas` quand l'HPA est actif) et `<release>-dynafdb-worker` (`-roles worker`) ;
+- le fichier cluster : un init container `fdb-kubernetes-monitor` copie la clé `cluster-file` de la ConfigMap `<cluster>-config`, écrite par l'opérateur, dans un `emptyDir` accessible en écriture. C'est ce que recommande l'opérateur : le client réécrit le fichier quand les coordinateurs changent. Le pod attend dans l'init container tant que la ConfigMap est vide ;
+- un `HorizontalPodAutoscaler` sur le CPU de l'API, un `PodDisruptionBudget` par rôle, un `Service` pour l'API et un `Service` headless pour le port d'admin ;
+- une `NetworkPolicy` sur les pods FDB : y accèdent les pods dynafdb (ports 4500 et 4501), les pods FDB entre eux (tous ports) et l'opérateur (tous ports, sélecteur réglable). FDB n'est pas une frontière de sécurité (plan §4.12) ;
+- un `ServiceMonitor` optionnel (`/metrics` sur le port d'admin).
+
+Sondes : `/healthz` (vivant) et `/readyz` (FDB joignable, catalogue lisible, 503 pendant la vidange) sur le port d'admin `-admin-listen` (9100, `internal/obs`), qui sert aussi `/metrics`, sur les deux rôles. Avec `dynafdb.admin.enabled=false`, le chart passe `-admin-listen=` et l'API garde des sondes TCP sur son port.
+
+Arrêt d'un pod : `preStop` attend 5 s que le pod sorte des endpoints, puis SIGTERM vide le serveur HTTP en 10 s au plus ; `terminationGracePeriodSeconds` vaut 30 s. Un worker finit son pas en cours (une transaction de moins de 5 s) ; tué net, il ne perd rien, son bail expire en 10 s et un autre reprend.
+
+Les horloges des workers doivent être synchronisées (NTP) : les baux des jobs sont datés en temps mural (voir `internal/jobs/doc.go`).
+
+## Dimensionnement de départ
+
+`values-prod.yaml`, à corriger avec les mesures de P4 :
+
+| Composant | Départ | Pourquoi |
+|---|---|---|
+| FDB storage | 6 processus, 2 CPU, 8 Gio, 512 Gio de SSD chacun | Redondance `double` : chaque octet est sur deux processus, sur deux machines (`faultDomain` `kubernetes.io/hostname`). Garder de la place libre : FDB ralentit avant d'être plein (voir « Disque plein »). |
+| FDB log | 3 rôles log, 4 processus (un de rechange), 128 Gio | Les logs reçoivent chaque commit ; un processus de rechange évite une recovery longue quand un pod tombe. |
+| FDB stateless | 6 processus, 2 CPU, 4 Gio | 2 commit proxies, 1 GRV proxy, 1 resolver, plus cluster controller, master, ratekeeper et data distributor. |
+| API | 3 à 20 pods, 2 CPU demandés, 4 Gio max, HPA à 70 % du CPU | Le CPU de l'API (JSON, expressions, SigV4) monte avant FDB sur les petites requêtes. |
+| Workers | 2 pods, `-worker-concurrency 8` | Les backfills et le TTL se répartissent par tâches ; plus de workers accélèrent un backfill de GSI. |
+
+`GOMEMLIMIT` prend la limite mémoire du conteneur ; Go 1.25 cale `GOMAXPROCS` sur la limite CPU du cgroup.
+
+En dev (`values-dev.yaml`) : redondance `single`, un processus storage et un log, faux domaines de panne, AIO coupé (comme les exemples de l'opérateur), une API sans HPA, un worker, `-auth none`.
+
+## Plusieurs processus en local
+
+`scripts/dev-cluster` lance dans le conteneur de dev N processus API et M workers sur une cellule, avec un répartiteur en option :
+
+```sh
+scripts/dev-cluster start -port 8040 -cell bench -api 3 -workers 2 -lb
+scripts/dev-cluster status -port 8040
+scripts/dev-cluster stop -port 8040
+```
+
+Avec `-lb`, le répartiteur (`deploy/dev/lb`, round-robin par requête, en-tête `Host` conservé pour SigV4, `GET /__lb/stats` pour voir la répartition) écoute sur le port donné et les API sur les suivants. Le script affiche aussi la liste des API : un client qui répartit lui-même ses connexions s'en sert directement et évite un saut. Les 6 CPU du conteneur sont partagés avec les 3 processus FDB et le générateur de charge : au-delà de 2 ou 3 API, la mesure dit surtout que le conteneur sature.
+
+## Mettre FoundationDB à jour
+
+Décision D3 : on développe sur 7.4 et on ne passe en 8.0 qu'après l'avoir fait tourner sur un cluster de test. Les étapes ci-dessous suivent la documentation de l'opérateur (`docs/manual/upgrades.md` au tag v2.41.0) ; rien n'est vérifié chez nous.
+
+Correctif dans la même version (7.4.8 → 7.4.x) : compatible au niveau protocole. On change `fdb.version` ; l'opérateur redémarre les processus. Les clients 7.4 continuent.
+
+Changement de version mineure (7.4 → 8.0) : incompatible, tous les processus redémarrent en même temps, et un client qui ne parle que 7.4 perd le cluster.
+
+1. Sauvegarder (voir plus bas) : l'opérateur ne sait revenir qu'à un correctif plus ancien de la même version, pas de 8.0 à 7.4.
+2. Charger la bibliothèque 8.0 dans les clients avant le passage : `fdb.extraClientVersions: [{version: "8.0", monitorTag: "8.0.1"}]`. Le chart ajoute un init container qui copie `libfdb_c` 8.0 dans `/var/dynamic-conf/lib/multiversion` et pose `FDB_NETWORK_OPTION_EXTERNAL_CLIENT_DIRECTORY` : c'est le client multi-version de FDB. Rouler les pods dynafdb. Non vérifié : qu'une `libfdb_c` 8.0 accepte l'API 740 que sélectionne dynafdb (question Q5).
+3. Vérifier que l'opérateur voit les clients compatibles : avant une mise à jour incompatible il lit les versions que supportent les clients connectés (`status json`, `cluster.clients.supported_versions`) et diffère tant qu'un client ne supporte pas la cible (« Deferring reconciliation due to unsupported clients », `controllers/check_client_compatibility.go`). Le groupe de traces (`FDB_NETWORK_OPTION_TRACE_LOG_GROUP`, posé par le chart au nom de la release) sert à reconnaître les clients dynafdb dans ce rapport.
+4. Passer `fdb.version` à 8.0.x. Prévoir une courte indisponibilité pendant le redémarrage commun ; les requêtes en cours réessaient pendant `-fdb-retry-budget` (10 s), au-delà elles répondent 503 et les SDK réessaient.
+5. Reconstruire l'image avec `FDB_VERSION=8.0.x` (bibliothèque principale 8.0), la déployer, puis retirer `extraClientVersions`. Passer à l'API 800 est un changement de code à part (`fdbx.APIVersion`).
+
+## Sauvegarde
+
+Pas encore de sauvegarde par table : c'est P5 (question Q4 : `fdbrestore` sur une plage avec réécriture de préfixe, ou le bulk dump/load de la 8.0). En attendant, le seul filet est la sauvegarde du cluster FDB entier (`FoundationDBBackup` de l'opérateur, agents de backup vers un stockage objet), qui restaure toutes les cellules d'un coup à un instant donné. Non testé avec dynafdb.
+
+## Runbooks
+
+Outils, dans n'importe quel pod dynafdb (ils lisent `FDB_CLUSTER_FILE`) :
+
+```sh
+dynafdbctl -cell <c> status            # disponibilité du cluster, tables
+dynafdbctl cells list                  # cellules, tables, jobs en attente, échoués, abandonnés
+dynafdbctl -cell <c> jobs list         # jobs de fond
+dynafdbctl -cell <c> jobs show <id>    # tâches, pas faits, échecs, dernière erreur
+fdbcli --exec 'status details'         # état FDB
+fdbcli --exec 'status json'            # tout, dont qos et data
+```
+
+`dynafdbctl` refuse une cellule qui n'existe pas au lieu de la créer (`status`, `jobs`, `index`, `ttl` ; `keys` la crée toujours, pour préparer une cellule avant le premier démarrage).
+
+### FDB indisponible
+
+Symptômes : les requêtes répondent 503 `ServiceUnavailable` après 10 s (budget de retry épuisé), `/readyz` échoue, `dynafdbctl status` affiche `available=false` ou ne répond pas.
+
+1. `fdbcli --exec 'status details'` depuis un pod dynafdb. « Unable to locate a cluster controller » ou un timeout : les coordinateurs ne sont pas joignables. Vérifier les pods FDB et l'état du `FoundationDBCluster` (conditions des process groups : `MissingProcesses`, `PodFailing`).
+2. Un pod dynafdb seul en échec alors que `fdbcli` marche ailleurs : fichier cluster périmé. L'init container recopie la ConfigMap au redémarrage du pod ; le supprimer suffit.
+3. Une `NetworkPolicy` modifiée : les pods dynafdb doivent atteindre les pods FDB sur 4500 et 4501.
+4. Recovery en cours (`status` le dit) : attendre. Les écritures déjà parties réessaient ; un `commit_unknown_result` est absorbé par les marqueurs d'idempotence (D11).
+
+### Le ratekeeper limite
+
+Symptômes : latence en hausse sur toutes les tables à la fois, pas d'erreur côté FDB, `status json` montre `cluster.qos.performance_limited_by` autre que `workload` (par exemple `storage_server_write_queue_size`, `log_server_write_queue`, `storage_server_durability_lag`).
+
+1. Lire `performance_limited_by.name` et `qos.worst_queue_bytes_storage_server` / `worst_queue_bytes_log_server` dans `status json`.
+2. Files des storage servers : les disques ou le CPU des storage ne suivent pas. Ajouter des processus storage (`fdb.processCounts.storage`), vérifier la classe de stockage.
+3. Files des logs : même chose côté log (`fdb.processCounts.log`, disques des logs).
+4. Si un job de fond en est la cause (backfill de GSI sur une grosse table, balayage TTL massif), baisser `worker.concurrency` ou le nombre de workers le temps qu'il passe. Le throttling RCU/WCU par table se fait dans dynafdb (D9), pas dans FDB.
+
+### Job bloqué
+
+Symptômes : `cells list` ou `jobs list` montre un job `FAILED`, ou `PENDING` qui n'avance plus (`jobs show` : le nombre de pas ne bouge pas).
+
+1. `dynafdbctl -cell <c> jobs show <id>` : la colonne `ERROR` donne la dernière erreur de chaque tâche. Un job passe `FAILED` après 5 pas en erreur sur une même tâche.
+2. `PENDING` sans progrès : vérifier qu'au moins un worker tourne (`worker.replicas`) et que son journal ne montre pas `jobs: task ... err`. Une tâche dont le worker est mort repart après l'expiration du bail (10 s).
+3. Corriger la cause (table absente, bug, ressource), puis `dynafdbctl -cell <c> jobs retry <id>` : le job repasse `PENDING`, chaque tâche reprend après son dernier pas validé (rien n'est rejoué), les compteurs d'échecs repartent de zéro.
+4. Pour arrêter un job : `dynafdbctl -cell <c> jobs abort [-reason r] <id>`. Il passe `ABORTED` ; un pas en cours sur un worker entre en conflit et ne valide rien. Abandonner un backfill laisse son GSI en `CREATING` ou son TTL en `ENABLING` : voir les deux runbooks suivants. Les jobs finis (`DONE`, `FAILED`, `ABORTED`) sont effacés après 24 h.
+
+### GSI bloqué en CREATING
+
+Symptômes : `DescribeTable` montre un GSI `CREATING` qui ne passe pas `ACTIVE`, les Query sur l'index répondent « Cannot read from backfilling global secondary index », un nouvel `UpdateTable` sur les index est refusé (« Subscriber limit exceeded: Only 1 online index can be created or deleted simultaneously per table »).
+
+1. `dynafdbctl -cell <c> jobs list` : trouver le job `index.backfill` de la table (ses paramètres donnent la table et l'index : `jobs show`).
+2. S'il est `FAILED` et que la cause est corrigée : `jobs retry <id>`. À la fin, l'index passe `ACTIVE` dans la transaction du dernier pas.
+3. Sinon, abandonner la création : `dynafdbctl -cell <c> index abort <table> <index>`. L'index sort du descripteur avec ses entrées (un `ClearRange`), les définitions d'attributs qui ne servent plus disparaissent, ses jobs non finis passent `ABORTED`, et les caches de toutes les API sont invalidés au commit. La table reprend les `UpdateTable`. Un GSI `ACTIVE` est refusé (le supprimer par `UpdateTable`). La commande marche aussi pour un GSI resté `DELETING`.
+4. Après une reprise ou un incident, vérifier l'index : `dynafdbctl -cell <c> index check <table> <index>`. Le code de sortie vaut 3 s'il trouve des écarts ; `-repair` les corrige (voir plus bas).
+
+### TTL bloqué en ENABLING
+
+Symptômes : `DescribeTimeToLive` reste `ENABLING`, `UpdateTimeToLive` répond « Time to live has been modified multiple times within a fixed interval ».
+
+1. `jobs list` : le job `ttl.backfill` de la table est `FAILED` ou absent.
+2. Relancer l'activation : `dynafdbctl -cell <c> ttl reset <table>`. Nouvelle génération, nouveau job de backfill dans la même transaction, l'ancien job passe `ABORTED` ; le TTL passe `ENABLED` à la fin du nouveau job.
+3. Ou couper le TTL : `dynafdbctl -cell <c> ttl reset -disable <table>`. Le TTL passe `DISABLED` et son index est effacé, comme un `UpdateTimeToLive` de désactivation. La génération est gardée : un vieux job relancé par erreur ne peut pas marquer une activation suivante `ENABLED`.
+
+### Cohérence d'un index
+
+`dynafdbctl -cell <c> index check [-repair] [-json] [-batch n] <table> <index>` compare un GSI ou un LSI à la table, en deux passes de transactions courtes :
+
+- chaque entrée de l'index est décodée, son item relu dans la même transaction et sa clé d'entrée attendue comparée octet par octet : entrée sans item, item qui ne devrait pas être indexé, ou clé différente, c'est une entrée orpheline ;
+- chaque item de la table qui doit être indexé voit son entrée cherchée dans la même transaction : absente, c'est une entrée manquante (cette passe est sautée pour un GSI `CREATING`, dont le backfill n'a pas fini).
+
+Chaque verdict compare des lectures d'une seule transaction, donc la table peut rester en service : une écriture concurrente ne produit pas de faux écart. `-repair` écrit la correction dans la transaction qui l'a trouvée (une écriture concurrente du même item la fait recommencer). Le rapport donne les compteurs et jusqu'à 20 exemples (clé de l'item, raison).
+
+### La latence p99 monte
+
+1. Une seule table ou toutes ? Toutes : regarder d'abord le ratekeeper (plus haut) et le CPU des pods API (l'HPA est-il au maximum ?).
+2. Conflits : les compteurs de `fdbx` (conflits, retries, nouvelles transactions, budgets épuisés) exposés par les métriques. Beaucoup de conflits sur une table : une clé très écrite. FDB déconseille de modifier une même clé plus de 10 à 100 fois par seconde (plan §3) ; c'est un écart assumé avec DynamoDB. Côté client : répartir les écritures sur plusieurs clés.
+3. Latence de commit FDB (`status json`, `cluster.latency_probe`) : si elle monte avec le reste, le goulot est dans FDB (disques des logs, files des storage).
+4. GC Go : une latence en dents de scie sur des pods proches de leur limite mémoire. Relever la limite mémoire (`GOMEMLIMIT` la suit).
+5. Un job de fond lourd (backfill, purge, balayage TTL) en même temps : réduire `worker.concurrency`.
+
+### Disque plein
+
+Symptômes : écritures de plus en plus lentes puis refusées, `status details` signale des storage servers presque pleins ; le ratekeeper limite (`storage_server_min_free_space` ou proche) avant que le disque soit réellement plein. Seuils exacts à vérifier dans la documentation FDB de la version déployée.
+
+1. `status json` : `cluster.data.total_kv_size_bytes`, et l'espace libre par processus storage.
+2. Ajouter des processus storage (`fdb.processCounts.storage`) : le data distributor redistribue les données, ce qui demande du temps et un peu de place. Ou agrandir les volumes si la classe de stockage le permet (`fdb.storage.volumeSize`, suivant le support de l'opérateur).
+3. Libérer : `DeleteTable` efface une table d'un `ClearRange` ; FDB rend l'espace en arrière-plan, pas tout de suite. Les streams gardent 24 h d'enregistrements (job `streams.purge`, chaque minute) : un job de purge `FAILED` fait grossir la table, à relancer (`jobs retry`).
+4. Les logs aussi ont des disques : une file de log qui ne se vide pas (un storage server en panne) remplit leur volume.

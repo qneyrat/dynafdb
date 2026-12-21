@@ -291,7 +291,7 @@ func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
 	for _, ix := range t.GSIs {
 		g := api.GlobalSecondaryIndexDescription{
 			IndexName:      api.Ptr(ix.Name),
-			KeySchema:      keySchemaAPI(ix.KeySchema),
+			KeySchema:      indexKeySchemaAPI(ix),
 			Projection:     projectionAPI(ix.Projection),
 			IndexStatus:    api.Ptr(api.IndexStatus(ix.Status)),
 			IndexSizeBytes: api.Ptr(int64(0)),

@@ -415,8 +415,10 @@ func (x *Executor) TransactWriteItems(ctx context.Context, in *api.TransactWrite
 		break
 	}
 	var rp errReplay
+	kind := capacity.Write
 	if errors.As(err, &rp) {
-		out, err = rp.out, nil
+		// A ClientRequestToken replay reads the items: read units.
+		out, err, kind = rp.out, nil, capacity.Read
 	}
 	if err != nil {
 		if pe, ok := protocol.AsError(err); ok {
@@ -426,6 +428,9 @@ func (x *Executor) TransactWriteItems(ctx context.Context, in *api.TransactWrite
 	}
 	if out.Err != nil {
 		return nil, out.Err.protocolError()
+	}
+	for _, c := range out.Consumed {
+		capacity.Record(ctx, kind, c)
 	}
 	return x.writeOutput(in, acts, out), nil
 }
@@ -701,7 +706,7 @@ func itemCollectionMetrics(acts []*action) map[string][]api.ItemCollectionMetric
 		}
 		out[a.t.Name] = append(out[a.t.Name], api.ItemCollectionMetrics{
 			ItemCollectionKey:   types.Item{pk: v},
-			SizeEstimateRangeGB: []float64{0, 1},
+			SizeEstimateRangeGB: []api.Double{0, 1},
 		})
 	}
 	return out

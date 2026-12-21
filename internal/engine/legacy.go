@@ -257,18 +257,28 @@ func legacyStatementSize(updates map[string]api.AttributeValueUpdate) int {
 	return n
 }
 
-func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchema) (*expr.Update, error) {
+// legacyUpdate translates AttributeUpdates. An update of a key attribute
+// is an error, or with deferKey the returned keyErr (the first such
+// attribute, the others go on being translated without it).
+func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchema, deferKey bool) (_ *expr.Update, keyErr, _ error) {
 	if updates == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	u := &expr.Update{}
 	for _, name := range sortedNames(updates) {
 		a := updates[name]
 		if name == "" {
-			return nil, validation(types.MsgEmptyName)
+			return nil, nil, validation(types.MsgEmptyName)
 		}
 		if name == ks.PartitionKey || name == ks.SortKey {
-			return nil, validation(msgInvalidParams + "Cannot update attribute " + name + ". This attribute is part of the key")
+			err := validation(msgInvalidParams + "Cannot update attribute " + name + ". This attribute is part of the key")
+			if !deferKey {
+				return nil, nil, err
+			}
+			if keyErr == nil {
+				keyErr = err
+			}
+			continue
 		}
 		action := "PUT"
 		if a.Action != nil {
@@ -277,11 +287,11 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchem
 		switch action {
 		case "PUT", "ADD", "DELETE":
 		default:
-			return nil, validation("Member must satisfy enum value set: [ADD, DELETE, PUT]")
+			return nil, nil, validation("Member must satisfy enum value set: [ADD, DELETE, PUT]")
 		}
 		if a.Value == nil {
 			if action != "DELETE" {
-				return nil, validation(msgInvalidParams + "Only DELETE action is allowed when no attribute value is specified")
+				return nil, nil, validation(msgInvalidParams + "Only DELETE action is allowed when no attribute value is specified")
 			}
 			u.Actions = append(u.Actions, expr.UpdateAction{Kind: expr.ActionRemove, Path: expr.Path{{Name: name}}})
 			continue
@@ -296,7 +306,7 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchem
 			case types.KindSS, types.KindNS, types.KindBS:
 				u.Actions = append(u.Actions, expr.UpdateAction{Kind: expr.ActionDelete, Path: path, Value: valueOf(v)})
 			default:
-				return nil, validation(msgInvalidParams + "DELETE action with value is not supported for the type " + legacyTypeName(v.Kind))
+				return nil, nil, validation(msgInvalidParams + "DELETE action with value is not supported for the type " + legacyTypeName(v.Kind))
 			}
 		case "ADD":
 			switch v.Kind {
@@ -312,9 +322,9 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchem
 					},
 				}})
 			default:
-				return nil, validation(msgInvalidParams + "ADD action is not supported for the type " + legacyTypeName(v.Kind))
+				return nil, nil, validation(msgInvalidParams + "ADD action is not supported for the type " + legacyTypeName(v.Kind))
 			}
 		}
 	}
-	return u, nil
+	return u, keyErr, nil
 }

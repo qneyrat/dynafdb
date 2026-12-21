@@ -1,0 +1,57 @@
+{
+  "workload": "A",
+  "desc": "50% read, 50% update",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 128,
+  "endpoints": 4,
+  "target_ops_s": 0,
+  "records": 1000000,
+  "label": "fdb3-A-p4-c128",
+  "client_cpu_s": 21.6162,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 26928,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 126939,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 342.34450722099956,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 774.2843450229993,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 379605,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 126942,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 684.8775114160009,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 3129.257465814988,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 26988,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 126374,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 126943,
+    "go_gc_duration_seconds_count": 4357,
+    "go_gc_duration_seconds_sum": 1.011283838,
+    "go_memstats_heap_inuse_bytes": 18587648,
+    "process_cpu_seconds_total": 72.62,
+    "process_resident_memory_bytes": 259723264
+  },
+  "result": {
+    "throughput_ops_s": 8443.2,
+    "attempts_ops_s": 8443.2,
+    "ops": {
+      "read": {
+        "count": 126399,
+        "mean_us": 4228.863,
+        "p50_us": 3260.416,
+        "p95_us": 7897.088,
+        "p99_us": 31588.352,
+        "p999_us": 56885.248,
+        "max_us": 71084.666
+      },
+      "update": {
+        "count": 126897,
+        "mean_us": 26110.342,
+        "p50_us": 6258.688,
+        "p95_us": 60030.976,
+        "p99_us": 446693.376,
+        "p999_us": 2566914.048,
+        "max_us": 7547814.041
+      }
+    },
+    "next_id": 1298698,
+    "seconds": 30
+  },
+  "started": "2026-12-21T21:27:11.112789+01:00"
+}

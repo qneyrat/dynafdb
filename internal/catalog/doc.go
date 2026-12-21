@@ -32,6 +32,20 @@
 // (Table.SetExt / GetExt). Descriptors returned by the catalog are shared:
 // Clone before changing one, or use Mutate.
 //
+// A GSI may have a multi-attribute key (up to MaxGSIHashKeys HASH then
+// MaxGSIRangeKeys RANGE attributes): Index.Multi lists them, KeySchema
+// keeps the first HASH and first RANGE attribute, and HashAttrs,
+// RangeAttrs, KeyNames and IsKeyAttr cover both forms (descriptors without
+// Multi read as before). parseGSIKeySchema checks a GSI KeySchema in
+// DynamoDB Local's order (testdata/gen_mgsi_oracle.py, 58 CreateTable
+// requests): length 8, then per element name, name length, key type and a
+// repeated name ("Two keys can not have the same name"), then no HASH, key
+// order, "Too many partition keys. GSI can have at most 4 partition keys",
+// "Too many sort keys. GSI can have at most 4 sort keys", then attributes
+// not defined. The table and LSI key schemas keep their rules. DynamoDB
+// Local accepts and stores another KeyType than HASH or RANGE in a GSI key;
+// we answer the real service's enum error (wording unverified).
+//
 // ARNs: arn:aws:dynamodb:<Region>:<Account>:table/<name>, /index/<name>,
 // /stream/<label> (Config.Region, Config.Account).
 //
@@ -47,12 +61,31 @@
 // when it moved. Every change (Save) bumps both, at commit. In a
 // read-write transaction Table also adds a read conflict on the
 // descriptor's key: a write racing with an UpdateTable or DeleteTable of
-// the same table retries with the new descriptor.
+// the same table retries with the new descriptor. CacheStats counts the
+// lookups served from the cache (Hits), from the cache after reading the
+// cell's version (Revalidated) and from FDB (Misses), for metrics.
 //
 // Mutate(ctx, name, fn) and MutateTx(tr, name, fn) change a descriptor
 // (UpdateTimeToLive, stream state, index status at the end of a
 // backfill). Save bumps the metadata version, after which the transaction
 // must not read it (FDB error 1036): do lookups first.
+//
+// # Idempotent control plane (decision D11)
+//
+// A control plane change replayed after commit_unknown_result (or a
+// timeout while committing) must answer like the first attempt, not
+// "Table already has an enabled stream" or "Index is being created", and
+// must not apply twice (a stream split would double twice). RunMarked(ctx,
+// c, t0, fn) runs fn with an fdbx idempotency marker in the table's key
+// space (keys.MarkerKey(t0.Prefix, fresh UUID)), storing the JSON of the
+// result; the engine's marker GC job clears it after 10 minutes. It
+// serves UpdateTable (capacity, billing, streams, GSI create, delete and
+// update, deletion protection, table class), TagResource, UntagResource
+// and Mutate (streams.Service.Split among others); the table is looked up
+// first and fn checks that its ID did not change. CreateTable is
+// idempotent by its table ID (chosen before the loop: finding its own ID
+// means its commit happened), DeleteTable by remembering the table it
+// marked. UpdateTimeToLive has its own marker (package ttl).
 //
 // # Statuses
 //
@@ -75,6 +108,8 @@
 // removed from the descriptor and its key space cleared with one
 // ClearRange in the same transaction; OnDelete is then called, and the
 // index package puts it back as DELETING until its drop job removes it.
+// RemoveGSI (admin.go) does the same removal without the hook, for
+// operator tools (index.Abort).
 //
 // # Validation
 //

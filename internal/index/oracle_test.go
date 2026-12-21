@@ -13,10 +13,8 @@ import (
 	"github.com/qneyrat/dynafdb/internal/capacity"
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
-	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/index"
-	"github.com/qneyrat/dynafdb/internal/keys"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
@@ -111,17 +109,14 @@ func TestOracleValidate(t *testing.T) {
 }
 
 // TestOracleReads replays the validation of Query and Scan on indexes
-// through Lookup and CheckRead (the request's expressions parsed as the
-// query layer does).
+// recorded on DynamoDB Local, through the engine (which serves index reads:
+// package engine, query.go and scan.go).
 func TestOracleReads(t *testing.T) {
 	o := loadOracle(t)
 	e := newEnv(t)
 	e.createTable(t, o.Tables["ixr"])
-	tb := e.table(t, "ixr")
 	for _, c := range o.Reads {
-		var in api.QueryInput
-		decode(t, c.Request, &in)
-		_, err := readCheck(tb, c.Op == "Scan", &in)
+		_, err := e.call(context.Background(), c.Op, c.Request)
 		if c.Status == 200 {
 			if err != nil {
 				t.Errorf("%s %s: got %v, DynamoDB Local accepts", c.Op, c.Name, err)
@@ -130,34 +125,6 @@ func TestOracleReads(t *testing.T) {
 			t.Errorf("%s %s:\n got  %v\n want %s: %s", c.Op, c.Name, err, c.Type, c.Message)
 		}
 	}
-}
-
-func readCheck(tb *catalog.Table, scan bool, in *api.QueryInput) (*index.Plan, error) {
-	ix, err := index.Lookup(tb, *in.IndexName)
-	if err != nil {
-		return nil, err
-	}
-	env := &expr.Env{Names: in.ExpressionAttributeNames, Values: in.ExpressionAttributeValues}
-	r := index.ReadRequest{Scan: scan}
-	if in.ConsistentRead != nil {
-		r.Consistent = *in.ConsistentRead
-	}
-	if in.Select != nil {
-		r.Select = string(*in.Select)
-	}
-	if in.FilterExpression != nil {
-		if r.Filter, err = expr.ParseFilter(*in.FilterExpression, env); err != nil {
-			return nil, err
-		}
-	}
-	if in.ProjectionExpression != nil {
-		p, err := expr.ParseProjection(*in.ProjectionExpression, env)
-		if err != nil {
-			return nil, err
-		}
-		r.Projection = p.Paths
-	}
-	return index.CheckRead(tb, ix, r)
 }
 
 // TestOracleWrites replays a random sequence of writes recorded on
@@ -214,11 +181,11 @@ func TestOracleWrites(t *testing.T) {
 	t.Logf("%d index charges differ from DynamoDB Local on partial index keys", quirks)
 	checkIndexes(t, e.db, tb)
 	for _, s := range o.Scans {
-		ix, err := index.Lookup(tb, s.Index)
-		if err != nil {
-			t.Fatal(err)
+		ix := tb.Index(s.Index)
+		if ix == nil {
+			t.Fatalf("no index %s", s.Index)
 		}
-		got := scanIndex(t, e.db, tb, ix)
+		got := scanIndex(t, e, tb, ix)
 		var want []types.Item
 		for _, raw := range s.Items {
 			it, err := types.ParseItem(raw)
@@ -233,29 +200,24 @@ func TestOracleWrites(t *testing.T) {
 	}
 }
 
-func scanIndex(t *testing.T, db *fdbx.DB, tb *catalog.Table, ix *catalog.Index) []types.Item {
+// scanIndex reads every entry of ix with Scan (IndexName), page by page:
+// the projected entries.
+func scanIndex(t *testing.T, e *env, tb *catalog.Table, ix *catalog.Index) []types.Item {
 	t.Helper()
-	plan, err := index.CheckRead(tb, ix, index.ReadRequest{Scan: true})
-	if err != nil {
-		t.Fatal(err)
+	var out []types.Item
+	req := map[string]any{"TableName": tb.Name, "IndexName": ix.Name}
+	for {
+		res, err := e.call(context.Background(), "Scan", mustJSON(t, req))
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := res.(*api.ScanOutput)
+		out = append(out, page.Items...)
+		if page.LastEvaluatedKey == nil {
+			return out
+		}
+		req["ExclusiveStartKey"] = page.LastEvaluatedKey
 	}
-	space := keys.LSISpace(tb.Prefix, ix.Num)
-	if ix.Global {
-		space = keys.GSISpace(tb.Prefix, ix.Num)
-	}
-	b, end := keys.ComponentRange(space)
-	out, err := fdbx.Read(context.Background(), db, func(tr fdb.ReadTransaction) ([]types.Item, error) {
-		var items []types.Item
-		_, err := plan.Scan(tr, engine.RangeOptions{Begin: b, End: end}, func(r index.Record) (bool, error) {
-			items = append(items, r.Item)
-			return true, nil
-		})
-		return items, err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // sameItems compares two lists of items regardless of order.
@@ -316,12 +278,12 @@ func consumedUnits(t *testing.T, body []byte) map[string]float64 {
 			t.Fatal(err)
 		}
 	}
-	out := map[string]float64{"table": *c.Table.CapacityUnits, "total": *c.CapacityUnits}
+	out := map[string]float64{"table": float64(*c.Table.CapacityUnits), "total": float64(*c.CapacityUnits)}
 	for k, v := range c.GlobalSecondaryIndexes {
-		out[k] = *v.CapacityUnits
+		out[k] = float64(*v.CapacityUnits)
 	}
 	for k, v := range c.LocalSecondaryIndexes {
-		out[k] = *v.CapacityUnits
+		out[k] = float64(*v.CapacityUnits)
 	}
 	return out
 }

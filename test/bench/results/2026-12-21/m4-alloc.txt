@@ -1,0 +1,28 @@
+File: dynafdb
+Build ID: 21adf63cf9db5ba01610ac2425068684cbbf08c7
+Type: alloc_space
+Time: 2026-12-21 20:42:32 CET
+Showing nodes accounting for 4183.91MB, 66.93% of 6251.11MB total
+Dropped 205 nodes (cum <= 31.26MB)
+Showing top 20 nodes out of 153
+      flat  flat%   sum%        cum   cum%
+  760.15MB 12.16% 12.16%  1021.67MB 16.34%  github.com/qneyrat/dynafdb/internal/types.decodeEntries[go.shape.map[string]github.com/qneyrat/dynafdb/internal/types.AV]
+  451.92MB  7.23% 19.39%   451.92MB  7.23%  github.com/qneyrat/dynafdb/internal/types.appendBytes[go.shape.string] (inline)
+  352.77MB  5.64% 25.03%   352.77MB  5.64%  github.com/qneyrat/dynafdb/internal/types.appendString
+  344.57MB  5.51% 30.55%   344.57MB  5.51%  github.com/qneyrat/dynafdb/internal/types.CloneItem
+  318.34MB  5.09% 35.64%   318.34MB  5.09%  github.com/apple/foundationdb/bindings/go/src/fdb._Cfunc_GoBytes (inline)
+  256.52MB  4.10% 39.74%   256.52MB  4.10%  github.com/qneyrat/dynafdb/internal/types.(*decoder).str (inline)
+  188.74MB  3.02% 42.76%   188.74MB  3.02%  bytes.growSlice
+  148.03MB  2.37% 45.13%   151.03MB  2.42%  github.com/qneyrat/dynafdb/internal/types.buildEntries[go.shape.map[string]github.com/qneyrat/dynafdb/internal/types.AV]
+  141.57MB  2.26% 47.39%   141.57MB  2.26%  encoding/json.(*Decoder).refill
+  139.53MB  2.23% 49.63%   141.53MB  2.26%  net/textproto.readMIMEHeader
+  134.57MB  2.15% 51.78%   137.07MB  2.19%  io.ReadAll
+  129.02MB  2.06% 53.84%   148.03MB  2.37%  github.com/qneyrat/dynafdb/internal/types.(*parser).node
+  118.53MB  1.90% 55.74%   125.53MB  2.01%  net/textproto.MIMEHeader.Set
+  116.03MB  1.86% 57.59%   116.03MB  1.86%  net/http.Header.Clone
+  114.02MB  1.82% 59.42%   114.02MB  1.82%  github.com/qneyrat/dynafdb/internal/types.KeyOf (inline)
+     108MB  1.73% 61.15%      131MB  2.10%  encoding/json.(*scanner).error (inline)
+  103.03MB  1.65% 62.79%  5273.35MB 84.36%  github.com/qneyrat/dynafdb/internal/server.(*Server).handle.(*Server).intercepted.func1
+   94.53MB  1.51% 64.31%   314.07MB  5.02%  net/http.readRequest
+   86.02MB  1.38% 65.68%   432.11MB  6.91%  net/http.(*conn).readRequest
+   78.02MB  1.25% 66.93%    78.02MB  1.25%  encoding/json.NewDecoder (inline)

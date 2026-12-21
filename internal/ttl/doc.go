@@ -93,6 +93,21 @@
 // Expired items stay readable (GetItem, Query, Scan) until the sweep
 // deletes them, as in DynamoDB.
 //
+// Backlog(tr, table, now) returns the expiry of the oldest entry due (one
+// limit-1 snapshot read per bucket, issued at once): now minus it is how
+// far the sweep is behind (metric dynafdb_ttl_backlog_seconds).
+//
+// # Operator action (admin.go)
+//
+// Service.Reset unblocks a table stuck in ENABLING (backfill FAILED,
+// aborted or lost) in one descriptor change: either the enabling starts
+// over (generation incremented, new KindBackfill job in the same
+// transaction, older backfills stop at their next step), or, with
+// disable, TTL is turned off as UpdateTimeToLive would (TTL index
+// cleared, DISABLED) while the generation is kept, so a stale backfill
+// cannot mark a later enabling ENABLED. Unfinished older backfill jobs
+// are marked ABORTED. dynafdbctl ttl reset [-disable].
+//
 // # Contract with the streams hook
 //
 // A TTL deletion is a Mutation with Kind engine.WriteDelete, Old set, New

@@ -18,6 +18,7 @@
 //	indexes.go      OrderIndexes   LSI/GSI hook, GSI backfill and drop  (package index)
 //	ttl.go          OrderTTL       UpdateTimeToLive, DescribeTimeToLive, TTL hook, sweep (package ttl)
 //	streams.go      OrderStreams   ListStreams, DescribeStream, GetShardIterator, GetRecords
+//	throttle.go     OrderThrottle  RCU/WCU throttling interceptor when Config.Throttle is set (package throttle)
 //
 // A feature file looks like:
 //
@@ -47,6 +48,58 @@
 // item operations (TableName, table existence and ReturnValues are checked
 // before attribute values, as DynamoDB does). Validation messages come from
 // the catalog and engine packages and are checked against DynamoDB Local.
+//
+// # Interception (Intercept)
+//
+// Every handler registered with Handle or HandleStreams, and every
+// unimplemented operation, runs inside one wrapper (intercept.go) that:
+//
+//   - builds a Call: operation, service, request ID, principal, remote
+//     address, raw request, start time and request size; Call.Tables()
+//     (sorted, unique: TableName, RequestItems keys, TransactItems
+//     members, table of ResourceArn or StreamArn) and Call.Index() are
+//     read leniently from the body on first use;
+//   - puts a capacity.Recorder in the context (Call.Capacity): the engine
+//     and package txn record there what each operation really consumed,
+//     read or write units per table and index, whether or not the client
+//     asked for ConsumedCapacity (failed conditional writes included);
+//   - sets the request's FDB retry deadline (fdbx.WithRetryDeadline: start
+//     plus the DB's retry budget), shared by all the request's transactions;
+//   - runs the Before hooks (Order ascending; one may refuse the request
+//     with a *protocol.Error, the handler then does not run), the handler,
+//     encodes the response itself to know its size, and runs every After
+//     hook (reverse order, always: refusal, error, panic) with End,
+//     Status, ResponseBytes, Err (the *protocol.Error sent) and Cause (the
+//     non-protocol error behind it);
+//   - maps a spent retry budget (*fdbx.RetryError) to 503
+//     ServiceUnavailable (RetryExhausted), which the SDKs retry; other
+//     non-protocol errors stay InternalServerError, logged by protocol.
+//
+// Requests rejected before a handler (unknown target, bad JSON, failed
+// authentication) do not reach interceptors: protocol.Metrics
+// (Config.Metrics) sees them. Orders: InterceptObserve (10) for metrics
+// and traces, outermost; InterceptAdmit (20) for throttling. A feature
+// registers its interceptor from its own file:
+//
+//	func init() {
+//		RegisterFeature(Feature{Name: "throttle", Order: OrderThrottle, Setup: func(s *Server) error {
+//			s.Intercept(Interceptor{Name: "throttle", Order: InterceptAdmit,
+//				Before: func(ctx context.Context, c *Call) (context.Context, error) {
+//					if !buckets.Allow(c.Tables(), c.Operation) {
+//						return nil, protocol.NewProvisionedThroughputExceededException("")
+//					}
+//					return nil, nil
+//				},
+//				After: func(ctx context.Context, c *Call) {
+//					for _, u := range c.Capacity.Usage() {
+//						buckets.Debit(u.Consumed.TableName, u.Kind, u.Consumed)
+//					}
+//				}})
+//			return nil
+//		}})
+//	}
+//
+// Config.Interceptors adds interceptors at New, before the features.
 //
 // # Authentication
 //

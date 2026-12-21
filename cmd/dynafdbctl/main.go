@@ -3,20 +3,29 @@
 //	dynafdbctl [-cluster-file f] [-cell c] keys create [-name n]
 //	dynafdbctl keys list
 //	dynafdbctl keys disable|enable|delete <access-key-id>
-//	dynafdbctl status
+//	dynafdbctl status [--json [--raw]]
 //	dynafdbctl jobs list
-//	dynafdbctl jobs delete <job-id>
+//	dynafdbctl jobs show|retry|delete <job-id>
+//	dynafdbctl jobs abort [-reason r] <job-id>
+//	dynafdbctl index abort <table> <index>
+//	dynafdbctl index check [-repair] [-json] <table> <index>
+//	dynafdbctl ttl reset [-disable] <table>
+//	dynafdbctl cells list
+//
+// Runbooks using these commands: docs/ops.md.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"text/tabwriter"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
+	"github.com/apple/foundationdb/bindings/go/src/fdb/directory"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/catalog"
@@ -33,9 +42,24 @@ commands:
   keys disable <id>         disable an access key
   keys enable <id>          enable an access key
   keys delete <id>          delete an access key
-  status                    cluster and cell summary
+  status [--json [--raw]]   cluster and cell summary (--json: FDB status
+                            summary and tables; --raw: whole status json)
   jobs list                 list background jobs
+  jobs show <id>            a job and its tasks (progress, failures)
+  jobs retry <id>           put a FAILED or ABORTED job back in the queue
+  jobs abort [-reason r] <id>
+                            stop a PENDING or FAILED job (ABORTED)
   jobs delete <id>          delete a job
+  index abort <table> <index>
+                            remove a GSI stuck in CREATING (or DELETING)
+                            with its entries
+  index check [-repair] [-json] [-batch n] <table> <index>
+                            compare a GSI or LSI with a scan of its table;
+                            -repair fixes it (exit 3: inconsistent)
+  ttl reset [-disable] <table>
+                            unblock a TTL stuck in ENABLING: restart the
+                            backfill, or turn TTL off with -disable
+  cells list                cells of the cluster, tables and jobs
 
 flags:`)
 	flag.PrintDefaults()
@@ -53,11 +77,36 @@ func main() {
 		os.Exit(2)
 	}
 	ctx := context.Background()
+	args := flag.Args()
+	switch args[0] {
+	case "cells", "jobs", "index", "ttl", "status":
+		// Read-mostly commands: refuse a cell that does not exist rather
+		// than create it (fdbx.Open creates the cell's directory).
+		check(fdbx.SelectAPIVersion())
+		raw, err := openRaw(*clusterFile)
+		check(err)
+		if args[0] == "cells" {
+			if len(args) != 2 || args[1] != "list" {
+				usage()
+				os.Exit(2)
+			}
+			check(cellsList(ctx, raw, cellParent, os.Stdout))
+			return
+		}
+		if args[0] == "status" && statusJSONRequested(args[1:]) {
+			// status_json.go: prints FDB's status even when it is down.
+			os.Exit(statusJSON(ctx, raw, *clusterFile, *cell, *region, *account, args[1:], os.Stdout))
+		}
+		ok, err := directory.Exists(raw, append(append([]string(nil), cellParent...), *cell))
+		check(err)
+		if !ok {
+			check(fmt.Errorf("cell %q does not exist (dynafdbctl cells list)", *cell))
+		}
+	}
 	db, err := fdbx.Open(ctx, fdbx.Config{ClusterFile: *clusterFile, Cell: *cell})
 	check(err)
 	cat, err := catalog.New(ctx, db, catalog.Config{Region: *region, Account: *account})
 	check(err)
-	args := flag.Args()
 	switch args[0] {
 	case "keys":
 		keys(ctx, cat, args[1:])
@@ -67,9 +116,45 @@ func main() {
 		q, err := jobs.NewQueue(ctx, db)
 		check(err)
 		jobsCmd(ctx, q, args[1:])
+	case "index", "ttl":
+		q, err := jobs.NewQueue(ctx, db)
+		check(err)
+		cat.Jobs = q
+		if args[0] == "index" {
+			checkAdmin(indexAdmin(ctx, cat, q, args[1:], os.Stdout))
+		} else {
+			checkAdmin(ttlAdmin(ctx, cat, q, args[1:], os.Stdout))
+		}
 	default:
 		usage()
 		os.Exit(2)
+	}
+}
+
+// cellParent is the directory holding the cells (fdbx.Open uses
+// ["dynafdb", cell]).
+var cellParent = []string{"dynafdb"}
+
+func openRaw(clusterFile string) (fdb.Database, error) {
+	if clusterFile == "" {
+		return fdb.OpenDefault()
+	}
+	return fdb.OpenDatabase(clusterFile)
+}
+
+// checkAdmin exits on the error of an admin command: 2 for a usage error,
+// 3 for an inconsistent index, 1 otherwise.
+func checkAdmin(err error) {
+	switch {
+	case err == nil:
+	case errors.Is(err, errUsage):
+		usage()
+		os.Exit(2)
+	case errors.Is(err, errInconsistent):
+		fmt.Fprintln(os.Stderr, "dynafdbctl:", err)
+		os.Exit(3)
+	default:
+		check(err)
 	}
 }
 
@@ -174,6 +259,8 @@ func jobsCmd(ctx context.Context, q *jobs.Queue, args []string) {
 	case "delete":
 		need(args, 2)
 		check(q.Delete(ctx, args[1]))
+	case "show", "retry", "abort":
+		checkAdmin(jobsAdmin(ctx, q, args, os.Stdout))
 	default:
 		usage()
 		os.Exit(2)

@@ -1,0 +1,25 @@
+{
+  "records": 1000000,
+  "seconds": 45.742514167,
+  "items_per_s": 21861.50058016333,
+  "mb_per_s": 21.861500580163334,
+  "requests": 40000,
+  "unprocessed_retried": 0,
+  "batch_p50_ms": 55.836672,
+  "batch_p99_ms": 229.638144,
+  "client_cpu_s": 11.188831,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 40000,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 813.8529943179992,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 40016,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 40000,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 403.78471856699923,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 2436.3624320480003,
+    "dynafdb_requests_total{error=\"\",operation=\"BatchWriteItem\",status=\"200\"}": 40000,
+    "go_gc_duration_seconds_count": 9610,
+    "go_gc_duration_seconds_sum": 2.771616293,
+    "go_memstats_heap_inuse_bytes": 25419776,
+    "process_cpu_seconds_total": 106.72999999999999,
+    "process_resident_memory_bytes": 239960064
+  }
+}

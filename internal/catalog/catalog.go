@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -63,6 +64,25 @@ type Catalog struct {
 
 	mu    sync.Mutex
 	cache cacheState
+
+	cacheHits, cacheRevalidated, cacheMisses atomic.Int64
+}
+
+// CacheStats counts the descriptor lookups (Lookup, hence Table) since the
+// catalog was opened.
+type CacheStats struct {
+	// Hits were served from the cache, the metadata version unchanged.
+	Hits int64
+	// Revalidated were served from the cache after one extra read (the
+	// metadata version moved, the cell's catalog version did not).
+	Revalidated int64
+	// Misses read the descriptor from FDB.
+	Misses int64
+}
+
+// CacheStats returns the descriptor cache counters (metrics).
+func (c *Catalog) CacheStats() CacheStats {
+	return CacheStats{Hits: c.cacheHits.Load(), Revalidated: c.cacheRevalidated.Load(), Misses: c.cacheMisses.Load()}
 }
 
 type cacheState struct {
@@ -186,6 +206,7 @@ func (c *Catalog) Lookup(tr fdb.ReadTransaction, name string) (*Table, error) {
 	if bytes.Equal(mv, c.cache.mv) {
 		if t, ok := c.cache.entries[name]; ok {
 			c.mu.Unlock()
+			c.cacheHits.Add(1)
 			return t, nil
 		}
 	}
@@ -203,10 +224,12 @@ func (c *Catalog) Lookup(tr fdb.ReadTransaction, name string) (*Table, error) {
 		c.cache.mv = mv
 		if t, ok := c.cache.entries[name]; ok {
 			c.mu.Unlock()
+			c.cacheRevalidated.Add(1)
 			return t, nil
 		}
 	}
 	c.mu.Unlock()
+	c.cacheMisses.Add(1)
 
 	t, err := c.load(tr.Snapshot(), name)
 	if err != nil {
@@ -270,10 +293,25 @@ func (c *Catalog) bump(tr fdb.Transaction) {
 // Mutate changes the descriptor of an existing table (any status) in its
 // own transaction: fn receives a copy to modify, which is then saved. fn
 // may return an error to abort. Other packages use it for their settings
-// (TTL, streams, index status) and Table.SetExt for their own state.
+// (TTL, streams, index status) and Table.SetExt for their own state. The
+// change carries an idempotency marker (RunMarked), so fn is applied once
+// even when the commit result is unknown; a table dropped and recreated
+// since the lookup is ResourceNotFoundException.
 func (c *Catalog) Mutate(ctx context.Context, name string, fn func(tr fdb.Transaction, t *Table) error) (*Table, error) {
-	return fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (*Table, error) {
-		return c.MutateTx(tr, name, fn)
+	t0, err := c.lookup(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if t0 == nil {
+		return nil, NotFound()
+	}
+	return RunMarked(ctx, c, t0, func(tr fdb.Transaction) (*Table, error) {
+		return c.MutateTx(tr, name, func(tr fdb.Transaction, t *Table) error {
+			if t.ID != t0.ID {
+				return NotFound()
+			}
+			return fn(tr, t)
+		})
 	})
 }
 

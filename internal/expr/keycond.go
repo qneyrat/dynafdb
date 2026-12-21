@@ -38,20 +38,18 @@ func CheckKeyCondition(cond Condition, ks types.KeySchema) (*KeyCondition, error
 	if err := walkKey(cond, byName); err != nil {
 		return nil, err
 	}
+	// DynamoDB Local's order (probed 2026-12-21): the count, two conditions
+	// on a schema without sort key, the partition key's presence, value
+	// type and operator, then the sort key's presence.
 	if len(byName) > 2 {
 		return nil, errorf(msgKeyLength)
+	}
+	if len(byName) == 2 && !ks.HasSortKey() {
+		return nil, errorf(msgKeyNotSupported)
 	}
 	pk, ok := byName[ks.PartitionKey]
 	if !ok {
 		return nil, errorf(msgKeyMissed)
-	}
-	if len(byName) == 2 {
-		if !ks.HasSortKey() {
-			return nil, errorf(msgKeyNotSupported)
-		}
-		if _, ok := byName[ks.SortKey]; !ok {
-			return nil, errorf(msgKeyMissed)
-		}
 	}
 	for _, v := range pk.values {
 		if v.Kind != ks.PartitionKind {
@@ -60,6 +58,11 @@ func CheckKeyCondition(cond Condition, ks types.KeySchema) (*KeyCondition, error
 	}
 	if pk.op != KeyEQ {
 		return nil, errorf(msgKeyNotSupported)
+	}
+	if len(byName) == 2 {
+		if _, ok := byName[ks.SortKey]; !ok {
+			return nil, errorf(msgKeyMissed)
+		}
 	}
 	out := &KeyCondition{PartitionKey: pk.name, PartitionValue: pk.values[0]}
 	if sk, ok := byName[ks.SortKey]; ok && ks.HasSortKey() {

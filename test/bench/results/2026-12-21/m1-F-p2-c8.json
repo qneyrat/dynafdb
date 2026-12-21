@@ -1,0 +1,57 @@
+{
+  "workload": "F",
+  "desc": "50% read, 50% read-modify-write",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 8,
+  "endpoints": 2,
+  "target_ops_s": 0,
+  "records": 1000000,
+  "label": "m1-F-p2-c8",
+  "client_cpu_s": 14.932941000000001,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 226,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 40517,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 0.40979433099977314,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 58.251270633995546,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 202578,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 40517,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 113.5085862909491,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 93.86954763297672,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 226,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 81030,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 40517,
+    "go_gc_duration_seconds_count": 1339,
+    "go_gc_duration_seconds_sum": 0.09472067499999959,
+    "go_memstats_heap_inuse_bytes": 8134656,
+    "process_cpu_seconds_total": 41.190000000000055,
+    "process_resident_memory_bytes": 181317632
+  },
+  "result": {
+    "throughput_ops_s": 2701.1,
+    "attempts_ops_s": 2701.1,
+    "ops": {
+      "read": {
+        "count": 40520,
+        "mean_us": 1477.946,
+        "p50_us": 1089.536,
+        "p95_us": 3784.704,
+        "p99_us": 6127.616,
+        "p999_us": 12517.376,
+        "max_us": 58376.083
+      },
+      "rmw": {
+        "count": 40513,
+        "mean_us": 4445.296,
+        "p50_us": 3358.72,
+        "p95_us": 9371.648,
+        "p99_us": 21889.024,
+        "p999_us": 34865.152,
+        "max_us": 122121.833
+      }
+    },
+    "next_id": 1097471,
+    "seconds": 30
+  },
+  "started": "2026-12-21T20:11:44.669338+01:00"
+}

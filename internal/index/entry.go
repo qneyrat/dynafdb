@@ -23,6 +23,9 @@ func Conforms(ix *catalog.Index, item types.Item) bool {
 	if item == nil {
 		return false
 	}
+	if ix.IsMulti() {
+		return conformsMulti(ix, item)
+	}
 	ks := ix.KeySchema
 	if !conformsAttr(item, ks.PartitionKey, ks.PartitionKind, types.MaxPartitionKeySize) {
 		return false
@@ -42,12 +45,38 @@ func conformsAttr(item types.Item, name string, kind types.Kind, max int) bool {
 	return types.ValueSize(v) <= max
 }
 
+// conformsMulti is Conforms for a multi-attribute key: every HASH and
+// RANGE attribute conforms, and the HASH values add up to at most 2048
+// bytes, the RANGE values to at most 1024 (DynamoDB's aggregate limits,
+// which also keep the entry key within FoundationDB's key size).
+func conformsMulti(ix *catalog.Index, item types.Item) bool {
+	for _, part := range []struct {
+		attrs []types.KeyAttr
+		max   int
+	}{{ix.HashAttrs(), types.MaxPartitionKeySize}, {ix.RangeAttrs(), types.MaxSortKeySize}} {
+		total := 0
+		for _, a := range part.attrs {
+			if !conformsAttr(item, a.Name, a.Kind, part.max) {
+				return false
+			}
+			total += types.ValueSize(item[a.Name])
+		}
+		if total > part.max {
+			return false
+		}
+	}
+	return true
+}
+
 // EntryKey returns the FoundationDB key of item's entry in ix (keys.LSIKey
 // or keys.GSIKey: a pointer to the base item, with an empty value), or
 // ok=false when the item has no entry (sparse index, or Conforms is false).
 func EntryKey(t *catalog.Table, ix *catalog.Index, item types.Item) (key []byte, ok bool, err error) {
 	if !Conforms(ix, item) {
 		return nil, false, nil
+	}
+	if ix.IsMulti() {
+		return keys.GSIMultiKey(t.Prefix, ix.Num, ix.HashAttrs(), ix.RangeAttrs(), t.KeySchema, item)
 	}
 	if ix.Global {
 		return keys.GSIKey(t.Prefix, ix.Num, ix.KeySchema, t.KeySchema, item)
@@ -76,8 +105,9 @@ func Project(t *catalog.Table, ix *catalog.Index, item types.Item) types.Item {
 	}
 	keep(t.KeySchema.PartitionKey)
 	keep(t.KeySchema.SortKey)
-	keep(ix.KeySchema.PartitionKey)
-	keep(ix.KeySchema.SortKey)
+	for _, n := range ix.KeyNames() {
+		keep(n)
+	}
 	if ix.Projection.Type == catalog.ProjectInclude {
 		for _, a := range ix.Projection.NonKey {
 			keep(a)

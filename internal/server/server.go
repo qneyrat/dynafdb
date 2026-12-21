@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/qneyrat/dynafdb/internal/catalog"
@@ -14,6 +15,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/sigv4"
 	"github.com/qneyrat/dynafdb/internal/streams"
+	"github.com/qneyrat/dynafdb/internal/throttle"
 )
 
 // Auth modes.
@@ -45,6 +47,11 @@ type Config struct {
 	// retention, iterator lifetime, automatic splits); zero values take
 	// the streams package defaults.
 	Streams streams.Config
+	// Interceptors are added (Server.Intercept) before the features run.
+	Interceptors []Interceptor
+	// Throttle enables RCU/WCU throttling (throttle.go, package throttle);
+	// nil disables it (the default: DynamoDB Local does not throttle).
+	Throttle *throttle.Config
 }
 
 // Server wires the DynamoDB API to the engine. It is an http.Handler.
@@ -57,6 +64,9 @@ type Server struct {
 	Jobs *jobs.Registry
 
 	registered map[string]bool
+
+	icMu         sync.Mutex
+	interceptors atomic.Pointer[[]Interceptor]
 }
 
 // Feature is one part of the API wired into a Server: it registers its
@@ -124,6 +134,9 @@ func New(cfg Config, cat *catalog.Catalog, eng *engine.Engine) (*Server, error) 
 		cfg.Jobs = jobs.NewRegistry()
 	}
 	s := &Server{Catalog: cat, Engine: eng, Proto: protocol.NewServer(pc), Config: cfg, Jobs: cfg.Jobs, registered: map[string]bool{}}
+	for _, ic := range cfg.Interceptors {
+		s.Intercept(ic)
+	}
 	featuresMu.Lock()
 	fs := append([]Feature(nil), features...)
 	featuresMu.Unlock()
@@ -152,7 +165,7 @@ func (s *Server) HandleStreams(op string, h protocol.Handler) {
 }
 
 func (s *Server) handle(target string, h protocol.Handler) {
-	s.Proto.Register(target, h) // panics on a duplicate
+	s.Proto.Register(target, s.intercepted(h)) // panics on a duplicate
 	s.registered[target] = true
 }
 

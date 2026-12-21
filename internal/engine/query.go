@@ -130,8 +130,9 @@ func indexPaths(t *catalog.Table, ix *catalog.Index) []expr.Path {
 	}
 	add(t.KeySchema.PartitionKey)
 	add(t.KeySchema.SortKey)
-	add(ix.KeySchema.PartitionKey)
-	add(ix.KeySchema.SortKey)
+	for _, n := range ix.KeyNames() {
+		add(n)
+	}
 	if ix.Projection.Type == catalog.ProjectInclude {
 		for _, n := range ix.Projection.NonKey {
 			add(n)
@@ -453,11 +454,26 @@ func checkKeyPaths(x any, t *catalog.Table, ixKS []types.KeySchema) error {
 	return nil
 }
 
-// allIndexKeySchemas returns the key schemas of the table's indexes.
+// allIndexKeySchemas returns the key schemas of the table's indexes (see
+// indexKeySchemas).
 func allIndexKeySchemas(t *catalog.Table) []types.KeySchema {
 	var out []types.KeySchema
 	for _, ix := range t.Indexes() {
-		out = append(out, ix.KeySchema)
+		out = append(out, indexKeySchemas(ix)...)
+	}
+	return out
+}
+
+// indexKeySchemas returns the key schema of ix for checkKeyPaths: its
+// KeySchema, or, for a multi-attribute key, one schema per key attribute
+// (HASH ones, then RANGE ones).
+func indexKeySchemas(ix *catalog.Index) []types.KeySchema {
+	if !ix.IsMulti() {
+		return []types.KeySchema{ix.KeySchema}
+	}
+	var out []types.KeySchema
+	for _, n := range ix.KeyNames() {
+		out = append(out, types.KeySchema{PartitionKey: n})
 	}
 	return out
 }
@@ -507,17 +523,28 @@ func checkFilterProjected(t *catalog.Table, ix *catalog.Index, filter expr.Condi
 	return nil
 }
 
-// checkProjected rejects the projected attributes a GSI does not project,
-// in java.util.HashSet order of the paths taken from last to first (an LSI
-// fetches them from the table instead).
+// checkProjected rejects the projected attributes a GSI does not project
+// (an LSI fetches them from the table instead), listed in DynamoDB Local's
+// order. Its model, fitted on probes of DynamoDB Local (2026-12-21,
+// testdata/oracle_read.json and the index package's oracle; neither the
+// first-appearance nor the reversed order alone fits them): the paths are
+// put, last to first, in a hash set whose element hash is 961 +
+// String.hashCode of the name (a two-field key whose first field hashes to
+// 0); the names it does not project are then put, in that set's iteration
+// order, in a set of names. "zz, yy" gives [yy, zz] and "yy, zz" [zz, yy]
+// (same bucket in both sets), while "zeta, aa" and "aa, zeta" both give
+// [zeta, aa] (same bucket of names only).
 func checkProjected(t *catalog.Table, ix *catalog.Index, projNames []string) error {
 	if ix == nil || !ix.Global || ix.Projection.Type == catalog.ProjectAll {
 		return nil
 	}
-	var missing []string
-	missing = nil
+	paths := make([]string, 0, len(projNames))
 	for i := len(projNames) - 1; i >= 0; i-- {
-		if n := projNames[i]; !ix.Projects(t, n) {
+		paths = append(paths, projNames[i])
+	}
+	var missing []string
+	for _, n := range javaOrderSeeded(paths, 961) {
+		if !ix.Projects(t, n) {
 			missing = append(missing, n)
 		}
 	}
@@ -579,8 +606,12 @@ func startKey(esk types.Item, t *catalog.Table, ix *catalog.Index) error {
 	add(t.KeySchema.PartitionKey, t.KeySchema.PartitionKind, false)
 	add(t.KeySchema.SortKey, t.KeySchema.SortKind, false)
 	if ix != nil {
-		add(ix.KeySchema.PartitionKey, ix.KeySchema.PartitionKind, true)
-		add(ix.KeySchema.SortKey, ix.KeySchema.SortKind, true)
+		for _, a := range ix.HashAttrs() {
+			add(a.Name, a.Kind, true)
+		}
+		for _, a := range ix.RangeAttrs() {
+			add(a.Name, a.Kind, true)
+		}
 	}
 	if len(esk) == 0 {
 		return validation(MsgStartKeyInvalid)
@@ -612,7 +643,8 @@ func startKey(esk types.Item, t *catalog.Table, ix *catalog.Index) error {
 			return validation(msgStartKeyRestart + MsgStartKeyInvalid + ": " + clientMessage(err))
 		}
 		msg := MsgStartKeyInvalid + ": " + types.MsgIndexKeyEmptyPut + "IndexName: " + ix.Name + ", IndexKey: " + a.name
-		if ix.Global {
+		// DynamoDB Local leaves the prefix out on a multi-attribute key.
+		if ix.Global && !ix.IsMulti() {
 			msg = msgStartKeyRestart + msg
 		}
 		return validation(msg)
@@ -644,6 +676,8 @@ func resumeKey(t *catalog.Table, ix *catalog.Index, esk types.Item, reverse bool
 			return b, nil
 		}
 		return e, nil
+	case ix.IsMulti():
+		k, _, err = keys.GSIMultiKey(t.Prefix, ix.Num, ix.HashAttrs(), ix.RangeAttrs(), t.KeySchema, esk)
 	case ix.Global:
 		k, _, err = keys.GSIKey(t.Prefix, ix.Num, ix.KeySchema, t.KeySchema, esk)
 	default:
@@ -750,10 +784,11 @@ func legacyExpected(c api.Condition) api.ExpectedAttributeValue {
 }
 
 // filterKeyAttr rejects a filter that reads a key attribute of the queried
-// key schema (Query only).
-func filterKeyAttr(member string, filter expr.Condition, ks types.KeySchema) error {
+// key schema (Query only): keyNames are the table's or the index's key
+// attributes, HASH ones first.
+func filterKeyAttr(member string, filter expr.Condition, keyNames []string) error {
 	names := conditionNames(filter)
-	for _, k := range []string{ks.PartitionKey, ks.SortKey} {
+	for _, k := range keyNames {
 		if k == "" {
 			continue
 		}
@@ -804,6 +839,7 @@ func (e *Engine) Query(ctx context.Context, in *api.QueryInput) (*api.QueryOutpu
 	if err != nil {
 		return nil, err
 	}
+	capacity.Record(ctx, capacity.Read, pg.consumed)
 	return &api.QueryOutput{Items: pg.items, Count: int32(pg.count), ScannedCount: int32(pg.scanned),
 		LastEvaluatedKey: pg.lek, ConsumedCapacity: readCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
 }
@@ -915,7 +951,7 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 	}
 	var ixKS []types.KeySchema
 	if ix != nil {
-		ixKS = []types.KeySchema{ix.KeySchema}
+		ixKS = indexKeySchemas(ix)
 	}
 	if in.FilterExpression != nil {
 		if err := checkKeyPaths(filter, t, ixKS); err != nil {
@@ -941,15 +977,34 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 	}
 	ks := readSchema(t, ix)
 	var kc *expr.KeyCondition
-	if kcCond != nil {
-		if kc, err = expr.CheckKeyCondition(kcCond, ks); err != nil {
-			return nil, clientError(err)
+	var mkc *expr.MultiKeyCondition // multi-attribute GSI key: kc stays nil
+	keyNames := []string{ks.PartitionKey, ks.SortKey}
+	switch {
+	case ix != nil && ix.IsMulti():
+		keyNames = ix.KeyNames()
+		if kcCond != nil {
+			mkc, err = expr.CheckMultiKeyCondition(kcCond, ix.HashAttrs(), ix.RangeAttrs())
+			err = clientError(err)
+		} else {
+			mkc, err = legacyMultiKeyCondition(legacyKC, in.KeyConditions, ix)
 		}
-	} else if kc, err = legacyKeyCondition(legacyKC, in.KeyConditions, ks); err != nil {
+		if err == nil {
+			err = checkMultiKeyConditionValues(mkc, ix)
+		}
+	case kcCond != nil:
+		if kc, err = expr.CheckKeyCondition(kcCond, ks); err != nil {
+			err = clientError(err)
+		}
+	default:
+		kc, err = legacyKeyCondition(legacyKC, in.KeyConditions, ks)
+	}
+	if err != nil {
 		return nil, err
 	}
-	if err := checkKeyConditionValues(kc, ix); err != nil {
-		return nil, err
+	if kc != nil {
+		if err := checkKeyConditionValues(kc, ix); err != nil {
+			return nil, err
+		}
 	}
 	if in.ExclusiveStartKey != nil {
 		if err := startKey(in.ExclusiveStartKey, t, ix); err != nil {
@@ -963,11 +1018,17 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 			// invalid"); we keep Local's answer.
 			return nil, validation(MsgStartKeyPredicate)
 		}
-		if !kc.Match(in.ExclusiveStartKey) {
+		match := false
+		if mkc != nil {
+			match = mkc.Match(in.ExclusiveStartKey)
+		} else {
+			match = kc.Match(in.ExclusiveStartKey)
+		}
+		if !match {
 			return nil, validation(MsgStartKeyPredicate)
 		}
 	}
-	if err := filterKeyAttr(filterMember, filter, ks); err != nil {
+	if err := filterKeyAttr(filterMember, filter, keyNames); err != nil {
 		return nil, err
 	}
 	if err := checkFilterProjected(t, ix, filter); err != nil {
@@ -993,7 +1054,12 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 	case ix == nil:
 		s.lastInRange = func(key types.Item) bool { return atFarBound(kc, s.reverse, key) }
 	}
-	if s.begin, s.end, err = queryRange(t, ix, kc); err != nil {
+	if mkc != nil {
+		s.begin, s.end, err = multiQueryRange(t, ix, mkc)
+	} else {
+		s.begin, s.end, err = queryRange(t, ix, kc)
+	}
+	if err != nil {
 		return nil, clientError(err)
 	}
 	if err := applyStart(s, in.ExclusiveStartKey); err != nil {
@@ -1133,6 +1199,9 @@ func legacyKeyCondition(conds map[string]expr.Condition, raw map[string]api.Cond
 	if len(conds) > 2 {
 		return nil, validation(msgKeyLength)
 	}
+	if len(conds) == 2 && !ks.HasSortKey() {
+		return nil, validation(msgKeyNotSupported)
+	}
 	pk, ok := raw[ks.PartitionKey]
 	if !ok {
 		return nil, validation(msgKeyMissed)
@@ -1193,14 +1262,18 @@ func legacyKeyCondition(conds map[string]expr.Condition, raw map[string]api.Cond
 // javaOrder returns distinct names, given in insertion order, in
 // java.util.HashMap (HashSet) iteration order, as DynamoDB Local lists
 // them: by bucket of the spread String.hashCode, then insertion order.
-func javaOrder(names []string) []string {
+func javaOrder(names []string) []string { return javaOrderSeeded(names, 0) }
+
+// javaOrderSeeded is javaOrder for set elements whose hash is seed +
+// String.hashCode of the name.
+func javaOrderSeeded(names []string, seed int32) []string {
 	c := uint32(16)
 	for float64(len(names)) > 0.75*float64(c) {
 		c *= 2
 	}
 	mask := c - 1
 	bucket := func(s string) uint32 {
-		var h int32
+		h := int32(0)
 		for _, r := range s {
 			if r >= 0x10000 {
 				r -= 0x10000
@@ -1210,7 +1283,7 @@ func javaOrder(names []string) []string {
 			}
 			h = 31*h + int32(r)
 		}
-		u := uint32(h)
+		u := uint32(seed + h)
 		return (u ^ (u >> 16)) & mask
 	}
 	out := append([]string(nil), names...)

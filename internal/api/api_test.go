@@ -205,7 +205,11 @@ func (p *parity) typ(desc string, rt reflect.Type, path string) {
 		if rt.Kind() != reflect.Slice || rt.Elem().Kind() != reflect.Uint8 {
 			fail()
 		}
-	case desc == "string" || desc == "bool" || desc == "int32" || desc == "int64" || desc == "float64":
+	case desc == "float64":
+		if rt != reflect.TypeFor[Double]() {
+			fail()
+		}
+	case desc == "string" || desc == "bool" || desc == "int32" || desc == "int64":
 		if rt.PkgPath() != "" || rt.Kind().String() != desc {
 			fail()
 		}

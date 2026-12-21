@@ -82,4 +82,32 @@
 //
 // DynamoDB Local never fills ReadCapacityUnits or WriteCapacityUnits, so
 // Report does not either.
+//
+// # Recorder
+//
+// A Recorder (WithRecorder, RecorderFrom) collects what one request really
+// consumed, whatever its ReturnConsumedCapacity: Record(ctx, Read|Write,
+// Consumed) and RecordTally are called by the engine (GetItem, Query,
+// Scan, PutItem, UpdateItem, DeleteItem, BatchGetItem, BatchWriteItem) and
+// package txn, after the transaction loop, next to where the response's
+// ConsumedCapacity is built. A write refused by its condition records
+// WriteUnits of the existing item (at least 1), as the AWS documentation
+// says DynamoDB charges (unverified; DynamoDB Local reports nothing then).
+// A ClientRequestToken replay of TransactWriteItems records read units.
+// The server puts a Recorder in every request (server.Call.Capacity) for
+// throttling and metrics.
+//
+// # Buckets and gate (throttling)
+//
+// Bucket is a token bucket of units (package throttle builds one per table
+// and GSI): it refills at its rate up to DefaultBurstSeconds (300 s, as
+// DynamoDB) of unused capacity, admits while its level is above zero, and
+// takes what a request consumed afterwards, possibly going negative (debt
+// paid by the refill). Times are passed in, so tests drive the clock.
+// SetRate (UpdateTable, a new share between pods) keeps the level, clamped,
+// never topped up.
+//
+// Gate (WithGate, GateFrom) lets the engine ask, table by table, how many
+// requests of a BatchGetItem or BatchWriteItem may run; the others go to
+// Unprocessed (engine/admit.go).
 package capacity

@@ -120,6 +120,18 @@ func (e *env) call(ctx context.Context, op string, body []byte) (any, error) {
 			return nil, err
 		}
 		return e.eng.DeleteItem(ctx, &in)
+	case "Query":
+		var in api.QueryInput
+		if err := protocol.Unmarshal(body, &in); err != nil {
+			return nil, err
+		}
+		return e.eng.Query(ctx, &in)
+	case "Scan":
+		var in api.ScanInput
+		if err := protocol.Unmarshal(body, &in); err != nil {
+			return nil, err
+		}
+		return e.eng.Scan(ctx, &in)
 	}
 	panic(op)
 }

@@ -98,6 +98,18 @@ func callRead(ctx context.Context, e *engine.Engine, op string, b []byte) (any, 
 			return nil, err
 		}
 		return e.PutItem(ctx, &in)
+	case "UpdateItem":
+		var in api.UpdateItemInput
+		if err := protocol.Unmarshal(b, &in); err != nil {
+			return nil, err
+		}
+		return e.UpdateItem(ctx, &in)
+	case "DeleteItem":
+		var in api.DeleteItemInput
+		if err := protocol.Unmarshal(b, &in); err != nil {
+			return nil, err
+		}
+		return e.DeleteItem(ctx, &in)
 	}
 	panic(op)
 }

@@ -1,0 +1,68 @@
+{
+  "workload": "A",
+  "desc": "50% read, 50% update",
+  "dist": "uniform",
+  "client": "raw",
+  "clients": 32,
+  "endpoints": 2,
+  "target_ops_s": 0,
+  "records": 10000,
+  "label": "thr-limit-A-p2-c32",
+  "client_cpu_s": 63.520747,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 7,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 30061,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 0.02558637599999969,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 87.85878669599992,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 270090,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 30063,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 431.64213425700814,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 155.74232938200112,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 7,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 120048,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 30001,
+    "dynafdb_requests_total{error=\"ProvisionedThroughputExceededException\",operation=\"GetItem\",status=\"400\"}": 342488,
+    "dynafdb_requests_total{error=\"ProvisionedThroughputExceededException\",operation=\"UpdateItem\",status=\"400\"}": 432532,
+    "go_gc_duration_seconds_count": 6369,
+    "go_gc_duration_seconds_sum": 1.9333049660000001,
+    "go_memstats_heap_inuse_bytes": 8527872,
+    "process_cpu_seconds_total": 92.83999999999997,
+    "process_resident_memory_bytes": 139620352
+  },
+  "result": {
+    "throughput_ops_s": 5001.766666666666,
+    "attempts_ops_s": 30836.7,
+    "ops": {
+      "read": {
+        "count": 120052,
+        "errors": {
+          "ProvisionedThroughputExceededException (400)": 342488
+        },
+        "mean_us": 3694.317,
+        "p50_us": 3194.88,
+        "p95_us": 6324.224,
+        "p99_us": 15663.104,
+        "p999_us": 24772.608,
+        "max_us": 34196.334
+      },
+      "update": {
+        "count": 30001,
+        "errors": {
+          "ProvisionedThroughputExceededException (400)": 432560
+        },
+        "mean_us": 7185.566,
+        "p50_us": 6258.688,
+        "p95_us": 13565.952,
+        "p99_us": 26869.76,
+        "p999_us": 38535.168,
+        "max_us": 49617.416
+      }
+    },
+    "errors": {
+      "ProvisionedThroughputExceededException (400)": 775048
+    },
+    "next_id": 10000,
+    "seconds": 30
+  },
+  "started": "2026-12-21T21:25:55.312803+01:00"
+}

@@ -58,7 +58,10 @@ func run() error {
 	if err := lvl.UnmarshalText([]byte(*logLevel)); err != nil {
 		return err
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: lvl}))
+	log, err := newLogger(os.Stderr, lvl) // flags_obs.go: -log-format
+	if err != nil {
+		return err
+	}
 	slog.SetDefault(log)
 
 	api, worker := false, false
@@ -95,7 +98,12 @@ func run() error {
 	cat.Jobs = queue
 	eng := engine.New(cat)
 	reg := jobs.NewRegistry()
-	srv, err := server.New(server.Config{Auth: *auth, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep}, cat, eng)
+	ob, err := setupObs(log, db, cat, queue, *cell) // flags_obs.go
+	if err != nil {
+		return err
+	}
+	srv, err := server.New(server.Config{Auth: *auth, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep, Throttle: throttleConfig(ctx, api),
+		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}}, cat, eng)
 	if err != nil {
 		return err
 	}
@@ -104,6 +112,7 @@ func run() error {
 	errc := make(chan error, 2)
 	if worker {
 		r := &jobs.Runner{Queue: queue, Registry: reg, Concurrency: *workers, Logger: log}
+		ob.WatchRunner(r)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -126,17 +135,24 @@ func run() error {
 		log.Info("dynafdb listening", "addr", *listen, "cell", *cell, "auth", *auth, "region", *region)
 	}
 
+	ob.start(ctx, srv)
+
 	select {
 	case <-ctx.Done():
 	case err = <-errc:
 		stop()
 	}
 	log.Info("shutting down")
+	ob.draining()
 	if hs != nil {
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		_ = hs.Shutdown(sctx)
 		cancel()
 	}
 	wg.Wait()
+	if l := srv.Throttler(); l != nil {
+		l.Wait() // heartbeat removed (flags_throttle.go)
+	}
+	ob.stop()
 	return err
 }

@@ -1,0 +1,114 @@
+#!/bin/sh
+# Run several dynafdb processes in the dev container, on one cell: N api
+# processes on consecutive ports, M workers, and optionally a round-robin
+# load balancer (deploy/dev/lb) in front of the api processes.
+#
+#   scripts/dev-cluster start -port P -cell C [-api N] [-workers M] [-lb] [-env "K=V ..."] [-- dynafdb flags...]
+#   scripts/dev-cluster stop -port P
+#   scripts/dev-cluster status -port P
+#   scripts/dev-cluster logs -port P [api-1|worker-1|lb]
+#
+# Ports: with -lb the balancer listens on P and the api processes on P+1..P+N;
+# without it the api processes use P..P+N-1. The script prints the endpoint
+# list (one line per api process) and, with -lb, the balancer URL. A client
+# that spreads its own connections can use the list directly and skip the
+# balancer's extra hop. Defaults: -api 1 -workers 1, auth none, throttling
+# off (-throttle=off, as scripts/dev-serve; pass -- -throttle=on to test it).
+# Admin listeners (/metrics, /healthz, /readyz): api process on port Q has
+# Q+100, worker j has P+190+j.
+#
+# -env sets environment variables of the dynafdb processes (e.g. -env
+# "GOGC=off GOMEMLIMIT=1GiB", used by test/bench/gc.sh).
+#
+# Everything of one run lives in /tmp/dyncluster-P in the container (binaries,
+# logs); stop matches only processes started from there, never another
+# agent's scripts/dev-serve (/tmp/dynafdb-<port>). Ports other than 8000 are
+# reached on the container IP (container ls). The container has 6 CPUs
+# shared with the 3 FDB processes: past 2 or 3 api processes, they compete
+# with FDB and with the load generator for CPU.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+c=dynafdb-dev
+
+cmd=${1:-}
+[ -n "$cmd" ] && shift
+port= cell= napi=1 nworkers=1 lb=0 envs=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -port) port=$2; shift 2 ;;
+    -cell) cell=$2; shift 2 ;;
+    -api) napi=$2; shift 2 ;;
+    -workers) nworkers=$2; shift 2 ;;
+    -lb) lb=1; shift ;;
+    -env) envs=$2; shift 2 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[ -n "$port" ] || usage
+dir=/tmp/dyncluster-$port
+
+stop() {
+  container exec "$c" sh -c "pkill -f '^$dir/' || true; i=0; while pgrep -f '^$dir/' >/dev/null; do i=\$((i+1)); [ \$i -gt 100 ] && pkill -9 -f '^$dir/'; sleep 0.2; done"
+}
+
+ip=$(container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}')
+
+case $cmd in
+  stop) stop; echo "stopped dev-cluster on port $port"; exit 0 ;;
+  status)
+    container exec "$c" sh -c "pgrep -af '^$dir/' || echo 'nothing running from $dir'"
+    exit 0 ;;
+  logs) exec container exec "$c" sh -c "tail -n 100 -f $dir/${1:-api-1}.log" ;;
+  start) ;;
+  *) usage ;;
+esac
+[ -n "$cell" ] || usage
+case $cell in dev) echo "dev-cluster: use a cell of your own, not 'dev'" >&2; exit 2 ;; esac
+
+stop
+container exec "$c" mkdir -p "$dir"
+(cd "$root" && scripts/dgo build -o "$dir/dynafdb" ./cmd/dynafdb)
+[ "$lb" = 1 ] && (cd "$root" && scripts/dgo build -o "$dir/lb" ./deploy/dev/lb)
+
+first=$port
+[ "$lb" = 1 ] && first=$((port + 1))
+backends= endpoints=
+i=1
+while [ "$i" -le "$napi" ]; do
+  p=$((first + i - 1))
+  container exec -d "$c" sh -c "exec ${envs:+env $envs }$dir/dynafdb -roles api -listen 0.0.0.0:$p -admin-listen 0.0.0.0:$((p + 100)) -cell $cell -auth none -throttle=off $* >$dir/api-$i.log 2>&1" >/dev/null
+  backends="$backends http://127.0.0.1:$p"
+  endpoints="$endpoints http://$ip:$p"
+  i=$((i + 1))
+done
+i=1
+while [ "$i" -le "$nworkers" ]; do
+  container exec -d "$c" sh -c "exec ${envs:+env $envs }$dir/dynafdb -roles worker -admin-listen 0.0.0.0:$((port + 190 + i)) -cell $cell -throttle=off $* >$dir/worker-$i.log 2>&1" >/dev/null
+  i=$((i + 1))
+done
+if [ "$lb" = 1 ]; then
+  container exec -d "$c" sh -c "exec $dir/lb -listen 0.0.0.0:$port $backends >$dir/lb.log 2>&1" >/dev/null
+fi
+
+wait_up() {
+  n=0
+  until curl -fs -o /dev/null "$1/"; do
+    n=$((n + 1))
+    if [ "$n" -gt 75 ]; then
+      echo "dev-cluster: $1 did not start; logs in $dir:" >&2
+      container exec "$c" sh -c "tail -n 20 $dir/*.log" >&2
+      exit 1
+    fi
+    sleep 0.2
+  done
+}
+for e in $endpoints; do wait_up "$e"; done
+host() { if [ "$1" = 8000 ]; then echo "http://localhost:8000"; else echo "http://$ip:$1"; fi; }
+[ "$lb" = 1 ] && wait_up "$(host "$port")"
+
+echo "dev-cluster on cell $cell: $napi api, $nworkers worker(s) (logs: $dir/*.log in $c)"
+for e in $endpoints; do echo "api $e (admin ${e%:*}:$((${e##*:} + 100)))"; done
+[ "$lb" = 1 ] && echo "lb  $(host "$port") (stats: GET $(host "$port")/__lb/stats)"
+exit 0

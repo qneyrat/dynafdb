@@ -1,0 +1,57 @@
+{
+  "workload": "A",
+  "desc": "50% read, 50% update",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 32,
+  "endpoints": 1,
+  "target_ops_s": 0,
+  "records": 1000000,
+  "label": "m1-A-p1-c32",
+  "client_cpu_s": 19.796593,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 4549,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 111791,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 13.79533272799998,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 291.61150023900245,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 335846,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 111792,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 361.5920483050112,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 520.3682403899772,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 4557,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 112033,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 111791,
+    "go_gc_duration_seconds_count": 4328,
+    "go_gc_duration_seconds_sum": 0.526289301,
+    "go_memstats_heap_inuse_bytes": 3817472,
+    "process_cpu_seconds_total": 50.5,
+    "process_resident_memory_bytes": 77553664
+  },
+  "result": {
+    "throughput_ops_s": 7460.1,
+    "attempts_ops_s": 7460.1,
+    "ops": {
+      "read": {
+        "count": 112029,
+        "mean_us": 2601.263,
+        "p50_us": 1892.352,
+        "p95_us": 5341.184,
+        "p99_us": 19267.584,
+        "p999_us": 49020.928,
+        "max_us": 70464.25
+      },
+      "update": {
+        "count": 111774,
+        "mean_us": 5971.207,
+        "p50_us": 3588.096,
+        "p95_us": 17956.864,
+        "p99_us": 57933.824,
+        "p999_us": 115867.648,
+        "max_us": 744067.334
+      }
+    },
+    "next_id": 1000000,
+    "seconds": 30
+  },
+  "started": "2026-12-21T19:53:39.86824+01:00"
+}

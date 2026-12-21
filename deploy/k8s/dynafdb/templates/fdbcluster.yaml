@@ -1,0 +1,98 @@
+{{- if .Values.fdb.create }}
+{{- $name := include "dynafdb.fdbClusterName" . }}
+{{- $sa := include "dynafdb.fdbServiceAccountName" . }}
+{{- $ctx := . }}
+# FoundationDBCluster for the fdb-kubernetes-operator v2.x. Layout taken
+# from the operator's config/samples/cluster.yaml and
+# config/tests/three_data_hall/cluster.yaml (tag v2.41.0): unified image
+# (fdb-kubernetes-monitor in the main container, plus the sidecar that
+# stages binaries for upgrades), user 4059, explicit listen address, DNS
+# locality fields, automatic replacements.
+apiVersion: apps.foundationdb.org/v1beta2
+kind: FoundationDBCluster
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "dynafdb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: foundationdb
+spec:
+  version: {{ .Values.fdb.version | quote }}
+  imageType: {{ .Values.fdb.imageType }}
+  faultDomain:
+    key: {{ .Values.fdb.faultDomainKey }}
+  databaseConfiguration:
+    redundancy_mode: {{ .Values.fdb.redundancyMode }}
+    storage_engine: {{ .Values.fdb.storageEngine }}
+    {{- range $k, $v := .Values.fdb.roleCounts }}
+    {{ $k }}: {{ $v }}
+    {{- end }}
+  processCounts:
+    {{- toYaml .Values.fdb.processCounts | nindent 4 }}
+  labels:
+    filterOnOwnerReference: false
+    matchLabels:
+      foundationdb.org/fdb-cluster-name: {{ $name }}
+    processClassLabels:
+      - foundationdb.org/fdb-process-class
+    processGroupIDLabels:
+      - foundationdb.org/fdb-process-group-id
+  automationOptions:
+    replacements:
+      enabled: true
+  minimumUptimeSecondsForBounce: 60
+  routing:
+    defineDNSLocalityFields: true
+  sidecarContainer:
+    enableLivenessProbe: true
+    enableReadinessProbe: false
+  useExplicitListenAddress: true
+  processes:
+    general:
+      {{- with .Values.fdb.customParameters }}
+      customParameters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      podTemplate:
+        {{- include "dynafdb.fdbPodTemplate" (dict "root" $ctx "sa" $sa "resources" .Values.fdb.stateless.resources) | nindent 8 }}
+      volumeClaimTemplate:
+        {{- include "dynafdb.fdbVolume" (dict "root" $ctx "size" .Values.fdb.storage.volumeSize) | nindent 8 }}
+    storage:
+      podTemplate:
+        {{- include "dynafdb.fdbPodTemplate" (dict "root" $ctx "sa" $sa "resources" .Values.fdb.storage.resources) | nindent 8 }}
+      volumeClaimTemplate:
+        {{- include "dynafdb.fdbVolume" (dict "root" $ctx "size" .Values.fdb.storage.volumeSize) | nindent 8 }}
+    log:
+      podTemplate:
+        {{- include "dynafdb.fdbPodTemplate" (dict "root" $ctx "sa" $sa "resources" .Values.fdb.log.resources) | nindent 8 }}
+      volumeClaimTemplate:
+        {{- include "dynafdb.fdbVolume" (dict "root" $ctx "size" .Values.fdb.log.volumeSize) | nindent 8 }}
+    stateless:
+      podTemplate:
+        {{- include "dynafdb.fdbPodTemplate" (dict "root" $ctx "sa" $sa "resources" .Values.fdb.stateless.resources) | nindent 8 }}
+{{- end }}
+
+{{- define "dynafdb.fdbPodTemplate" -}}
+spec:
+  serviceAccountName: {{ .sa }}
+  securityContext:
+    runAsUser: 4059
+    runAsGroup: 4059
+    fsGroup: 4059
+  containers:
+    - name: foundationdb
+      resources:
+        {{- toYaml .resources | nindent 8 }}
+    - name: foundationdb-kubernetes-sidecar
+      resources:
+        {{- toYaml .root.Values.fdb.sidecarResources | nindent 8 }}
+{{- end -}}
+
+{{- define "dynafdb.fdbVolume" -}}
+spec:
+  {{- with .root.Values.fdb.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .size }}
+{{- end -}}

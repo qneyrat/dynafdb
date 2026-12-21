@@ -1,0 +1,18 @@
+dynafdb {{ .Chart.AppVersion }} in namespace {{ .Release.Namespace }}, cell "{{ .Values.dynafdb.cell }}".
+
+DynamoDB endpoint (inside the cluster):
+  http://{{ include "dynafdb.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.api.service.port }}
+
+{{- if .Values.fdb.create }}
+FoundationDB: FoundationDBCluster {{ include "dynafdb.fdbClusterName" . }} (needs the fdb-kubernetes-operator).
+The dynafdb pods wait in their init container until the operator has written
+the ConfigMap {{ include "dynafdb.fdbClusterName" . }}-config.
+{{- end }}
+{{- if eq .Values.dynafdb.auth "sigv4" }}
+
+Create an access key (SigV4):
+  dynafdbctl -cell {{ .Values.dynafdb.cell }} keys create -name admin
+(from a pod of the release: the image ships dynafdbctl).
+{{- end }}
+
+Runbooks: docs/ops.md in the dynafdb repository.

@@ -44,6 +44,12 @@ type WriteOp struct {
 	// Legacy is true when Update comes from AttributeUpdates (run-time
 	// type errors then use the legacy message).
 	Legacy bool
+	// KeyUpdateErr is the ValidationException of an UpdateItem that writes
+	// or removes a key attribute ("Cannot update attribute pk. This
+	// attribute is part of the key"). DynamoDB Local evaluates the
+	// condition first: Check answers a failed condition as such, and this
+	// error only when the condition holds.
+	KeyUpdateErr error
 }
 
 // Idempotent reports whether replaying the write after an unknown commit
@@ -106,6 +112,13 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 		base := old.Item
 		if base == nil {
 			base = op.Key
+		}
+		if op.KeyUpdateErr != nil {
+			// After the condition, before anything that depends on the
+			// item (an operand's type or absence, an invalid path, ADD or
+			// DELETE of the wrong type): DynamoDB Local's order. Errors
+			// that depend on the request only came from PrepareUpdate.
+			return nil, op.KeyUpdateErr
 		}
 		if op.Update == nil {
 			ch.New = types.CloneItem(base)
@@ -253,24 +266,45 @@ func (e *Engine) Write(ctx context.Context, origin Origin, op *WriteOp) (*WriteR
 	// a marker.
 	markerID := protocol.NewUUID()
 	now := e.Now()
+	failedSize := -1 // size of the item that failed the condition
 	fn := func(tr fdb.Transaction) (*WriteResult, error) {
+		failedSize = -1
 		tx := NewTx(tr, origin, now)
 		ch, err := e.Check(ctx, tx, op)
 		if err != nil {
 			return nil, err
 		}
 		if ch.Failed {
+			failedSize = ch.Old.Size
 			return nil, ConditionFailed(ch)
 		}
 		return e.Apply(ctx, tx, ch)
 	}
+	var (
+		res *WriteResult
+		err error
+	)
 	if op.Idempotent() {
-		return fdbx.Run(ctx, e.DB, fn)
+		res, err = fdbx.Run(ctx, e.DB, fn)
+	} else {
+		m := fdbx.Marker[*WriteResult]{
+			Key:    keys.MarkerKey(op.Table.Prefix, []byte(markerID)),
+			Encode: encodeMarker,
+			Decode: decodeMarker,
+		}
+		res, err = fdbx.RunIdempotent(ctx, e.DB, m, fn)
 	}
-	m := fdbx.Marker[*WriteResult]{
-		Key:    keys.MarkerKey(op.Table.Prefix, []byte(markerID)),
-		Encode: encodeMarker,
-		Decode: decodeMarker,
+	switch {
+	case err == nil:
+		capacity.Record(ctx, capacity.Write, res.Consumed)
+	case failedSize >= 0:
+		// A failed condition still consumes write units, on the size of
+		// the existing item, at least one (AWS documentation, unverified:
+		// DynamoDB Local returns no ConsumedCapacity then). Only the
+		// recorder sees it (throttling, metrics), not the response.
+		c := capacity.Consumed{TableName: op.Table.Name}
+		c.AddTable(capacity.WriteUnits(failedSize))
+		capacity.Record(ctx, capacity.Write, c)
 	}
-	return fdbx.RunIdempotent(ctx, e.DB, m, fn)
+	return res, err
 }

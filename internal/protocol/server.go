@@ -401,6 +401,12 @@ func authError(svc Service, err error) error {
 	return &Error{Type: NSCoralService + se.Code, Message: msg, Status: http.StatusBadRequest}
 }
 
+// EncodeResult encodes a handler's result as the response body, as the
+// server does (nil is {}, []byte and json.RawMessage are sent as is). A
+// handler wrapper that needs the response size encodes with it and returns
+// the bytes.
+func EncodeResult(out any) ([]byte, error) { return encodeResult(out) }
+
 func encodeResult(out any) ([]byte, error) {
 	switch v := out.(type) {
 	case nil:

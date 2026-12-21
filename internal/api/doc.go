@@ -83,9 +83,10 @@
 //
 // # Numbers
 //
-// Double members (CapacityUnits, ...) are float64 and encode as Go does
-// ("1"), where DynamoDB writes "1.0". Both are the same JSON number for every
-// client.
+// Double members (CapacityUnits, SizeEstimateRangeGB, ...) are Double, a
+// float64 that encodes as DynamoDB does, with Java's Double.toString:
+// "1.0", "0.5", "1.0E7" (DynamoDB Local, ConsumedCapacity). Go would write
+// "1", which boto3 reads as an int.
 //
 // # Regenerating
 //

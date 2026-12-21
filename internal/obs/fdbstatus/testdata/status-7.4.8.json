@@ -1,0 +1,1008 @@
+{
+    "client" : {
+        "cluster_file" : {
+            "path" : "/etc/foundationdb/fdb.cluster",
+            "up_to_date" : true
+        },
+        "coordinators" : {
+            "coordinators" : [
+                {
+                    "address" : "127.0.0.1:4500",
+                    "protocol" : "0fdb00b074000000",
+                    "reachable" : true
+                }
+            ],
+            "quorum_reachable" : true
+        },
+        "database_status" : {
+            "available" : true,
+            "healthy" : true
+        },
+        "messages" : [
+        ],
+        "timestamp" : 1797875613
+    },
+    "cluster" : {
+        "active_primary_dc" : "",
+        "active_tss_count" : 0,
+        "bounce_impact" : {
+            "can_clean_bounce" : false,
+            "reason" : "cluster hasn't fully recovered yet"
+        },
+        "clients" : {
+            "count" : 4,
+            "supported_versions" : [
+                {
+                    "client_version" : "7.4.8",
+                    "connected_clients" : [
+                        {
+                            "address" : "127.0.0.1:40344",
+                            "log_group" : "default"
+                        },
+                        {
+                            "address" : "127.0.0.1:40356",
+                            "log_group" : "default"
+                        },
+                        {
+                            "address" : "127.0.0.1:58508",
+                            "log_group" : "default"
+                        },
+                        {
+                            "address" : "127.0.0.1:59652",
+                            "log_group" : "default"
+                        }
+                    ],
+                    "count" : 4,
+                    "max_protocol_clients" : [
+                        {
+                            "address" : "127.0.0.1:40344",
+                            "log_group" : "default"
+                        },
+                        {
+                            "address" : "127.0.0.1:40356",
+                            "log_group" : "default"
+                        },
+                        {
+                            "address" : "127.0.0.1:58508",
+                            "log_group" : "default"
+                        },
+                        {
+                            "address" : "127.0.0.1:59652",
+                            "log_group" : "default"
+                        }
+                    ],
+                    "max_protocol_count" : 4,
+                    "protocol_version" : "fdb00b074000000",
+                    "source_version" : "3ce230b696166af33e55aae95c54a185a761981e"
+                }
+            ]
+        },
+        "cluster_controller_timestamp" : 1797875613,
+        "configuration" : {
+            "backup_worker_enabled" : 0,
+            "blob_granules_enabled" : 0,
+            "coordinators_count" : 1,
+            "encryption_at_rest_mode" : "disabled",
+            "excluded_servers" : [
+            ],
+            "log_engine" : "ssd-2",
+            "log_spill" : 2,
+            "perpetual_storage_wiggle" : 0,
+            "perpetual_storage_wiggle_engine" : "none",
+            "perpetual_storage_wiggle_locality" : "0",
+            "redundancy_mode" : "single",
+            "storage_engine" : "ssd-2",
+            "storage_migration_type" : "disabled",
+            "tenant_mode" : "disabled",
+            "usable_regions" : 1
+        },
+        "connection_string" : "dev:dynafdb@127.0.0.1:4500",
+        "consistency_scan" : {
+            "configuration" : {
+                "enabled" : false,
+                "max_rate_bytes_per_second" : 50000000,
+                "min_interval_seconds" : 2592000,
+                "min_start_version" : 0,
+                "round_history_days" : 90,
+                "target_interval_seconds" : 2592000
+            },
+            "current_round" : {
+                "complete" : false,
+                "end_version" : 0,
+                "errors" : 0,
+                "last_end_key" : "",
+                "last_progress_version" : 0,
+                "logical_bytes_scanned" : 0,
+                "replicated_bytes_scanned" : 0,
+                "skippedRanges" : 0,
+                "start_version" : 0
+            },
+            "lifetime_stats" : {
+                "errors" : 0,
+                "logical_bytes_scanned" : 0,
+                "replicated_bytes_scanned" : 0
+            },
+            "previous_rounds" : [
+            ]
+        },
+        "data" : {
+            "average_partition_size_bytes" : 20237960,
+            "least_operating_space_bytes_log_server" : 513490015232,
+            "least_operating_space_bytes_storage_server" : 513490015232,
+            "moving_data" : {
+                "highest_priority" : 0,
+                "in_flight_bytes" : 0,
+                "in_queue_bytes" : 0,
+                "total_written_bytes" : 856335807
+            },
+            "partitions_count" : 2,
+            "state" : {
+                "healthy" : true,
+                "min_replicas_remaining" : 1,
+                "name" : "healthy"
+            },
+            "system_kv_size_bytes" : 0,
+            "team_trackers" : [
+                {
+                    "in_flight_bytes" : 0,
+                    "primary" : true,
+                    "state" : {
+                        "healthy" : true,
+                        "min_replicas_remaining" : 1,
+                        "name" : "healthy"
+                    },
+                    "unhealthy_servers" : 0
+                }
+            ],
+            "total_disk_used_bytes" : 569975328,
+            "total_kv_size_bytes" : 6455973
+        },
+        "database_available" : true,
+        "database_lock_state" : {
+            "locked" : false
+        },
+        "datacenter_lag" : {
+            "seconds" : 0,
+            "versions" : 0
+        },
+        "degraded_processes" : 0,
+        "fault_tolerance" : {
+            "max_zone_failures_without_losing_availability" : 0,
+            "max_zone_failures_without_losing_data" : 0
+        },
+        "full_replication" : true,
+        "generation" : 2,
+        "idempotency_ids" : {
+            "size_bytes" : 0
+        },
+        "incompatible_connections" : [
+        ],
+        "latency_probe" : {
+            "batch_priority_transaction_start_seconds" : 0.00017237699999999998,
+            "commit_seconds" : 0.0015761899999999999,
+            "immediate_priority_transaction_start_seconds" : 0.00030136100000000004,
+            "read_seconds" : 0.000104666,
+            "transaction_start_seconds" : 0.0013229799999999999
+        },
+        "layers" : {
+            "_valid" : true
+        },
+        "logs" : [
+            {
+                "begin_version" : 0,
+                "current" : true,
+                "epoch" : 2,
+                "log_fault_tolerance" : 0,
+                "log_interfaces" : [
+                    {
+                        "address" : "127.0.0.1:4501",
+                        "healthy" : true,
+                        "id" : "84b3d63334768c8e"
+                    }
+                ],
+                "log_replication_factor" : 1,
+                "log_write_anti_quorum" : 0,
+                "possibly_losing_data" : false
+            }
+        ],
+        "logserver_lag" : {
+            "seconds" : 0,
+            "versions" : 0
+        },
+        "lowest_compatible_protocol_version" : "fdb00b073000000",
+        "machines" : {
+            "f9772ac51a43d7e676a5b78880a394c0" : {
+                "address" : "127.0.0.1",
+                "contributing_workers" : 3,
+                "cpu" : {
+                    "logical_core_utilization" : 0.0094205000000000001
+                },
+                "excluded" : false,
+                "locality" : {
+                    "machineid" : "f9772ac51a43d7e676a5b78880a394c0",
+                    "processid" : "4872a39bb7f9da267ed1c8f8483853b5",
+                    "zoneid" : "f9772ac51a43d7e676a5b78880a394c0"
+                },
+                "machine_id" : "f9772ac51a43d7e676a5b78880a394c0",
+                "memory" : {
+                    "committed_bytes" : 841428992,
+                    "free_bytes" : 7621951488,
+                    "total_bytes" : 8463380480
+                },
+                "network" : {
+                    "megabits_received" : {
+                        "hz" : 0.42446400000000001
+                    },
+                    "megabits_sent" : {
+                        "hz" : 0.42446400000000001
+                    },
+                    "tcp_segments_retransmitted" : {
+                        "hz" : 0
+                    }
+                }
+            }
+        },
+        "messages" : [
+        ],
+        "newest_protocol_version" : "fdb00b074000000",
+        "page_cache" : {
+            "log_hit_rate" : 1,
+            "storage_hit_rate" : 1
+        },
+        "processes" : {
+            "4872a39bb7f9da267ed1c8f8483853b5" : {
+                "address" : "127.0.0.1:4500",
+                "class_source" : "command_line",
+                "class_type" : "unset",
+                "command_line" : "/usr/sbin/fdbserver -p 127.0.0.1:4500 -C /etc/foundationdb/fdb.cluster -d /var/lib/foundationdb/data/4500 -L /var/log/foundationdb --knob_disable_posix_kernel_aio=1",
+                "cpu" : {
+                    "usage_cores" : 0.0149809
+                },
+                "disk" : {
+                    "busy" : 0.0015998399999999999,
+                    "free_bytes" : 540545785856,
+                    "reads" : {
+                        "counter" : 4143,
+                        "hz" : 0,
+                        "sectors" : 0
+                    },
+                    "total_bytes" : 541115412480,
+                    "writes" : {
+                        "counter" : 6984514,
+                        "hz" : 8.7991399999999995,
+                        "sectors" : 280
+                    }
+                },
+                "excluded" : false,
+                "fault_domain" : "f9772ac51a43d7e676a5b78880a394c0",
+                "locality" : {
+                    "machineid" : "f9772ac51a43d7e676a5b78880a394c0",
+                    "processid" : "4872a39bb7f9da267ed1c8f8483853b5",
+                    "zoneid" : "f9772ac51a43d7e676a5b78880a394c0"
+                },
+                "machine_id" : "f9772ac51a43d7e676a5b78880a394c0",
+                "memory" : {
+                    "available_bytes" : 2825743018,
+                    "limit_bytes" : 8589934592,
+                    "rss_bytes" : 260751360,
+                    "unused_allocated_memory" : 29617184,
+                    "used_bytes" : 609316864
+                },
+                "messages" : [
+                ],
+                "network" : {
+                    "connection_errors" : {
+                        "hz" : 0
+                    },
+                    "connections_closed" : {
+                        "hz" : 0
+                    },
+                    "connections_established" : {
+                        "hz" : 0
+                    },
+                    "current_connections" : 2,
+                    "megabits_received" : {
+                        "hz" : 0.082494399999999996
+                    },
+                    "megabits_sent" : {
+                        "hz" : 0.089687300000000011
+                    },
+                    "tls_policy_failures" : {
+                        "hz" : 0
+                    }
+                },
+                "roles" : [
+                    {
+                        "id" : "6531b3dda9d402a1",
+                        "role" : "cluster_controller"
+                    },
+                    {
+                        "role" : "coordinator"
+                    },
+                    {
+                        "grv_latency_statistics" : {
+                            "batch" : {
+                                "count" : 0,
+                                "max" : -1.7976900000000003e+308,
+                                "mean" : 0,
+                                "median" : 0,
+                                "min" : 1.7976900000000003e+308,
+                                "p25" : 0,
+                                "p90" : 0,
+                                "p95" : 0,
+                                "p99" : 0,
+                                "p99.9" : 0
+                            },
+                            "default" : {
+                                "count" : 170,
+                                "max" : 0.0015249299999999999,
+                                "mean" : 0.00039027200000000005,
+                                "median" : 0.00039027200000000005,
+                                "min" : 0.00014042900000000002,
+                                "p25" : 0.00025146399999999996,
+                                "p90" : 0.00061271200000000007,
+                                "p95" : 0.00073217399999999993,
+                                "p99" : 0.00098606799999999988,
+                                "p99.9" : 0.0010058999999999999
+                            }
+                        },
+                        "id" : "96cf9afd849d9c45",
+                        "role" : "grv_proxy"
+                    },
+                    {
+                        "bytes_queried" : {
+                            "counter" : 5321468677,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "data_lag" : {
+                            "seconds" : 1.9075199999999999,
+                            "versions" : 1907525
+                        },
+                        "data_version" : 26287759935,
+                        "durability_lag" : {
+                            "seconds" : 5,
+                            "versions" : 5000000
+                        },
+                        "durable_bytes" : {
+                            "counter" : 8958921546,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "durable_version" : 26282759935,
+                        "fetched_versions" : {
+                            "counter" : 26287759935,
+                            "hz" : 777145,
+                            "roughness" : 1943680
+                        },
+                        "fetches_from_logs" : {
+                            "counter" : 1406638,
+                            "hz" : 0.39996500000000001,
+                            "roughness" : 0.00033242499999999996
+                        },
+                        "finished_queries" : {
+                            "counter" : 5644246,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "id" : "5317aafb26a0bff8",
+                        "input_bytes" : {
+                            "counter" : 8958921546,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "keys_queried" : {
+                            "counter" : 6812627,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "kvstore_available_bytes" : 540545785856,
+                        "kvstore_free_bytes" : 540545785856,
+                        "kvstore_inline_keys" : 0,
+                        "kvstore_total_bytes" : 541115412480,
+                        "kvstore_total_nodes" : 0,
+                        "kvstore_total_size" : 0,
+                        "kvstore_used_bytes" : 149996352,
+                        "local_rate" : 100,
+                        "low_priority_queries" : {
+                            "counter" : 0,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "mutation_bytes" : {
+                            "counter" : 2481251852,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "mutations" : {
+                            "counter" : 4873565,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "query_queue_max" : 0,
+                        "read_latency_statistics" : {
+                            "count" : 0,
+                            "max" : -1.7976900000000003e+308,
+                            "mean" : 0,
+                            "median" : 0,
+                            "min" : 1.7976900000000003e+308,
+                            "p25" : 0,
+                            "p90" : 0,
+                            "p95" : 0,
+                            "p99" : 0,
+                            "p99.9" : 0
+                        },
+                        "rocksdb_version" : "8.11.4",
+                        "role" : "storage",
+                        "storage_metadata" : {
+                            "created_time_datetime" : "2026-12-21 10:35:18.205 +0000",
+                            "created_time_timestamp" : 1797849318.2058825,
+                            "storage_engine" : "ssd-2"
+                        },
+                        "stored_bytes" : 0,
+                        "total_queries" : {
+                            "counter" : 5644246,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "tss" : false
+                    }
+                ],
+                "run_loop_busy" : 0.010896600000000001,
+                "uptime_seconds" : 26297,
+                "version" : "7.4.8"
+            },
+            "a4d9b77fad900c7a7502084b58126031" : {
+                "address" : "127.0.0.1:4502",
+                "class_source" : "command_line",
+                "class_type" : "unset",
+                "command_line" : "/usr/sbin/fdbserver -p 127.0.0.1:4502 -C /etc/foundationdb/fdb.cluster -d /var/lib/foundationdb/data/4502 -L /var/log/foundationdb --knob_disable_posix_kernel_aio=1",
+                "cpu" : {
+                    "usage_cores" : 0.017765700000000002
+                },
+                "disk" : {
+                    "busy" : 0.00159964,
+                    "free_bytes" : 540545785856,
+                    "reads" : {
+                        "counter" : 4143,
+                        "hz" : 0,
+                        "sectors" : 0
+                    },
+                    "total_bytes" : 541115412480,
+                    "writes" : {
+                        "counter" : 6984514,
+                        "hz" : 8.7980499999999999,
+                        "sectors" : 280
+                    }
+                },
+                "excluded" : false,
+                "fault_domain" : "f9772ac51a43d7e676a5b78880a394c0",
+                "locality" : {
+                    "machineid" : "f9772ac51a43d7e676a5b78880a394c0",
+                    "processid" : "a4d9b77fad900c7a7502084b58126031",
+                    "zoneid" : "f9772ac51a43d7e676a5b78880a394c0"
+                },
+                "machine_id" : "f9772ac51a43d7e676a5b78880a394c0",
+                "memory" : {
+                    "available_bytes" : 2825743018,
+                    "limit_bytes" : 8589934592,
+                    "rss_bytes" : 298704896,
+                    "unused_allocated_memory" : 37086912,
+                    "used_bytes" : 684027904
+                },
+                "messages" : [
+                ],
+                "network" : {
+                    "connection_errors" : {
+                        "hz" : 0
+                    },
+                    "connections_closed" : {
+                        "hz" : 0
+                    },
+                    "connections_established" : {
+                        "hz" : 0
+                    },
+                    "current_connections" : 2,
+                    "megabits_received" : {
+                        "hz" : 0.14879199999999998
+                    },
+                    "megabits_sent" : {
+                        "hz" : 0.106395
+                    },
+                    "tls_policy_failures" : {
+                        "hz" : 0
+                    }
+                },
+                "roles" : [
+                    {
+                        "id" : "4781cb79b160e855",
+                        "role" : "master"
+                    },
+                    {
+                        "id" : "d26a7d4f2dba33b1",
+                        "role" : "data_distributor"
+                    },
+                    {
+                        "id" : "a192d7a05193bcb8",
+                        "role" : "ratekeeper"
+                    },
+                    {
+                        "id" : "6752863d2799088e",
+                        "role" : "consistency_scan"
+                    },
+                    {
+                        "bytes_queried" : {
+                            "counter" : 4354985918,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "data_lag" : {
+                            "seconds" : 1.8628300000000002,
+                            "versions" : 1862829
+                        },
+                        "data_version" : 26291710743,
+                        "durability_lag" : {
+                            "seconds" : 5,
+                            "versions" : 5000000
+                        },
+                        "durable_bytes" : {
+                            "counter" : 7148065658,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "durable_version" : 26286710743,
+                        "fetched_versions" : {
+                            "counter" : 26289661146,
+                            "hz" : 789758,
+                            "roughness" : 1981690
+                        },
+                        "fetches_from_logs" : {
+                            "counter" : 1286434,
+                            "hz" : 0.39979600000000004,
+                            "roughness" : 0.0031830000000000001
+                        },
+                        "finished_queries" : {
+                            "counter" : 5568335,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "id" : "6d6aa559c158eb19",
+                        "input_bytes" : {
+                            "counter" : 7148065658,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "keys_queried" : {
+                            "counter" : 6358161,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "kvstore_available_bytes" : 540545785856,
+                        "kvstore_free_bytes" : 540545785856,
+                        "kvstore_inline_keys" : 0,
+                        "kvstore_total_bytes" : 541115412480,
+                        "kvstore_total_nodes" : 0,
+                        "kvstore_total_size" : 0,
+                        "kvstore_used_bytes" : 167860672,
+                        "local_rate" : 100,
+                        "low_priority_queries" : {
+                            "counter" : 0,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "mutation_bytes" : {
+                            "counter" : 1625022205,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "mutations" : {
+                            "counter" : 4832279,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "query_queue_max" : 0,
+                        "read_latency_statistics" : {
+                            "count" : 0,
+                            "max" : -1.7976900000000003e+308,
+                            "mean" : 0,
+                            "median" : 0,
+                            "min" : 1.7976900000000003e+308,
+                            "p25" : 0,
+                            "p90" : 0,
+                            "p95" : 0,
+                            "p99" : 0,
+                            "p99.9" : 0
+                        },
+                        "rocksdb_version" : "8.11.4",
+                        "role" : "storage",
+                        "storage_metadata" : {
+                            "created_time_datetime" : "2026-12-21 10:35:20.258 +0000",
+                            "created_time_timestamp" : 1797849320.2581222,
+                            "storage_engine" : "ssd-2"
+                        },
+                        "stored_bytes" : 6435723,
+                        "total_queries" : {
+                            "counter" : 5568335,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "tss" : false
+                    },
+                    {
+                        "id" : "8729a45d6018f165",
+                        "role" : "resolver"
+                    }
+                ],
+                "run_loop_busy" : 0.0130835,
+                "uptime_seconds" : 26297,
+                "version" : "7.4.8"
+            },
+            "d3c732048e305d1618e1471f82e3784f" : {
+                "address" : "127.0.0.1:4501",
+                "class_source" : "command_line",
+                "class_type" : "unset",
+                "command_line" : "/usr/sbin/fdbserver -p 127.0.0.1:4501 -C /etc/foundationdb/fdb.cluster -d /var/lib/foundationdb/data/4501 -L /var/log/foundationdb --knob_disable_posix_kernel_aio=1",
+                "cpu" : {
+                    "usage_cores" : 0.018013499999999998
+                },
+                "disk" : {
+                    "busy" : 0.00159976,
+                    "free_bytes" : 540545785856,
+                    "reads" : {
+                        "counter" : 4143,
+                        "hz" : 0,
+                        "sectors" : 0
+                    },
+                    "total_bytes" : 541115412480,
+                    "writes" : {
+                        "counter" : 6984577,
+                        "hz" : 12.598100000000001,
+                        "sectors" : 416
+                    }
+                },
+                "excluded" : false,
+                "fault_domain" : "f9772ac51a43d7e676a5b78880a394c0",
+                "locality" : {
+                    "machineid" : "f9772ac51a43d7e676a5b78880a394c0",
+                    "processid" : "d3c732048e305d1618e1471f82e3784f",
+                    "zoneid" : "f9772ac51a43d7e676a5b78880a394c0"
+                },
+                "machine_id" : "f9772ac51a43d7e676a5b78880a394c0",
+                "memory" : {
+                    "available_bytes" : 2824245248,
+                    "limit_bytes" : 8589934592,
+                    "rss_bytes" : 295821312,
+                    "unused_allocated_memory" : 63694944,
+                    "used_bytes" : 990474240
+                },
+                "messages" : [
+                ],
+                "network" : {
+                    "connection_errors" : {
+                        "hz" : 0
+                    },
+                    "connections_closed" : {
+                        "hz" : 0
+                    },
+                    "connections_established" : {
+                        "hz" : 0
+                    },
+                    "current_connections" : 2,
+                    "megabits_received" : {
+                        "hz" : 0.074395300000000011
+                    },
+                    "megabits_sent" : {
+                        "hz" : 0.11106200000000001
+                    },
+                    "tls_policy_failures" : {
+                        "hz" : 0
+                    }
+                },
+                "roles" : [
+                    {
+                        "commit_batching_window_size" : {
+                            "count" : 33,
+                            "max" : 0.001,
+                            "mean" : 0.001,
+                            "median" : 0.001,
+                            "min" : 0.001,
+                            "p25" : 0.0010058999999999999,
+                            "p90" : 0.0010058999999999999,
+                            "p95" : 0.0010058999999999999,
+                            "p99" : 0.0010058999999999999,
+                            "p99.9" : 0.0010058999999999999
+                        },
+                        "commit_latency_statistics" : {
+                            "count" : 6,
+                            "max" : 0.0043480400000000001,
+                            "mean" : 0.0034574300000000001,
+                            "median" : 0.0034574300000000001,
+                            "min" : 0.0024998200000000003,
+                            "p25" : 0.0027593399999999999,
+                            "p90" : 0.0040237900000000002,
+                            "p95" : 0.0040237900000000002,
+                            "p99" : 0.0040237900000000002,
+                            "p99.9" : 0.0040237900000000002
+                        },
+                        "id" : "6d78f2c791c24851",
+                        "role" : "commit_proxy"
+                    },
+                    {
+                        "data_version" : 26293802981,
+                        "durable_bytes" : {
+                            "counter" : 6769812669,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "id" : "84b3d63334768c8e",
+                        "input_bytes" : {
+                            "counter" : 6769812875,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "kvstore_available_bytes" : 540545785856,
+                        "kvstore_free_bytes" : 540545785856,
+                        "kvstore_total_bytes" : 541115412480,
+                        "kvstore_used_bytes" : 104894712,
+                        "queue_disk_available_bytes" : 540545785856,
+                        "queue_disk_free_bytes" : 540545785856,
+                        "queue_disk_total_bytes" : 541115412480,
+                        "queue_disk_used_bytes" : 219435008,
+                        "role" : "log"
+                    },
+                    {
+                        "bytes_queried" : {
+                            "counter" : 7252276460,
+                            "hz" : 4382.8000000000002,
+                            "roughness" : 4368.2200000000003
+                        },
+                        "data_lag" : {
+                            "seconds" : 1.8628300000000002,
+                            "versions" : 1862829
+                        },
+                        "data_version" : 26291710743,
+                        "durability_lag" : {
+                            "seconds" : 5,
+                            "versions" : 5000000
+                        },
+                        "durable_bytes" : {
+                            "counter" : 11071672346,
+                            "hz" : 399.56400000000002,
+                            "roughness" : 1997
+                        },
+                        "durable_version" : 26286710743,
+                        "fetched_versions" : {
+                            "counter" : 26289649237,
+                            "hz" : 1171560,
+                            "roughness" : 1957590.0000000002
+                        },
+                        "fetches_from_logs" : {
+                            "counter" : 1518657,
+                            "hz" : 0.59994500000000006,
+                            "roughness" : 0.0024636099999999998
+                        },
+                        "finished_queries" : {
+                            "counter" : 8058245,
+                            "hz" : 8.7992000000000008,
+                            "roughness" : 3.2666599999999999
+                        },
+                        "id" : "b49b2e345c4207fc",
+                        "input_bytes" : {
+                            "counter" : 11071672346,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "keys_queried" : {
+                            "counter" : 9646869,
+                            "hz" : 12.1989,
+                            "roughness" : 11.161099999999999
+                        },
+                        "kvstore_available_bytes" : 540545785856,
+                        "kvstore_free_bytes" : 540545785856,
+                        "kvstore_inline_keys" : 0,
+                        "kvstore_total_bytes" : 541115412480,
+                        "kvstore_total_nodes" : 0,
+                        "kvstore_total_size" : 0,
+                        "kvstore_used_bytes" : 147223592,
+                        "local_rate" : 100,
+                        "low_priority_queries" : {
+                            "counter" : 0,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "mutation_bytes" : {
+                            "counter" : 2915339073,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "mutations" : {
+                            "counter" : 6444959,
+                            "hz" : 0,
+                            "roughness" : -1
+                        },
+                        "query_queue_max" : 6,
+                        "read_latency_statistics" : {
+                            "count" : 576,
+                            "max" : 0.00078868899999999997,
+                            "mean" : 0.000209936,
+                            "median" : 0.000209936,
+                            "min" : 1.8835100000000005e-05,
+                            "p25" : 0.00013880499999999998,
+                            "p90" : 0.00031866699999999996,
+                            "p95" : 0.00035886500000000004,
+                            "p99" : 0.00061271200000000007,
+                            "p99.9" : 0.00077734200000000009
+                        },
+                        "rocksdb_version" : "8.11.4",
+                        "role" : "storage",
+                        "storage_metadata" : {
+                            "created_time_datetime" : "2026-12-21 10:35:20.270 +0000",
+                            "created_time_timestamp" : 1797849320.2701933,
+                            "storage_engine" : "ssd-2"
+                        },
+                        "stored_bytes" : 89750,
+                        "total_queries" : {
+                            "counter" : 8058245,
+                            "hz" : 8.7992000000000008,
+                            "roughness" : 3.2666599999999999
+                        },
+                        "tss" : false
+                    }
+                ],
+                "run_loop_busy" : 0.0132152,
+                "uptime_seconds" : 26301.700000000001,
+                "version" : "7.4.8"
+            }
+        },
+        "protocol_version" : "fdb00b074000000",
+        "qos" : {
+            "batch_performance_limited_by" : {
+                "description" : "The database is not being saturated by the workload.",
+                "name" : "workload",
+                "reason_id" : 2
+            },
+            "batch_released_transactions_per_second" : 8.8817800000000003e-16,
+            "batch_transactions_per_second_limit" : 945670000,
+            "limiting_data_lag_storage_server" : {
+                "seconds" : 0,
+                "versions" : 0
+            },
+            "limiting_durability_lag_storage_server" : {
+                "seconds" : 5.0098500000000001,
+                "versions" : 5009855
+            },
+            "limiting_queue_bytes_storage_server" : 607,
+            "performance_limited_by" : {
+                "description" : "The database is not being saturated by the workload.",
+                "name" : "workload",
+                "reason_id" : 2
+            },
+            "released_transactions_per_second" : 3.6271900000000001,
+            "throttled_tags" : {
+                "auto" : {
+                    "busy_read" : 0,
+                    "busy_write" : 0,
+                    "count" : 0,
+                    "recommended_only" : 0
+                },
+                "manual" : {
+                    "count" : 0
+                }
+            },
+            "transactions_per_second_limit" : 273131000,
+            "worst_data_lag_storage_server" : {
+                "seconds" : 0,
+                "versions" : 0
+            },
+            "worst_durability_lag_storage_server" : {
+                "seconds" : 5.0098500000000001,
+                "versions" : 5009855
+            },
+            "worst_queue_bytes_log_server" : 206,
+            "worst_queue_bytes_storage_server" : 607
+        },
+        "recovery_state" : {
+            "active_generations" : 1,
+            "description" : "Recovery complete.",
+            "name" : "fully_recovered",
+            "seconds_since_last_recovered" : 26293.799999999999
+        },
+        "storageserver_lag" : {
+            "seconds" : 0,
+            "versions" : 0
+        },
+        "version_epoch" : {
+            "enabled" : false
+        },
+        "workload" : {
+            "bytes" : {
+                "read" : {
+                    "counter" : 16928731055,
+                    "hz" : 4382.8000000000002,
+                    "roughness" : 4368.2200000000003
+                },
+                "written" : {
+                    "counter" : 5976427898,
+                    "hz" : 0,
+                    "roughness" : 0
+                }
+            },
+            "keys" : {
+                "read" : {
+                    "counter" : 22817657,
+                    "hz" : 12.1989,
+                    "roughness" : 11.161099999999999
+                }
+            },
+            "operations" : {
+                "location_requests" : {
+                    "counter" : 2820,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "low_priority_reads" : {
+                    "counter" : 0,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "memory_errors" : {
+                    "counter" : 0,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "read_requests" : {
+                    "counter" : 19270826,
+                    "hz" : 8.7992000000000008,
+                    "roughness" : 3.2666599999999999
+                },
+                "reads" : {
+                    "counter" : 19270826,
+                    "hz" : 8.7992000000000008,
+                    "roughness" : 3.2666599999999999
+                },
+                "writes" : {
+                    "counter" : 15249921,
+                    "hz" : 0,
+                    "roughness" : 0
+                }
+            },
+            "transactions" : {
+                "committed" : {
+                    "counter" : 3078306,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "conflicted" : {
+                    "counter" : 883684,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "rejected_for_queued_too_long" : {
+                    "counter" : 0,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "started" : {
+                    "counter" : 7448198,
+                    "hz" : 3.9996499999999999,
+                    "roughness" : 0.73177600000000009
+                },
+                "started_batch_priority" : {
+                    "counter" : 5,
+                    "hz" : 0,
+                    "roughness" : 0
+                },
+                "started_default_priority" : {
+                    "counter" : 7375641,
+                    "hz" : 1.39988,
+                    "roughness" : 0.15184899999999998
+                },
+                "started_immediate_priority" : {
+                    "counter" : 72552,
+                    "hz" : 2.5997699999999999,
+                    "roughness" : 1.3404199999999999
+                }
+            }
+        }
+    }
+}

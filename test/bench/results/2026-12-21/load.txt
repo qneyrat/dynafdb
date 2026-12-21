@@ -1,0 +1,2 @@
+loaded 1000000 items in 45.7 s: 21862 items/s, 21.9 MB/s, 40000 requests, 0 unprocessed retried, batch p50 55.8 ms p99 229.6 ms, client CPU 11.2 s
+server: CPU 2.33 cores (107 us/op), 0 FDB retries (0 conflicts 1020, 0.000 per op), 40000 commits (mean 20.35 ms), 9610 GC (2771.6 ms STW total)

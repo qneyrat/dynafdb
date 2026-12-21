@@ -79,6 +79,21 @@
 // DecodeGSIKey. LSIKey and GSIKey report ok=false when the item lacks an index
 // key attribute (sparse index).
 //
+// Multi-attribute GSI keys (up to 4 HASH and 4 RANGE attributes,
+// multikey.go): GSIMultiKey is
+//
+//	T 'g' gsi h32(h1..hn) h1..hn r1..rm pk [sk]
+//
+// the HASH components back to back, hashed together, then the RANGE
+// components in key schema order: one index partition is one hashed
+// prefix (a parallel scan puts it in one segment, MultiHash32), and its
+// entries sort lexicographically over the RANGE values, then by table key.
+// GSIMultiPrefix(hash values, leading RANGE equalities) is the prefix a
+// Query reads with ComponentRange or narrows with SortKeyRange on the next
+// RANGE attribute; DecodeGSIMultiKey checks the hash. With one HASH and at
+// most one RANGE attribute every function gives GSIKey's bytes
+// (TestGSIMultiKeyEqualsGSIKey): existing entries are unchanged.
+//
 // Parallel scan: SegmentBounds cuts the 2^32 hash space into total contiguous
 // intervals whose widths differ by at most one (total up to MaxTotalSegments,
 // 1 000 000 like DynamoDB); SegmentOf maps a hash to its segment;

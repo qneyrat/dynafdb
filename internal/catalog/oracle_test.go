@@ -277,3 +277,15 @@ func TestListTablesPaging(t *testing.T) {
 	}
 	_ = time.Now
 }
+
+// TestOracleMultiKeyCreateTable replays testdata/oracle_mgsi_create.json
+// (gen_mgsi_oracle.py): GSIs with multi-attribute keys.
+func TestOracleMultiKeyCreateTable(t *testing.T) {
+	ctx := context.Background()
+	c := newOracleCatalog(t)
+	for _, oc := range loadCases(t, "testdata/oracle_mgsi_create.json") {
+		got, err := call(ctx, c, oc.Op, oc.Request)
+		check(t, oc, got, err, true)
+		dropAll(t, ctx, c)
+	}
+}

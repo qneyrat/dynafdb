@@ -1,0 +1,41 @@
+{{- if and .Values.fdb.create .Values.fdb.networkPolicy.enabled }}
+{{- $np := .Values.fdb.networkPolicy }}
+# FoundationDB is not a security boundary (plan §4.12): only the dynafdb
+# pods (FDB client ports), the FDB pods themselves (all ports: replication,
+# recovery) and the operator (all ports: fdbcli, sidecar API) reach them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "dynafdb.fdbClusterName" . }}
+  labels:
+    {{- include "dynafdb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: foundationdb
+spec:
+  podSelector:
+    matchLabels:
+      foundationdb.org/fdb-cluster-name: {{ include "dynafdb.fdbClusterName" . }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              foundationdb.org/fdb-cluster-name: {{ include "dynafdb.fdbClusterName" . }}
+    - from:
+        - podSelector:
+            {{- toYaml $np.operatorPodSelector | nindent 12 }}
+          {{- with $np.operatorNamespaceSelector }}
+          namespaceSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "dynafdb.podSelector" . | nindent 14 }}
+        {{- with $np.extraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        # 4501 without TLS, 4500 with TLS (operator defaults).
+        - {protocol: TCP, port: 4500}
+        - {protocol: TCP, port: 4501}
+{{- end }}

@@ -11,6 +11,19 @@
 // the declared type, not empty, within 2048 bytes (partition key) or
 // 1024 bytes (sort key). Otherwise the index is sparse for it.
 //
+// A GSI with a multi-attribute key (catalog.Index.Multi) has
+// keys.GSIMultiKey entries. An item conforms when every HASH and RANGE
+// attribute does and the HASH values add up to at most 2048 bytes, the
+// RANGE values to at most 1024. ValidateItem checks every HASH then RANGE
+// attribute as above, then the aggregates: "Aggregate size for HASH key
+// attributes h1, h2 of index gix has exceeded limit 2048 bytes, with actual
+// size 2049 bytes" (attributes present, in key schema order; RANGE next,
+// limit 1024), even when the item lacks other key attributes (DynamoDB
+// Local, engine testdata/oracle_mgsi.json). DynamoDB Local skips the
+// aggregates on UpdateItem; we check them on every write, as an entry key
+// over the limits would not be indexable (and could exceed FoundationDB's
+// key size).
+//
 // # Maintenance (Hook)
 //
 // Hook is an engine.MutationHook, registered by the server's indexes
@@ -72,36 +85,31 @@
 // Without a job queue (Catalog.Jobs nil, as in some tests) a new GSI
 // stays CREATING and a deleted one goes at once.
 //
+// # Operator actions (admin.go)
+//
+// Abort removes a GSI stuck in CREATING (backfill FAILED or aborted) or
+// DELETING, with its key space, through catalog.Mutate and
+// catalog.RemoveGSI (one ClearRange, unused attribute definitions pruned,
+// every API process's cache invalidated at commit), then marks its
+// unfinished jobs ABORTED. An ACTIVE index is refused (ErrIndexActive);
+// an absent one is nothing to do. dynafdbctl index abort.
+//
+// Check compares a GSI or an LSI with its table: every entry is decoded,
+// its base item read in the same transaction and its expected EntryKey
+// compared byte for byte (orphans: no item, item not indexed, other key,
+// undecodable); then, for an ACTIVE index, every conforming item has its
+// entry looked up in the same transaction (missing). Each verdict uses the
+// reads of one transaction, so concurrent writes cause no false finding
+// (TestCheckUnderWrites); Repair writes the fix in that transaction.
+// dynafdbctl index check [-repair].
+//
 // # Reads (Query and Scan on an index)
 //
-// Query and Scan are served by package engine (query.go, scan.go), which
-// cannot import this package (index imports engine). It makes the same
-// choices with its own code (lookupIndex, checkProjected, checkSelect,
-// engine.ScanIndex). Lookup, CheckRead and Plan.Scan below are a
-// reference implementation of those rules, exercised only by this
-// package's tests (TestOracleReads, TestPlanScan).
-//
-// Lookup resolves IndexName. A missing or DELETING
-// index gets "The table does not have the specified index: X". A
-// CREATING GSI gets MsgBackfilling: its entries are incomplete. Then:
-//
-//	ix, err := index.Lookup(t, *in.IndexName)
-//	plan, err := index.CheckRead(t, ix, index.ReadRequest{Scan, Consistent, Select, Projection, Filter})
-//	res, err := plan.Scan(tr, engine.RangeOptions{Begin, End, Reverse, Limit, MaxBytes, Snapshot}, func(r index.Record) (bool, error) {
-//		// r.Item: the projected entry (or the whole base item when
-//		// plan.Fetch), to filter and project; r.Key: LastEvaluatedKey;
-//		// r.Size: projected size (index read units, 1 MB page)
-//	})
-//
-// Ranges come from keys.GSIPartitionRange, keys.LSIPartitionRange and
-// keys.SortKeyRange on their prefixes, or keys.SpaceSegmentRange of
-// keys.GSISpace or keys.LSISpace for a parallel Scan. StartKey gives the
-// raw entry of an ExclusiveStartKey. CheckRead reproduces DynamoDB
-// Local's checks and order (testdata/oracle.json "reads"):
-// ConsistentRead on a GSI, then (Query only) filter attributes the index
-// does not project, then projection attributes a GSI does not project,
-// then Select ALL_ATTRIBUTES on a GSI not projecting ALL. On an LSI the
-// last two make the read fetch the base item (Plan.Fetch).
+// Query and Scan on an index are served by package engine only (query.go,
+// scan.go: lookupIndex, the projection checks with DynamoDB Local's order
+// of missing attributes, engine.ScanIndex); index imports engine, not the
+// other way round. TestOracleReads replays the index reads recorded on
+// DynamoDB Local (testdata/oracle.json "reads") through the engine.
 //
 // Read capacity observed on DynamoDB Local (testdata of the probes, not
 // replayed here: Query is the query layer's):
@@ -111,9 +119,8 @@
 //     ReadUnits(item size) per fetched item, rounded per item;
 //   - DynamoDB Local charges a Scan on an index on the whole item sizes,
 //     and evaluates a Scan's filter on the whole base item even for a
-//     KEYS_ONLY GSI. Both look like artefacts of its implementation. The
-//     real service reads the index, so Record.Size and the projected
-//     Record.Item are what we offer.
+//     KEYS_ONLY GSI. Both look like artefacts of its implementation; the
+//     engine reads the index.
 //
 // # Differences with DynamoDB Local
 //
@@ -127,7 +134,8 @@
 //   - The backfill skips items whose GSI key is oversized. DynamoDB Local
 //     indexes them.
 //   - Reads of a CREATING or DELETING GSI: DynamoDB Local fails with 500.
-//     The MsgBackfilling wording is unverified.
+//     The "Cannot read from backfilling global secondary index" wording is
+//     unverified.
 //   - Index ItemCount and IndexSizeBytes are not maintained (always 0, the
 //     catalog's choice).
 package index

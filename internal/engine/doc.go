@@ -141,10 +141,43 @@
 // are keys.SpaceSegmentRange of the hashed space: they do not hold the
 // same items as DynamoDB's segments, only the union is comparable.
 //
-// Index reads resolve IndexName like package index (index.Lookup: a
-// CREATING GSI is "Cannot read from backfilling global secondary index",
-// unverified wording) and reproduce index.CheckRead's checks inline:
-// package index imports engine, so engine cannot call it.
+// UpdateItem that writes or removes a key attribute: the condition is
+// evaluated first (ConditionalCheckFailedException), then "Cannot update
+// attribute pk. This attribute is part of the key" (WriteOp.KeyUpdateErr),
+// before any error that depends on the item (operand type or absence,
+// invalid path, ADD or DELETE of the wrong type): DynamoDB Local's order,
+// probed 2026-12-21. Errors that depend on the request only (a literal of
+// the wrong type in "+") still come from PrepareUpdate, first.
+// TransactWriteItems keeps PrepareUpdate's immediate error and turns it
+// into a cancellation reason itself.
+//
+// A GSI with a multi-attribute key (catalog.Index.Multi, multikey.go):
+// the key condition is checked by expr.CheckMultiKeyCondition (legacy
+// KeyConditions by the same rules), then values: an empty value (HASH then
+// RANGE attributes), then the RANGE values added up over 1024 bytes
+// (MsgRangeKeysTooLarge, a BETWEEN counting its larger bound). The range
+// read is keys.GSIMultiPrefix of the HASH values and leading RANGE
+// equalities, narrowed by the last RANGE condition. LastEvaluatedKey and
+// ExclusiveStartKey hold the table key and every index key attribute; a
+// parallel Scan checks a start key's segment on the hash of every HASH
+// value. testdata/gen_mgsi_oracle.py records 428 requests on DynamoDB Local
+// (TestMultiKeyOracle). Differences: DynamoDB Local only size-checks the
+// last RANGE condition, we add them up as the real service does (ExtendDB
+// suite, tests/python/test_query_key_size.py); entries with equal index
+// keys come in table key order (Local: opaque).
+//
+// Single-attribute key conditions, KeyConditionExpression and KeyConditions
+// alike, check in DynamoDB Local's order: count, two conditions without
+// sort key ("Query key condition not supported"), the partition key's
+// presence, value type and operator, then the sort key's presence.
+//
+// Index reads are served here only (lookupIndex, checkFilterProjected,
+// checkProjected, checkSelect, ScanIndex); package index maintains the
+// entries. A missing or DELETING index is "The table does not have the
+// specified index"; a CREATING GSI is "Cannot read from backfilling global
+// secondary index" (unverified wording: DynamoDB Local answers 500).
+// The attributes a GSI does not project are listed in DynamoDB Local's
+// order, modelled in checkProjected from probes.
 //
 // BatchGetItem validates every table and key before reading, reads every
 // key in one snapshot transaction (parallel reads) and stops before 16 MB
@@ -155,10 +188,17 @@
 // transactions of at most 2 MB of items (hooks add stream images and index
 // entries); a transaction too large is split in two. A transaction that
 // fails while another committed leaves its requests in UnprocessedItems;
-// when none committed the error is returned, except contention (conflicts
-// until the timeout, the timeout, a read version too old): those requests
-// are unprocessed too, never a 500. Puts and deletes are idempotent: no
+// when none committed the error is returned, except contention (a spent
+// fdbx retry budget, conflicts, timeouts, a read version too old): those
+// requests are unprocessed too, never a 500. Puts and deletes are idempotent: no
 // marker.
+//
+// Throttling (admit.go): when the context carries a capacity.Gate (the
+// server's throttling), both batch operations ask it, after validation and
+// before running anything, how many of each table's requests may run
+// (estimated units: WriteUnits of each item or key, 0.5 or 1 per key
+// read); the others go to UnprocessedItems or UnprocessedKeys, and the
+// first refusal is returned when no table admits anything.
 //
 // # Legacy parameters
 //

@@ -128,7 +128,7 @@ type AutoScalingTargetTrackingScalingPolicyConfigurationDescription struct {
 	// The target value for the metric.
 	//
 	// Required.
-	TargetValue *float64 `json:"TargetValue,omitzero"`
+	TargetValue *Double `json:"TargetValue,omitzero"`
 
 	// Indicates whether scale in by the target tracking policy is disabled.
 	DisableScaleIn *bool `json:"DisableScaleIn,omitzero"`
@@ -150,7 +150,7 @@ type AutoScalingTargetTrackingScalingPolicyConfigurationUpdate struct {
 	// The target value for the metric.
 	//
 	// Required.
-	TargetValue *float64 `json:"TargetValue,omitzero"`
+	TargetValue *Double `json:"TargetValue,omitzero"`
 
 	// Indicates whether scale in by the target tracking policy is disabled.
 	DisableScaleIn *bool `json:"DisableScaleIn,omitzero"`
@@ -315,13 +315,13 @@ type BillingModeSummary struct {
 // index.
 type Capacity struct {
 	// The total number of capacity units consumed on a table or an index.
-	CapacityUnits *float64 `json:"CapacityUnits,omitzero"`
+	CapacityUnits *Double `json:"CapacityUnits,omitzero"`
 
 	// The total number of read capacity units consumed on a table or an index.
-	ReadCapacityUnits *float64 `json:"ReadCapacityUnits,omitzero"`
+	ReadCapacityUnits *Double `json:"ReadCapacityUnits,omitzero"`
 
 	// The total number of write capacity units consumed on a table or an index.
-	WriteCapacityUnits *float64 `json:"WriteCapacityUnits,omitzero"`
+	WriteCapacityUnits *Double `json:"WriteCapacityUnits,omitzero"`
 }
 
 // Condition is the DynamoDB Condition shape.
@@ -374,7 +374,7 @@ type ConditionCheck struct {
 // The capacity units consumed by an operation.
 type ConsumedCapacity struct {
 	// The total number of capacity units consumed by the operation.
-	CapacityUnits *float64 `json:"CapacityUnits,omitzero"`
+	CapacityUnits *Double `json:"CapacityUnits,omitzero"`
 
 	// The amount of throughput consumed on each global index affected by the operation.
 	GlobalSecondaryIndexes map[string]Capacity `json:"GlobalSecondaryIndexes,omitzero"`
@@ -383,7 +383,7 @@ type ConsumedCapacity struct {
 	LocalSecondaryIndexes map[string]Capacity `json:"LocalSecondaryIndexes,omitzero"`
 
 	// The total number of read capacity units consumed by the operation.
-	ReadCapacityUnits *float64 `json:"ReadCapacityUnits,omitzero"`
+	ReadCapacityUnits *Double `json:"ReadCapacityUnits,omitzero"`
 
 	// The amount of throughput consumed on the table affected by the operation.
 	Table *Capacity `json:"Table,omitzero"`
@@ -395,7 +395,7 @@ type ConsumedCapacity struct {
 	VectorIndexes map[string]VectorCapacity `json:"VectorIndexes,omitzero"`
 
 	// The total number of write capacity units consumed by the operation.
-	WriteCapacityUnits *float64 `json:"WriteCapacityUnits,omitzero"`
+	WriteCapacityUnits *Double `json:"WriteCapacityUnits,omitzero"`
 }
 
 // ContinuousBackupsDescription is the DynamoDB ContinuousBackupsDescription shape.
@@ -1207,7 +1207,7 @@ type ItemCollectionMetrics struct {
 	ItemCollectionKey types.Item `json:"ItemCollectionKey,omitzero"`
 
 	// An estimate of item collection size, in gigabytes.
-	SizeEstimateRangeGB []float64 `json:"SizeEstimateRangeGB,omitzero"`
+	SizeEstimateRangeGB []Double `json:"SizeEstimateRangeGB,omitzero"`
 }
 
 // ItemResponse is the DynamoDB ItemResponse shape.
@@ -2486,10 +2486,10 @@ type VectorAttributeDefinition struct {
 // bytes and vector write request bytes.
 type VectorCapacity struct {
 	// The number of vector search request bytes consumed by a SearchVectors operation.
-	VectorSearchRequestBytes *float64 `json:"VectorSearchRequestBytes,omitzero"`
+	VectorSearchRequestBytes *Double `json:"VectorSearchRequestBytes,omitzero"`
 
 	// The number of vector write request bytes consumed when writing to a vector index.
-	VectorWriteRequestBytes *float64 `json:"VectorWriteRequestBytes,omitzero"`
+	VectorWriteRequestBytes *Double `json:"VectorWriteRequestBytes,omitzero"`
 }
 
 // VectorIndex is the DynamoDB VectorIndex shape.

@@ -9,6 +9,8 @@
 # reachable on the container IP (container ls). The server listens on
 # 0.0.0.0:<port>, cell "dev" and auth none unless overridden, e.g.
 #   scripts/dev-serve 8000 -auth sigv4 -cell mycell
+# Throttling is off (-throttle=off) so that answers stay comparable with
+# DynamoDB Local, which never throttles; pass -throttle=on to test it.
 # Logs: /tmp/dynafdb-<port>.log inside the container.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -36,7 +38,7 @@ esac
 
 stop
 (cd "$root" && scripts/dgo build -o "$bin" ./cmd/dynafdb)
-container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none $* >$log 2>&1" >/dev/null
+container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none -throttle=off $* >$log 2>&1" >/dev/null
 ip=$(container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}')
 url=http://$ip:$port
 [ "$port" = 8000 ] && url=http://localhost:8000

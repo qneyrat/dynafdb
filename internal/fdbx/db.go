@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 	"github.com/apple/foundationdb/bindings/go/src/fdb/directory"
@@ -67,7 +69,10 @@ type DB struct {
 	Root directory.DirectorySubspace
 	Path []string
 
-	faults *Faults
+	faults      atomic.Pointer[Faults]
+	observer    atomic.Pointer[Observer]
+	retryBudget atomic.Int64 // nanoseconds; 0: DefaultRetryBudget
+	stats       Stats
 }
 
 // Open selects the API version, opens the cluster and creates (or opens)
@@ -130,4 +135,31 @@ func (d *DB) RemoveRoot(ctx context.Context) error {
 }
 
 // SetFaults installs fault injection (tests only); nil removes it.
-func (d *DB) SetFaults(f *Faults) { d.faults = f }
+func (d *DB) SetFaults(f *Faults) { d.faults.Store(f) }
+
+// SetObserver installs the observer of the transaction loops (metrics,
+// traces); nil removes it. Safe to call at any time.
+func (d *DB) SetObserver(o Observer) {
+	if o == nil {
+		d.observer.Store(nil)
+		return
+	}
+	d.observer.Store(&o)
+}
+
+// Stats returns the live counters of the transaction loops.
+func (d *DB) Stats() *Stats { return &d.stats }
+
+// SetRetryBudget sets how long a transaction loop of this DB keeps
+// retrying (across fresh transactions) when the context carries no
+// WithRetryDeadline; 0 restores DefaultRetryBudget.
+func (d *DB) SetRetryBudget(b time.Duration) { d.retryBudget.Store(int64(b)) }
+
+// RetryBudget returns the retry budget of a loop (SetRetryBudget, else
+// DefaultRetryBudget).
+func (d *DB) RetryBudget() time.Duration {
+	if b := d.retryBudget.Load(); b > 0 {
+		return time.Duration(b)
+	}
+	return DefaultRetryBudget
+}

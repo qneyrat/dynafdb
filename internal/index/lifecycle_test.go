@@ -44,20 +44,13 @@ func createGSI(t *testing.T, e *env, table, name string, withSort bool) *api.Upd
 		}}},
 	})
 	if err != nil {
-		// catalog.UpdateTable has no idempotency marker: replayed after an
-		// injected commit_unknown_result, it finds its own index and
-		// answers "Index is being created" although the change was
-		// applied (open issue). Accept that answer when the index exists.
-		if _, msg := errInfo(err); msg == catalog.MsgIndexBeingCreated {
-			d := describe(t, e, table)
-			if g := gsiDesc(d, name); g != nil && *g.IndexStatus == "CREATING" {
-				return &api.UpdateTableOutput{TableDescription: d}
-			}
-		}
 		t.Fatal(err)
 	}
 	return out
 }
+
+// gixQuery reads the GSI gix of the table base.
+const gixQuery = `{"TableName":"base","IndexName":"gix","KeyConditionExpression":"g = :g","ExpressionAttributeValues":{":g":{"S":"G"}}}`
 
 func gsiDesc(d *api.TableDescription, name string) *api.GlobalSecondaryIndexDescription {
 	for i := range d.GlobalSecondaryIndexes {
@@ -115,7 +108,7 @@ func TestCreateGSIBackfill(t *testing.T) {
 	if g == nil || *g.IndexStatus != "CREATING" || g.Backfilling == nil || *g.Backfilling {
 		t.Fatalf("UpdateTable answered %+v", g)
 	}
-	if _, err := index.Lookup(e.table(t, "base"), "gix"); err == nil || msgOf(err) != index.MsgBackfilling+"gix" {
+	if _, err := e.call(ctx, "Query", []byte(gixQuery)); err == nil || msgOf(err) != "Cannot read from backfilling global secondary index: gix" {
 		t.Fatalf("read of a CREATING index: %v", err)
 	}
 
@@ -165,15 +158,15 @@ func TestCreateGSIBackfill(t *testing.T) {
 	}
 	tb := e.table(t, "base")
 	checkIndexes(t, e.db, tb)
-	ix, err := index.Lookup(tb, "gix")
-	if err != nil {
-		t.Fatal(err)
+	ix := tb.Index("gix")
+	if ix == nil || ix.Status != catalog.StatusActive {
+		t.Fatalf("gix %+v", ix)
 	}
 	if n := len(rawEntries(t, e.db, tb, ix)); n != 25 {
 		t.Errorf("%d entries, want 25 (40 items, 15 violations or sparse)", n)
 	}
 	// INCLUDE v: an entry projects the keys and v.
-	for _, it := range scanIndex(t, e.db, tb, ix) {
+	for _, it := range scanIndex(t, e, tb, ix) {
 		if len(it) != 5 || it["v"].Kind != types.KindS || it["w"].Kind != 0 {
 			t.Errorf("projected entry %v", it)
 		}
@@ -355,7 +348,7 @@ func TestDeleteGSI(t *testing.T) {
 		t.Fatalf("UpdateTable answered %+v", g)
 	}
 	tb := e.table(t, "base")
-	if _, err := index.Lookup(tb, "gix"); err == nil || msgOf(err) != index.MsgNoSuchIndex+"gix" {
+	if _, err := e.call(ctx, "Query", []byte(gixQuery)); err == nil || msgOf(err) != "The table does not have the specified index: gix" {
 		t.Errorf("read of a DELETING index: %v", err)
 	}
 	put(t, e, `{"pk":{"S":"p"},"sk":{"S":"new"},"g":{"S":""}}`) // not validated against a DELETING index

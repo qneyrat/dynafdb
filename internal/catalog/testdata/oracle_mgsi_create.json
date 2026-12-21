@@ -1,0 +1,4587 @@
+[
+ {
+  "name": "mgsi_hh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.699
+    },
+    "CreationDateTime": 1797876280.699,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_hhh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.735
+    },
+    "CreationDateTime": 1797876280.735,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_4h",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "d",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.762
+    },
+    "CreationDateTime": 1797876280.762,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "d",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Too many partition keys. GSI can have at most 4 partition keys",
+  "name": "mgsi_5h",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "mgsi_h4r",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "d",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "e",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.792
+    },
+    "CreationDateTime": 1797876280.792,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "d",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "e",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Too many sort keys. GSI can have at most 4 sort keys",
+  "name": "mgsi_h5r",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "mgsi_4h4r",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "h",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "g",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "h",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "d",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "e",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "f",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "g",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "h",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.821
+    },
+    "CreationDateTime": 1797876280.821,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "d",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "e",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "f",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "g",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "h",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Too many partition keys. GSI can have at most 4 partition keys",
+  "name": "mgsi_5h3r",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "h",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "g",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "h",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Too many sort keys. GSI can have at most 4 sort keys",
+  "name": "mgsi_3h5r",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "h",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "g",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "h",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "mgsi_5h4r_nine",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "h",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "i",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "g",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "h",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "i",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "mgsi_4h5r_nine",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "h",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "i",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "g",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "h",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "i",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "mgsi_nine_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "g",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "h",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "g",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "h",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "mgsi_hhr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.862
+    },
+    "CreationDateTime": 1797876280.862,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_hrr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.89
+    },
+    "CreationDateTime": 1797876280.89,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_hhrr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "d",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.917
+    },
+    "CreationDateTime": 1797876280.917,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "d",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_hhr_types",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "n1",
+     "AttributeType": "N"
+    },
+    {
+     "AttributeName": "b1",
+     "AttributeType": "B"
+    },
+    {
+     "AttributeName": "n2",
+     "AttributeType": "N"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "n1",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b1",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "n2",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "n1",
+      "AttributeType": "N"
+     },
+     {
+      "AttributeName": "b1",
+      "AttributeType": "B"
+     },
+     {
+      "AttributeName": "n2",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876280.945
+    },
+    "CreationDateTime": 1797876280.945,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "n1",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b1",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "n2",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_hrh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_hrhr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_hrrh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_rh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_rhh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_r5h",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "z0",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "z0",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_4h_r_h",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "f",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "f",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Hash Key specified in schema.  All Dynamo DB tables must have exactly one hash key",
+  "name": "mgsi_rr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "No Hash Key specified in schema.  All Dynamo DB tables must have exactly one hash key",
+  "name": "mgsi_rrr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_hh_same",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_hr_same",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_hrr_same",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_hhr_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_hhh_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_5h_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_rh_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_rr_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_5r_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "e",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "e",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "mgsi_h_table_pk",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876281.004
+    },
+    "CreationDateTime": 1797876281.004,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_h_then_table_pk",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876281.031
+    },
+    "CreationDateTime": 1797876281.031,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_range_table_pk",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "pk",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876281.057
+    },
+    "CreationDateTime": 1797876281.057,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "pk",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Attribute zz is not defined in AttributeDefinitions",
+  "name": "mgsi_undefined_second_hash",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute zz is not defined in AttributeDefinitions",
+  "name": "mgsi_undefined_first_hash",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "zz",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute zz is not defined in AttributeDefinitions",
+  "name": "mgsi_undefined_second_range",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute yy is not defined in AttributeDefinitions",
+  "name": "mgsi_undefined_two",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "yy",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_undefined_and_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Too many partition keys. GSI can have at most 4 partition keys",
+  "name": "mgsi_undefined_5h",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second",
+  "name": "mgsi_undefined_order",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "zz",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more keys is not specified as being hash or range.",
+  "name": "mgsi_no_keytype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute name must be specified.",
+  "name": "mgsi_no_name",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_dup_then_no_keytype",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "One or more keys is not specified as being hash or range.",
+  "name": "mgsi_no_keytype_then_dup",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Two keys can not have the same name",
+  "name": "mgsi_dup_then_no_name",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Names of key attributes and attributes projected into an index must be between 1 and 255 characters, inclusive",
+  "name": "mgsi_long_name",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Attribute  is not defined in AttributeDefinitions",
+  "name": "mgsi_empty_name",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "The number of attributes in key schema must match the number of attributes defined in attribute definitions.",
+  "name": "mgsi_unused_definition",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "name": "mgsi_two_multi_gsis",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    },
+    {
+     "IndexName": "gix2",
+     "KeySchema": [
+      {
+       "AttributeName": "c",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "KEYS_ONLY"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876281.108
+    },
+    "CreationDateTime": 1797876281.108,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     },
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix2",
+      "IndexName": "gix2",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "c",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "a",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "KEYS_ONLY"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "name": "mgsi_multi_include",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "c",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "d",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "GlobalSecondaryIndexes": [
+    {
+     "IndexName": "gix",
+     "KeySchema": [
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "c",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "d",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "NonKeyAttributes": [
+       "x",
+       "y"
+      ],
+      "ProjectionType": "INCLUDE"
+     }
+    }
+   ],
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "response": {
+   "TableDescription": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "a",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "b",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "c",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "d",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingModeSummary": {
+     "BillingMode": "PAY_PER_REQUEST",
+     "LastUpdateToPayPerRequestDateTime": 1797876281.136
+    },
+    "CreationDateTime": 1797876281.136,
+    "DeletionProtectionEnabled": false,
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create/index/gix",
+      "IndexName": "gix",
+      "IndexSizeBytes": 0,
+      "IndexStatus": "ACTIVE",
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "a",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "b",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "c",
+        "KeyType": "RANGE"
+       },
+       {
+        "AttributeName": "d",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "NonKeyAttributes": [
+        "x",
+        "y"
+       ],
+       "ProjectionType": "INCLUDE"
+      }
+     }
+    ],
+    "ItemCount": 0,
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "LastDecreaseDateTime": 0.0,
+     "LastIncreaseDateTime": 0.0,
+     "NumberOfDecreasesToday": 0,
+     "ReadCapacityUnits": 0,
+     "WriteCapacityUnits": 0
+    },
+    "TableArn": "arn:aws:dynamodb:ddblocal:000000000000:table/mgsi_create",
+    "TableName": "mgsi_create",
+    "TableSizeBytes": 0,
+    "TableStatus": "ACTIVE"
+   }
+  },
+  "status": 200
+ },
+ {
+  "message": "Too many hash keys specified.  All Dynamo DB tables must have exactly one hash key",
+  "name": "mgsi_table_hh",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "a",
+     "KeyType": "HASH"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "mgsi_table_hrr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "a",
+     "KeyType": "RANGE"
+    },
+    {
+     "AttributeName": "b",
+     "KeyType": "RANGE"
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "mgsi_lsi_hrr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lix",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "RANGE"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ },
+ {
+  "message": "Key Schema too big.  Key Schema must at most consist of the hash and range key of a table",
+  "name": "mgsi_lsi_hhr",
+  "op": "CreateTable",
+  "request": {
+   "AttributeDefinitions": [
+    {
+     "AttributeName": "pk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "sk",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "a",
+     "AttributeType": "S"
+    },
+    {
+     "AttributeName": "b",
+     "AttributeType": "S"
+    }
+   ],
+   "BillingMode": "PAY_PER_REQUEST",
+   "KeySchema": [
+    {
+     "AttributeName": "pk",
+     "KeyType": "HASH"
+    },
+    {
+     "AttributeName": "sk",
+     "KeyType": "RANGE"
+    }
+   ],
+   "LocalSecondaryIndexes": [
+    {
+     "IndexName": "lix",
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "a",
+       "KeyType": "HASH"
+      },
+      {
+       "AttributeName": "b",
+       "KeyType": "RANGE"
+      }
+     ],
+     "Projection": {
+      "ProjectionType": "ALL"
+     }
+    }
+   ],
+   "TableName": "mgsi_create"
+  },
+  "status": 400,
+  "type": "ValidationException"
+ }
+]

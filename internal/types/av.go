@@ -114,3 +114,11 @@ type KeySchema struct {
 
 // HasSortKey reports whether the schema has a sort key.
 func (k KeySchema) HasSortKey() bool { return k.SortKey != "" }
+
+// KeyAttr is one key attribute and its declared type (S, N or B). A global
+// secondary index with multi-attribute keys lists its HASH and its RANGE
+// attributes as KeyAttrs, in key schema order.
+type KeyAttr struct {
+	Name string `json:"name"`
+	Kind Kind   `json:"kind"`
+}

@@ -1,0 +1,7 @@
+{
+  "call_ms": 19.063291,
+  "go": "go1.25.3",
+  "gone_ms": 59.909541,
+  "status": "DELETING",
+  "table": "bench_ycsb"
+}

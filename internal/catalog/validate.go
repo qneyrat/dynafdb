@@ -16,6 +16,12 @@ const (
 	MaxAccountThroughput = 80000
 )
 
+// A GSI key has up to 4 HASH and 4 RANGE attributes (multi-attribute keys).
+const (
+	MaxGSIHashKeys  = 4
+	MaxGSIRangeKeys = 4
+)
+
 // ValidTableName reports whether s is a valid table or index name: 3 to 255
 // characters among a-z, A-Z, 0-9, '_', '-' and '.'.
 func ValidTableName(s string) bool {
@@ -327,9 +333,8 @@ func validateCreate(in *api.CreateTableInput) (*Table, error) {
 				}
 			}
 			ix.OnDemand = onDemand(g.OnDemandThroughput)
-			used[ix.KeySchema.PartitionKey] = true
-			if ix.KeySchema.HasSortKey() {
-				used[ix.KeySchema.SortKey] = true
+			for _, n := range ix.KeyNames() {
+				used[n] = true
 			}
 			projected += len(ix.Projection.NonKey)
 			ix.Num = t.NextIndexNum
@@ -379,24 +384,102 @@ func parseGSI(name *string, ksIn []api.KeySchemaElement, projIn *api.Projection,
 	if name == nil || !ValidTableName(*name) {
 		return nil, validation(MsgInvalidName)
 	}
-	iks, err := parseKeySchema(ksIn)
+	hash, rng, err := parseGSIKeySchema(ksIn)
 	if err != nil {
 		return nil, err
 	}
-	var ok bool
-	if iks.PartitionKind, ok = kinds[iks.PartitionKey]; !ok {
-		return nil, validation("Attribute " + iks.PartitionKey + " is not defined in AttributeDefinitions")
-	}
-	if iks.HasSortKey() {
-		if iks.SortKind, ok = kinds[iks.SortKey]; !ok {
-			return nil, validation("Attribute " + iks.SortKey + " is not defined in AttributeDefinitions")
+	for _, list := range [][]types.KeyAttr{hash, rng} {
+		for i, a := range list {
+			k, ok := kinds[a.Name]
+			if !ok {
+				return nil, validation("Attribute " + a.Name + " is not defined in AttributeDefinitions")
+			}
+			list[i].Kind = k
 		}
 	}
 	proj, err := parseProjection(projIn)
 	if err != nil {
 		return nil, err
 	}
-	return &Index{Name: *name, Global: true, KeySchema: iks, Projection: proj, Status: StatusActive}, nil
+	ix := &Index{Name: *name, Global: true, Projection: proj, Status: StatusActive}
+	ix.KeySchema = types.KeySchema{PartitionKey: hash[0].Name, PartitionKind: hash[0].Kind}
+	if len(rng) > 0 {
+		ix.KeySchema.SortKey, ix.KeySchema.SortKind = rng[0].Name, rng[0].Kind
+	}
+	if len(hash) > 1 || len(rng) > 1 {
+		ix.Multi = &MultiKey{Hash: hash, Range: rng}
+	}
+	return ix, nil
+}
+
+// parseGSIKeySchema checks the KeySchema of a global secondary index, which
+// may hold up to MaxGSIHashKeys HASH then MaxGSIRangeKeys RANGE attributes,
+// in DynamoDB Local's order (testdata/oracle_mgsi_create.json): the length;
+// for each element in turn its name, name length, key type and a name
+// already used; no HASH element; a HASH element after another kind or a
+// first element that is not HASH; too many HASH, then RANGE elements. It
+// returns the attributes with their kinds unset.
+func parseGSIKeySchema(ks []api.KeySchemaElement) (hash, rng []types.KeyAttr, err error) {
+	if len(ks) == 0 {
+		return nil, nil, validation(MsgNoKeySchema)
+	}
+	if len(ks) > MaxGSIHashKeys+MaxGSIRangeKeys {
+		return nil, nil, validation(MsgKeySchemaTooBig)
+	}
+	seen := map[string]bool{}
+	for _, e := range ks {
+		if e.AttributeName == nil {
+			return nil, nil, validation(MsgAttrNameMissing)
+		}
+		// An empty name is not refused here: it is then not defined in
+		// AttributeDefinitions (DynamoDB Local).
+		if len(*e.AttributeName) > 255 {
+			return nil, nil, validation(MsgKeyNameLength)
+		}
+		if e.KeyType == nil {
+			return nil, nil, validation(MsgKeyTypeMissing)
+		}
+		if seen[*e.AttributeName] {
+			return nil, nil, validation(MsgSameKeyName)
+		}
+		seen[*e.AttributeName] = true
+	}
+	for _, e := range ks {
+		// DynamoDB Local accepts and stores any other key type in a
+		// multi-attribute key; the real service validates the enum (wording
+		// not verified).
+		if kt := string(*e.KeyType); kt != "HASH" && kt != "RANGE" {
+			return nil, nil, enumErr(kt, "keyType", "HASH, RANGE")
+		}
+	}
+	hashes, order := 0, true
+	for i, e := range ks {
+		if *e.KeyType == "HASH" {
+			hashes++
+			if i > 0 && *ks[i-1].KeyType != "HASH" {
+				order = false
+			}
+		}
+	}
+	switch {
+	case hashes == 0:
+		return nil, nil, validation(MsgNoHashKey)
+	case !order || *ks[0].KeyType != "HASH":
+		return nil, nil, validation(MsgKeyOrder)
+	case hashes > MaxGSIHashKeys:
+		return nil, nil, validation(MsgTooManyGSIHashKeys)
+	case len(ks)-hashes > MaxGSIRangeKeys:
+		return nil, nil, validation(MsgTooManyGSIRangeKeys)
+	}
+	for i, e := range ks {
+		a := types.KeyAttr{Name: *e.AttributeName}
+		if i < hashes {
+			hash = append(hash, a)
+		} else {
+			rng = append(rng, a)
+		}
+	}
+	return hash, rng, nil
 }
 
 func onDemand(o *api.OnDemandThroughput) *OnDemand {

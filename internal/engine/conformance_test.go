@@ -398,3 +398,90 @@ func TestConfExpressionSizes(t *testing.T) {
 	}
 	runConfCases(t, nil, cases)
 }
+
+// UpdateItem of a key attribute: DynamoDB Local evaluates the condition
+// first (ConditionalCheckFailedException, with the old item for
+// ReturnValuesOnConditionCheckFailure ALL_OLD), and answers the
+// ValidationException only when the condition holds or there is none.
+// Probed on DynamoDB Local, 2026-12-21.
+func TestConfUpdateKeyAfterCondition(t *testing.T) {
+	const (
+		ccf    = "The conditional request failed"
+		keyPK  = "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key"
+		keySK  = "One or more parameter values were invalid: Cannot update attribute sk. This attribute is part of the key"
+		keyTbl = `"TableName":"conf","Key":{"pk":{"S":"a"},"sk":{"S":"b"}}`
+	)
+	setup := []confCase{{"seed", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"},"x":{"N":"1"}}}`, ""}}
+	cases := []confCase{
+		{"condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
+		{"condition holds", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :one","ExpressionAttributeValues":{":v":{"S":"z"},":one":{"N":"1"}}}`, keyPK},
+		{"missing item, condition fails", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ConditionExpression":"attribute_exists(pk)","ExpressionAttributeValues":{":v":{"S":"z"}}}`, ccf},
+		{"no condition", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
+		{"missing item, no condition", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keySK},
+		{"REMOVE, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"REMOVE sk","ConditionExpression":"x = :two","ExpressionAttributeValues":{":two":{"N":"2"}}}`, ccf},
+		{"legacy, Expected fails", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"2"}}}}`, ccf},
+		{"legacy, Expected holds", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"1"}}}}`, keyPK},
+		{"both keys, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET sk = :v, pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
+		{"run-time error first", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = x + :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`,
+			"Invalid UpdateExpression: Incorrect operand type for operator or function; operator or function: +, operand type: S"},
+		{"nested key path", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk.leaf = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
+		{"DELETE of the wrong type", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"DELETE pk :s","ExpressionAttributeValues":{":s":{"SS":["a"]}}}`, keyPK},
+		{"ADD of the wrong type, missing item", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"ADD sk :n","ExpressionAttributeValues":{":n":{"N":"4"}}}`, keySK},
+		{"item-dependent type error", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = pk + :n","ExpressionAttributeValues":{":v":{"S":"z"},":n":{"N":"1"}}}`, keyPK},
+		{"missing operand", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = nope + :n","ExpressionAttributeValues":{":v":{"S":"z"},":n":{"N":"1"}}}`, keyPK},
+		{"ALL_OLD", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"attribute_not_exists(x)","ExpressionAttributeValues":{":v":{"S":"z"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD"}`, ccf},
+	}
+	runConfCasesOn(t, confCreateSK, setup, cases)
+
+	// The ALL_OLD failure carries the item, as Local does.
+	ctx := context.Background()
+	e, cat := newEngine(t)
+	var in api.CreateTableInput
+	if err := protocol.Unmarshal([]byte(confCreateSK), &in); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cat.CreateTable(ctx, &in); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := callConf(ctx, e, "PutItem", []byte(setup[0].body)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := callConf(ctx, e, "UpdateItem", []byte(cases[len(cases)-1].body))
+	pe, ok := protocol.AsError(err)
+	if !ok || pe.Name() != "ConditionalCheckFailedException" || pe.Extra["Item"] == nil {
+		t.Fatalf("ALL_OLD: %v %+v", err, pe)
+	}
+	// Nothing was written by any of the refused updates.
+	out, err := callConf(ctx, e, "GetItem", []byte(`{"TableName":"conf","Key":{"pk":{"S":"a"},"sk":{"S":"b"}}}`))
+	if err != nil || len(out.(*api.GetItemOutput).Item) != 3 {
+		t.Fatalf("item %+v %v", out, err)
+	}
+}
+
+// Order of the attributes a GSI does not project, probed on DynamoDB Local
+// (2026-12-21): see checkProjected for the model.
+func TestConfNotProjectedOrder(t *testing.T) {
+	create := `{"TableName":"conf","KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"BillingMode":"PAY_PER_REQUEST",
+ "AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"},{"AttributeName":"g","AttributeType":"S"}],
+ "GlobalSecondaryIndexes":[{"IndexName":"gkk","KeySchema":[{"AttributeName":"g","KeyType":"HASH"}],"Projection":{"ProjectionType":"KEYS_ONLY"}},
+  {"IndexName":"gii","KeySchema":[{"AttributeName":"g","KeyType":"HASH"}],"Projection":{"ProjectionType":"INCLUDE","NonKeyAttributes":["a"]}}]}`
+	q := func(ix, pe string) string {
+		return `{"TableName":"conf","IndexName":"` + ix + `","KeyConditionExpression":"g = :g","ExpressionAttributeValues":{":g":{"S":"G"}},"ProjectionExpression":"` + pe + `"}`
+	}
+	msg := func(ix, list string) string {
+		return "One or more parameter values were invalid: Global secondary index " + ix + " does not project [" + list + "]"
+	}
+	var cases []confCase
+	for _, c := range []struct{ ix, pe, want string }{
+		{"gkk", "zz, yy", "yy, zz"}, {"gkk", "yy, zz", "zz, yy"}, {"gkk", "zz, c, yy, a, b", "yy, zz, a, b, c"},
+		{"gkk", "zeta, aa", "zeta, aa"}, {"gkk", "aa, zeta", "zeta, aa"}, {"gkk", "zeta, alpha, mid, b, aa, Zed", "zeta, aa, b, alpha, Zed, mid"},
+		{"gkk", "zz, yy, c", "yy, zz, c"}, {"gkk", "c, zz, yy", "yy, zz, c"}, {"gkk", "zz, yy, a", "yy, zz, a"},
+		{"gkk", "a, zz, yy", "yy, zz, a"}, {"gkk", "zz, a, yy", "yy, zz, a"},
+		{"gii", "zz, yy", "yy, zz"}, {"gii", "yy, zz", "zz, yy"}, {"gii", "zz, c, yy, a, b", "yy, zz, b, c"},
+		{"gii", "zeta, alpha, mid, b, aa, Zed", "zeta, aa, b, alpha, Zed, mid"}, {"gii", "zz, yy, a", "yy, zz"},
+		{"gii", "a, zz, yy", "yy, zz"}, {"gii", "zz, a, yy", "yy, zz"},
+	} {
+		cases = append(cases, confCase{c.ix + " " + c.pe, "Query", q(c.ix, c.pe), msg(c.ix, c.want)})
+	}
+	runConfCasesOn(t, create, nil, cases)
+}

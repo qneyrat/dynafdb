@@ -22,6 +22,8 @@
 //	                                                        // projections, update values)
 //	err = expr.CheckUpdateKeys(upd, schema)                 // SET/REMOVE/ADD/DELETE on a key
 //	key, err := expr.CheckKeyCondition(kc, schema)          // *KeyCondition
+//	mk, err := expr.CheckMultiKeyCondition(kc, hash, rng)   // multi-attribute GSI key
+//	leaves, err := expr.KeyLeaves(kc)                       // conditions in textual order
 //
 //	ok := expr.Eval(cond, item)                             // condition or filter; nil item = absent
 //	newItem, err := upd.ApplyUpdate(oldOrKey, schema)       // run-time errors, see below
@@ -105,6 +107,17 @@
 //
 // Project packs list elements in index order and merges paths into the same element;
 // what selects nothing is left out, and containers left empty are dropped.
+//
+// A GSI key may have up to 4 HASH and 4 RANGE attributes
+// (CheckMultiKeyCondition, CheckMultiKeyLeaves for legacy KeyConditions):
+// equality on every HASH attribute, conditions on a leading run of RANGE
+// attributes, an operator other than = only on the last one used. The
+// order of the checks and the messages ("HASH key attributes h1, h2 must
+// have equality conditions specified in the query", "RANGE key attributes
+// a must have equality conditions specified in the query because a
+// condition is present on key attribute b") follow DynamoDB Local, see
+// CheckMultiKeyLeaves. MultiKeyCondition gives the HASH values, the leading
+// RANGE equalities (RangeEq), the last condition (Last) and Match.
 //
 // KeyOp and keys.SortOp share their values, so an engine builds a Query range with
 // keys.SortKeyRange(prefix, keys.SortOp(k.Sort.Op), v, v2) where v, v2 come from

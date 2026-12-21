@@ -1,0 +1,10 @@
+before: 21:55:22 kv=1078.2MB disk=1727.6MB stored=1079.2MB host-volume=3695MB
+DeleteTable bench_ycsb: answered DELETING in 136.831ms, gone (DescribeTable not found) after 139ms
+t+10s: 21:55:33 kv=8.8MB disk=1622.7MB stored=8.8MB
+t+20s: 21:55:43 kv=8.8MB disk=779.6MB stored=8.8MB
+t+30s: 21:55:53 kv=8.8MB disk=779.6MB stored=8.8MB
+t+40s: 21:56:03 kv=8.8MB disk=779.6MB stored=8.8MB
+after: host-volume=3695MB
+201	/var/lib/foundationdb/data/4500
+637	/var/lib/foundationdb/data/4501
+228	/var/lib/foundationdb/data/4502

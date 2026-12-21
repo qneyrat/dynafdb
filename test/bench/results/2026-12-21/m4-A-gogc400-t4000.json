@@ -1,0 +1,57 @@
+{
+  "workload": "A",
+  "desc": "50% read, 50% update",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 32,
+  "endpoints": 1,
+  "target_ops_s": 4000,
+  "records": 1000000,
+  "label": "m4-A-gogc400-t4000",
+  "client_cpu_s": 13.047803,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 1056,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 60048,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 4.849116798000004,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 160.52381395900164,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 179769,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 60051,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 166.77091598899935,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 246.1128137889978,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 1057,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 59861,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 60048,
+    "go_gc_duration_seconds_count": 211,
+    "go_gc_duration_seconds_sum": 0.024319203999999997,
+    "go_memstats_heap_inuse_bytes": 6512640,
+    "process_cpu_seconds_total": 33.15,
+    "process_resident_memory_bytes": 107220992
+  },
+  "result": {
+    "throughput_ops_s": 3996.1,
+    "attempts_ops_s": 3996.1,
+    "ops": {
+      "read": {
+        "count": 59857,
+        "mean_us": 12178.252,
+        "p50_us": 1236.992,
+        "p95_us": 58982.4,
+        "p99_us": 88604.672,
+        "p999_us": 170917.888,
+        "max_us": 207404.292
+      },
+      "update": {
+        "count": 60026,
+        "mean_us": 15230.55,
+        "p50_us": 2637.824,
+        "p95_us": 68681.728,
+        "p99_us": 95944.704,
+        "p999_us": 177209.344,
+        "max_us": 213516.25
+      }
+    },
+    "next_id": 1298698,
+    "seconds": 30
+  },
+  "started": "2026-12-21T21:07:24.435477+01:00"
+}

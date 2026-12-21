@@ -1,0 +1,12 @@
+[OVERALL], RunTime(ms), 30010
+[OVERALL], Throughput(ops/sec), 6070.376541152949
+[READ], Operations, 91242
+[READ], AverageLatency(us), 3498.3962648780166
+[READ], 95thPercentileLatency(us), 6683
+[READ], 99thPercentileLatency(us), 20911
+[READ], Return=OK, 91242
+[UPDATE], Operations, 90930
+[UPDATE], AverageLatency(us), 6957.2597382602
+[UPDATE], 95thPercentileLatency(us), 21919
+[UPDATE], 99thPercentileLatency(us), 47647
+[UPDATE], Return=OK, 90930

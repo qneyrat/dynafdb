@@ -156,6 +156,7 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 		return nil, validationf(MsgResponseTooLarge, size)
 	}
 	for _, c := range consumed {
+		capacity.Record(ctx, capacity.Read, c)
 		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
 			resp.ConsumedCapacity = append(resp.ConsumedCapacity, *cc)
 		}

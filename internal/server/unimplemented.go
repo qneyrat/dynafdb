@@ -55,8 +55,8 @@ func (s *Server) registerUnimplemented() {
 		if s.registered[t] {
 			continue
 		}
-		s.Proto.Register(t, func(context.Context, *protocol.Request) (any, error) {
+		s.Proto.Register(t, s.intercepted(func(context.Context, *protocol.Request) (any, error) {
 			return nil, unimplementedError()
-		})
+		}))
 	}
 }

@@ -1,0 +1,15 @@
+apiVersion: v2
+name: dynafdb
+description: DynamoDB API on FoundationDB (api and worker roles, FoundationDBCluster for the fdb-kubernetes-operator)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+keywords: [dynamodb, foundationdb]
+sources:
+  - https://github.com/qneyrat/dynafdb
+annotations:
+  # Prerequisites, not installed by this chart: the fdb-kubernetes-operator
+  # (v2.x, CRD apps.foundationdb.org/v1beta2) watching the release
+  # namespace, and the prometheus-operator CRDs if serviceMonitor.enabled.
+  dynafdb.io/requires: "fdb-kubernetes-operator>=2.41.0"

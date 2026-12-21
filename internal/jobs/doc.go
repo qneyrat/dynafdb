@@ -62,8 +62,25 @@
 // In the cell's "jobs" directory: ('j', id) job, ('t', id, i) task,
 // ('q', id, i) pending marker (what runners scan), ('l', id, i) lease.
 // Job IDs start with the creation time in hexadecimal nanoseconds, so
-// older jobs are taken first. Finished jobs stay (status DONE or FAILED)
-// until Queue.Delete; dynafdbctl jobs list shows them.
+// older jobs are taken first. Finished jobs stay (status DONE, FAILED or
+// ABORTED) until Queue.Delete or the 24 h prune; dynafdbctl jobs list
+// shows them.
+//
+// # Operator actions (admin.go)
+//
+// Queue.Tasks lists the tasks of a job (dynafdbctl jobs show). Queue.Retry
+// puts a FAILED or ABORTED job back: in one transaction, status PENDING,
+// and every task not done gets its failures reset, its pending marker back
+// and its lease cleared; Cursor and State are kept, so each task resumes
+// after its last committed step and nothing is applied twice
+// (TestRetryFailedJob). Queue.Abort stops a PENDING or FAILED job: status
+// ABORTED, pending markers and leases cleared. A worker in the middle of a
+// step read the job in that step's transaction, so its commit conflicts,
+// the retry sees ABORTED and the step ends with ErrLeaseLost: nothing of
+// the job commits after Abort (TestAbortRunningJob). Aborting only stops
+// the job: what it was building stays as it is (an index.backfill leaves
+// its GSI CREATING, a ttl.backfill its TTL ENABLING; index.Abort and
+// ttl.Service.Reset deal with those). Runbooks: docs/ops.md.
 //
 // # Runner
 //
@@ -71,4 +88,10 @@
 // registered kinds (Concurrency at a time, default 4) and runs each to the
 // end; it idles Poll (default 1 s) when nothing was started. RunOnce runs
 // what it can take, sequentially, once (tests, tools).
+//
+// Runner.Observer, optional, receives a StepEvent after every step (job
+// kind, duration of the step's transaction loop, whether the task
+// finished, the error: the handler's, ErrLeaseLost, an FDB error or the
+// context's); Runner.Active is the number of tasks running. Package obs
+// turns them into metrics.
 package jobs

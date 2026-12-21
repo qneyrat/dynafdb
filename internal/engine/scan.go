@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/capacity"
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/keys"
@@ -34,6 +35,7 @@ func (e *Engine) Scan(ctx context.Context, in *api.ScanInput) (*api.ScanOutput, 
 	if err != nil {
 		return nil, err
 	}
+	capacity.Record(ctx, capacity.Read, pg.consumed)
 	return &api.ScanOutput{Items: pg.items, Count: int32(pg.count), ScannedCount: int32(pg.scanned),
 		LastEvaluatedKey: pg.lek, ConsumedCapacity: readCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
 }
@@ -177,21 +179,27 @@ func (e *Engine) prepareScan(t *catalog.Table, in *api.ScanInput) (*readSpec, er
 		seg, total = int(*in.Segment), int(*in.TotalSegments)
 	}
 	if in.ExclusiveStartKey != nil && total > 1 {
-		pk := readSchema(t, ix).PartitionKey
-		if ix != nil && !ix.Global {
-			pk = t.KeySchema.PartitionKey
+		// The hashed partition of the space read: the table's or LSI's
+		// partition key, or every HASH attribute of a GSI.
+		var hash []types.AV
+		if ix != nil && ix.Global {
+			for _, a := range ix.HashAttrs() {
+				hash = append(hash, in.ExclusiveStartKey[a.Name])
+			}
+		} else {
+			hash = []types.AV{in.ExclusiveStartKey[t.KeySchema.PartitionKey]}
 		}
-		enc, err := keys.AppendKeyValue(nil, in.ExclusiveStartKey[pk])
+		h, err := keys.MultiHash32(hash)
 		if err != nil {
 			return nil, clientError(err)
 		}
-		if keys.SegmentOf(keys.Hash32(enc), total) != seg {
+		if keys.SegmentOf(h, total) != seg {
 			return nil, validation(MsgStartKeySegment)
 		}
 	}
 	var ixKS []types.KeySchema
 	if ix != nil {
-		ixKS = []types.KeySchema{ix.KeySchema}
+		ixKS = indexKeySchemas(ix)
 	}
 	if in.FilterExpression != nil {
 		if err := checkKeyPaths(filter, t, ixKS); err != nil {

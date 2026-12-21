@@ -50,9 +50,9 @@ func ConsumedCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity) *ap
 	if r == nil {
 		return nil
 	}
-	out := &api.ConsumedCapacity{TableName: api.Ptr(r.TableName), CapacityUnits: api.Ptr(r.CapacityUnits)}
+	out := &api.ConsumedCapacity{TableName: api.Ptr(r.TableName), CapacityUnits: api.Ptr(api.Double(r.CapacityUnits))}
 	if r.Table != nil {
-		out.Table = &api.Capacity{CapacityUnits: api.Ptr(r.Table.CapacityUnits)}
+		out.Table = &api.Capacity{CapacityUnits: api.Ptr(api.Double(r.Table.CapacityUnits))}
 	}
 	conv := func(m map[string]capacity.Units) map[string]api.Capacity {
 		if len(m) == 0 {
@@ -60,7 +60,7 @@ func ConsumedCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity) *ap
 		}
 		o := make(map[string]api.Capacity, len(m))
 		for k, v := range m {
-			o[k] = api.Capacity{CapacityUnits: api.Ptr(v.CapacityUnits)}
+			o[k] = api.Capacity{CapacityUnits: api.Ptr(api.Double(v.CapacityUnits))}
 		}
 		return o
 	}
@@ -223,6 +223,15 @@ func (e *Engine) PrepareDelete(t *catalog.Table, in *api.DeleteItemInput) (*Writ
 
 // PrepareUpdate validates an UpdateItem request against t (phase 1).
 func (e *Engine) PrepareUpdate(t *catalog.Table, in *api.UpdateItemInput) (*WriteOp, error) {
+	return e.prepareUpdate(t, in, false)
+}
+
+// prepareUpdate is PrepareUpdate; with deferKey, an update of a key
+// attribute does not fail here but in Check, after the condition
+// (WriteOp.KeyUpdateErr), as DynamoDB Local does for UpdateItem.
+// TransactWriteItems keeps the error (package txn makes it a cancellation
+// reason, also after the item's condition).
+func (e *Engine) prepareUpdate(t *catalog.Table, in *api.UpdateItemInput, deferKey bool) (*WriteOp, error) {
 	rv, err := checkReturnValues(in.ReturnValues, api.ReturnValueAllOld, api.ReturnValueUpdatedOld, api.ReturnValueAllNew, api.ReturnValueUpdatedNew)
 	if err != nil {
 		return nil, err
@@ -262,7 +271,7 @@ func (e *Engine) PrepareUpdate(t *catalog.Table, in *api.UpdateItemInput) (*Writ
 		if len(in.ExpressionAttributeValues) > 0 {
 			return nil, validation(MsgValuesWithoutUpdate)
 		}
-		if op.Update, err = legacyUpdate(in.AttributeUpdates, t.KeySchema); err != nil {
+		if op.Update, op.KeyUpdateErr, err = legacyUpdate(in.AttributeUpdates, t.KeySchema, deferKey); err != nil {
 			return nil, err
 		}
 		if legacyStatementSize(in.AttributeUpdates) > types.MaxItemSize {
@@ -306,7 +315,10 @@ func (e *Engine) PrepareUpdate(t *catalog.Table, in *api.UpdateItemInput) (*Writ
 	}
 	if op.Update != nil {
 		if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
-			return nil, clientError(err)
+			if !deferKey {
+				return nil, clientError(err)
+			}
+			op.KeyUpdateErr = clientError(err)
 		}
 		if err := expr.CheckKeyPaths(op.Update, t.KeySchema); err != nil {
 			return nil, clientError(err)
@@ -361,7 +373,7 @@ func (e *Engine) UpdateItem(ctx context.Context, in *api.UpdateItemInput) (*api.
 	if err != nil {
 		return nil, err
 	}
-	op, err := e.PrepareUpdate(t, in)
+	op, err := e.prepareUpdate(t, in, true)
 	if err != nil {
 		return nil, err
 	}
@@ -460,6 +472,7 @@ func (e *Engine) GetItem(ctx context.Context, in *api.GetItemInput) (*api.GetIte
 	consistent := in.ConsistentRead != nil && *in.ConsistentRead
 	c := capacity.Consumed{TableName: t.Name}
 	c.AddTable(capacity.ReadUnits(s.Size, consistent))
+	capacity.Record(ctx, capacity.Read, c)
 	return &api.GetItemOutput{Item: proj.Apply(s.Item), ConsumedCapacity: ConsumedCapacity(c, in.ReturnConsumedCapacity)}, nil
 }
 

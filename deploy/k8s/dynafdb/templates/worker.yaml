@@ -1,0 +1,100 @@
+{{- if lt (int .Values.worker.replicas) 1 }}
+{{- fail "worker.replicas must be at least 1: only workers enqueue the periodic jobs (TTL sweep, stream purge, marker GC)" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dynafdb.fullname" . }}-worker
+  labels:
+    {{- include "dynafdb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "dynafdb.selectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dynafdb.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+      {{- with .Values.worker.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "dynafdb.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # A worker finishes its current step on SIGTERM; a step is one FDB
+      # transaction (< 5 s). A killed worker loses nothing: its leases
+      # expire (10 s) and another worker resumes.
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      initContainers:
+        {{- include "dynafdb.initContainers" . | nindent 8 }}
+      containers:
+        - name: dynafdb
+          image: {{ include "dynafdb.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - -roles=worker
+            - -worker-concurrency={{ .Values.worker.concurrency }}
+            - -ttl-sweep-every={{ .Values.worker.ttlSweepEvery }}
+            {{- include "dynafdb.commonArgs" . | nindent 12 }}
+          env:
+            {{- include "dynafdb.env" . | nindent 12 }}
+          {{- if .Values.dynafdb.admin.enabled }}
+          ports:
+            - name: admin
+              containerPort: {{ .Values.dynafdb.admin.port }}
+              protocol: TCP
+          {{- end }}
+          {{- include "dynafdb.probes" (dict "root" . "readiness" false) | trim | nindent 10 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            {{- include "dynafdb.volumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "dynafdb.volumes" . | nindent 8 }}
+      {{- with .Values.worker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.worker.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if and .Values.worker.pdb.enabled (gt (int .Values.worker.replicas) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "dynafdb.fullname" . }}-worker
+  labels:
+    {{- include "dynafdb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  maxUnavailable: {{ .Values.worker.pdb.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "dynafdb.selectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
+{{- end }}

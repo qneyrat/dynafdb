@@ -23,6 +23,11 @@ scripts/dev-serve                       # dynafdb sur :8000
 test/conformance/run.sh                 # clone, Local, dynafdb, tableau
 ```
 
+`scripts/dev-serve` lance dynafdb avec `-throttle=off` : DynamoDB Local ne
+throttle pas, la référence non plus. Un serveur lancé autrement (binaire nu :
+`-throttle` vaut `on`) peut refuser des tests qui écrivent beaucoup sur des
+tables provisionnées à 1-5 unités.
+
 Variables : `LOCAL_URL` (défaut `http://localhost:8001`), `DYNAFDB_URL`
 (défaut `http://localhost:8000`), `PY` (Python avec boto3 et pytest, défaut
 `~/Dev/perso/dynafdb-tools/.venv/bin/python`), `JOBS` (fichiers en parallèle,

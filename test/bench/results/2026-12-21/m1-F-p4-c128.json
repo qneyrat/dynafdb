@@ -1,0 +1,57 @@
+{
+  "workload": "F",
+  "desc": "50% read, 50% read-modify-write",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 128,
+  "endpoints": 4,
+  "target_ops_s": 0,
+  "records": 1000000,
+  "label": "m1-F-p4-c128",
+  "client_cpu_s": 27.117434999999997,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 21139,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 111944,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 233.5436012990026,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 769.3359594459976,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 561123,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 111944,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 1221.859293038171,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 2488.820190219003,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 21177,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 224647,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 111950,
+    "go_gc_duration_seconds_count": 5441,
+    "go_gc_duration_seconds_sum": 1.6139095149999978,
+    "go_memstats_heap_inuse_bytes": 18161664,
+    "process_cpu_seconds_total": 84.70999999999981,
+    "process_resident_memory_bytes": 317886464
+  },
+  "result": {
+    "throughput_ops_s": 7488.966666666666,
+    "attempts_ops_s": 7488.966666666666,
+    "ops": {
+      "read": {
+        "count": 112794,
+        "mean_us": 4955.849,
+        "p50_us": 3981.312,
+        "p95_us": 8847.36,
+        "p99_us": 31850.496,
+        "p999_us": 58982.4,
+        "max_us": 68289.333
+      },
+      "rmw": {
+        "count": 111875,
+        "mean_us": 29282.833,
+        "p50_us": 11730.944,
+        "p95_us": 82313.216,
+        "p99_us": 299892.736,
+        "p999_us": 2004877.312,
+        "max_us": 5708813.167
+      }
+    },
+    "next_id": 1201595,
+    "seconds": 30
+  },
+  "started": "2026-12-21T20:25:48.149705+01:00"
+}

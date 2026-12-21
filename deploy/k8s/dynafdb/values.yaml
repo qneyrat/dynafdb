@@ -1,0 +1,175 @@
+# Default values of the dynafdb chart. values-dev.yaml and values-prod.yaml
+# are the two starting points (helm template -f values-prod.yaml ...).
+# Sizing rationale and runbooks: docs/ops.md.
+
+image:
+  repository: dynafdb          # built from deploy/Dockerfile
+  tag: ""                      # default: .Chart.AppVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Flags common to both roles (cmd/dynafdb).
+dynafdb:
+  cell: default                # -cell: root directory ["dynafdb", cell]
+  region: us-east-1            # -region (ARNs)
+  account: "000000000000"      # -account (ARNs)
+  endpoint: ""                 # -endpoint (DescribeEndpoints)
+  auth: sigv4                  # -auth none|sigv4 (keys: dynafdbctl keys create)
+  logLevel: info
+  fdbRetryBudget: 10s          # -fdb-retry-budget
+  extraArgs: []                # appended to both roles
+  # Admin HTTP listener (-admin-listen, default :9100 in the binary):
+  # /healthz (liveness), /readyz (FDB reachable, catalog readable, 503
+  # while draining) and /metrics, on both roles. With admin.enabled=false
+  # the flag is set empty and the API probes fall back to TCP.
+  admin:
+    enabled: true
+    port: 9100
+  env: []                      # extra environment variables
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Stateless API role (-roles api): scale out with the HPA.
+api:
+  replicas: 3                  # used only when hpa.enabled is false
+  port: 8000
+  resources:
+    requests: {cpu: "1", memory: 1Gi}
+    limits: {memory: 2Gi}
+  hpa:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+    behavior:
+      scaleDown:
+        stabilizationWindowSeconds: 300
+  pdb:
+    enabled: true
+    maxUnavailable: 1
+  service:
+    type: ClusterIP
+    port: 8000
+    annotations: {}
+  # The HTTP server drains for 10 s on SIGTERM; preStop waits for the
+  # endpoints to be removed first.
+  preStopSleepSeconds: 5
+  terminationGracePeriodSeconds: 30
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  podAnnotations: {}
+
+# Background jobs role (-roles worker): GSI backfill, TTL sweeps, stream
+# purge, table drops, marker GC. Keep at least one: only workers enqueue
+# the periodic jobs.
+worker:
+  replicas: 2
+  concurrency: 4               # -worker-concurrency
+  ttlSweepEvery: 1m            # -ttl-sweep-every
+  resources:
+    requests: {cpu: 500m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  pdb:
+    enabled: true
+    maxUnavailable: 1
+  terminationGracePeriodSeconds: 30
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  podAnnotations: {}
+
+# FoundationDBCluster managed by the fdb-kubernetes-operator (not installed
+# by this chart). The operator writes the cluster file in the ConfigMap
+# <clusterName>-config (key cluster-file); an init container copies it into
+# a writable emptyDir, as the operator's client sample does, so the client
+# can follow coordinator changes.
+fdb:
+  create: true
+  clusterName: ""              # default <release>-fdb
+  version: 7.4.8
+  # unified (fdb-kubernetes-monitor in the main container), the operator's
+  # default at v2.41.0, set explicitly so that a change of default does not
+  # change the pods.
+  imageType: unified
+  # Image of the init container that copies the cluster file (and client
+  # libraries) from the operator's ConfigMap.
+  monitorImage:
+    repository: foundationdb/fdb-kubernetes-monitor
+    tag: ""                    # default: fdb.version
+  # Extra client libraries loaded by the multi-version client, for an
+  # upgrade to an incompatible version (7.4 -> 8.0): add the new version
+  # here and roll the dynafdb pods before changing fdb.version
+  # (docs/ops.md). Example: [{version: "8.0", monitorTag: "8.0.1"}]
+  extraClientVersions: []
+  redundancyMode: double
+  storageEngine: ssd-2         # "ssd" is an alias of ssd-2 in FDB 7.x
+  faultDomainKey: kubernetes.io/hostname
+  roleCounts:
+    logs: 3
+    commit_proxies: 2
+    grv_proxies: 1
+    resolvers: 1
+  processCounts:
+    storage: 6
+    log: 4
+    stateless: 6
+  customParameters: []
+  storageClassName: ""
+  storage:
+    volumeSize: 256Gi
+    resources:
+      requests: {cpu: "2", memory: 8Gi}
+      limits: {cpu: "2", memory: 8Gi}
+  log:
+    volumeSize: 64Gi
+    resources:
+      requests: {cpu: "2", memory: 8Gi}
+      limits: {cpu: "2", memory: 8Gi}
+  stateless:
+    resources:
+      requests: {cpu: "1", memory: 4Gi}
+      limits: {cpu: "1", memory: 4Gi}
+  sidecarResources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 100m, memory: 128Mi}
+  # Service account and Role for the FDB pods (as in the operator samples).
+  serviceAccount:
+    create: true
+    name: ""
+  # Only dynafdb pods, the FDB pods themselves and the operator may reach
+  # the FDB pods.
+  networkPolicy:
+    enabled: true
+    # Pods of the operator (labels of its Helm chart), and their namespace
+    # when it is not the release namespace.
+    operatorPodSelector:
+      matchLabels:
+        app.kubernetes.io/name: fdb-operator
+    operatorNamespaceSelector: {}
+    # Other clients allowed (fdbcli jobs, backup agents): NetworkPolicy
+    # "from" peers.
+    extraFrom: []
+
+serviceMonitor:
+  enabled: false               # needs the prometheus-operator CRDs
+  interval: 30s
+  labels: {}

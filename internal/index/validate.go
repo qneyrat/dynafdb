@@ -1,6 +1,9 @@
 package index
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/types"
@@ -9,7 +12,12 @@ import (
 // Messages of index key errors in written items that package types does
 // not hold (binary variants, observed on DynamoDB Local).
 const (
-	MsgIndexKeyEmptyBinaryPut    = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty binary value. "
+	MsgIndexKeyEmptyBinaryPut = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty binary value. "
+	// MsgIndexKeyAggregate: the HASH (2048 bytes) or RANGE (1024 bytes)
+	// values of a multi-attribute GSI key add up to more than the limit;
+	// HASH or RANGE, the attributes present, the index, the limit, the
+	// size.
+	MsgIndexKeyAggregate         = "Aggregate size for %s key attributes %s of index %s has exceeded limit %d bytes, with actual size %d bytes"
 	MsgIndexKeyEmptyBinaryUpdate = "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty binary value."
 )
 
@@ -92,6 +100,9 @@ func hashOrder(list []*catalog.Index) []*catalog.Index {
 // non-scalar and empty value checks, typed the type and size checks; with
 // both, each attribute gets all four in order.
 func checkIndex(ix *catalog.Index, item types.Item, shape, typed, update bool) error {
+	if ix.IsMulti() {
+		return checkMulti(ix, item, shape, typed, update)
+	}
 	ks := ix.KeySchema
 	if ix.Global {
 		if err := checkAttr(ix, item, ks.PartitionKey, ks.PartitionKind, types.MaxPartitionKeySize, shape, typed, update); err != nil {
@@ -100,6 +111,48 @@ func checkIndex(ix *catalog.Index, item types.Item, shape, typed, update bool) e
 	}
 	if ks.HasSortKey() {
 		return checkAttr(ix, item, ks.SortKey, ks.SortKind, types.MaxSortKeySize, shape, typed, update)
+	}
+	return nil
+}
+
+// checkMulti is checkIndex for a multi-attribute GSI key (DynamoDB Local,
+// probed 2026-12-21): every HASH then every RANGE attribute with
+// checkAttr, then the sizes of the HASH values present, added up, against
+// 2048 bytes, then those of the RANGE values against 1024
+// (MsgIndexKeyAggregate). DynamoDB Local skips the aggregate sizes on
+// UpdateItem; we check them on every write, as the item would otherwise
+// not fit an index entry.
+func checkMulti(ix *catalog.Index, item types.Item, shape, typed, update bool) error {
+	for _, a := range ix.HashAttrs() {
+		if err := checkAttr(ix, item, a.Name, a.Kind, types.MaxPartitionKeySize, shape, typed, update); err != nil {
+			return err
+		}
+	}
+	for _, a := range ix.RangeAttrs() {
+		if err := checkAttr(ix, item, a.Name, a.Kind, types.MaxSortKeySize, shape, typed, update); err != nil {
+			return err
+		}
+	}
+	if !typed {
+		return nil
+	}
+	for _, part := range []struct {
+		what  string
+		attrs []types.KeyAttr
+		max   int
+	}{{"HASH", ix.HashAttrs(), types.MaxPartitionKeySize}, {"RANGE", ix.RangeAttrs(), types.MaxSortKeySize}} {
+		var names []string
+		total := 0
+		for _, a := range part.attrs {
+			if v, ok := item[a.Name]; ok {
+				names = append(names, a.Name)
+				total += types.ValueSize(v)
+			}
+		}
+		if total > part.max {
+			msg := fmt.Sprintf(MsgIndexKeyAggregate, part.what, strings.Join(names, ", "), ix.Name, part.max, total)
+			return keyErr(types.ReasonKeyTooLarge, msg, names[len(names)-1])
+		}
 	}
 	return nil
 }

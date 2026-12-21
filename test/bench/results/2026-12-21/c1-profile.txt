@@ -1,0 +1,37 @@
+Local symbolization failed for dynafdb (build ID 21adf63cf9db5ba01610ac2425068684cbbf08c7): open /tmp/dyncluster-8100/dynafdb: no such file or directory
+Some binary filenames not available. Symbolization may be incomplete.
+Try setting PPROF_BINARY_PATH to the search path for local binaries.
+File: dynafdb
+Build ID: 21adf63cf9db5ba01610ac2425068684cbbf08c7
+Type: cpu
+Time: 2026-12-21 21:54:35 CET
+Duration: 20.15s, Total samples = 58.79s (291.83%)
+Showing nodes accounting for 38.53s, 65.54% of 58.79s total
+Dropped 774 nodes (cum <= 0.29s)
+Showing top 25 nodes out of 298
+      flat  flat%   sum%        cum   cum%
+    22.18s 37.73% 37.73%     24.17s 41.11%  runtime.cgocall
+     2.54s  4.32% 42.05%      2.54s  4.32%  internal/runtime/syscall.Syscall6
+     1.87s  3.18% 45.23%      1.87s  3.18%  runtime.futex
+     1.18s  2.01% 47.24%      1.18s  2.01%  runtime.nanotime (inline)
+     0.84s  1.43% 48.66%      0.84s  1.43%  runtime.memclrNoHeapPointers
+     0.81s  1.38% 50.04%      1.88s  3.20%  encoding/json.appendCompact
+     0.81s  1.38% 51.42%      0.84s  1.43%  encoding/json.stateInString
+     0.74s  1.26% 52.68%      1.10s  1.87%  github.com/qneyrat/dynafdb/internal/types.appendString
+     0.74s  1.26% 53.94%      0.93s  1.58%  runtime.greyobject
+     0.66s  1.12% 55.06%      0.85s  1.45%  runtime.casgstatus
+     0.66s  1.12% 56.18%      2.18s  3.71%  runtime.scanobject
+     0.56s  0.95% 57.14%      7.51s 12.77%  runtime.mallocgc
+     0.56s  0.95% 58.09%      2.71s  4.61%  runtime.mallocgcSmallScanNoHeader
+     0.53s   0.9% 58.99%      0.53s   0.9%  runtime.(*mspan).specialFindSplicePoint
+     0.47s   0.8% 59.79%      0.47s   0.8%  runtime.memmove
+     0.45s  0.77% 60.55%      0.66s  1.12%  time.now
+     0.37s  0.63% 61.18%      0.37s  0.63%  runtime.duffcopy
+     0.35s   0.6% 61.78%         1s  1.70%  runtime.pcvalue
+     0.34s  0.58% 62.36%      0.66s  1.12%  runtime.scanblock
+     0.33s  0.56% 62.92%      0.74s  1.26%  runtime.unlock2
+     0.32s  0.54% 63.46%      0.37s  0.63%  runtime.(*mspan).writeHeapBitsSmall
+     0.32s  0.54% 64.01%      0.55s  0.94%  runtime.findObject
+     0.32s  0.54% 64.55%      0.41s   0.7%  runtime.step
+     0.30s  0.51% 65.06%      0.30s  0.51%  runtime.releasem (inline)
+     0.28s  0.48% 65.54%      0.53s   0.9%  runtime.mallocgcTiny

@@ -40,9 +40,32 @@ type Runner struct {
 	// Retention is how long finished jobs are kept (default 24 h).
 	Retention time.Duration
 	Logger    *slog.Logger
+	// Observer, optional, is called after every step with its outcome
+	// (metrics). It runs inline: it must be fast and safe for concurrent
+	// use.
+	Observer func(StepEvent)
 
 	mu      sync.Mutex
 	running map[string]bool
+}
+
+// StepEvent is the outcome of one step, for Runner.Observer.
+type StepEvent struct {
+	Kind     string // job kind ("" when the job could not be read)
+	Job      string
+	Task     int
+	Duration time.Duration // the step's transaction loop, retries included
+	Done     bool          // the task finished
+	// Err is the step's error: the handler's (counted as a failure of the
+	// task), ErrLeaseLost, an FDB error, or the context's.
+	Err error
+}
+
+// Active returns the number of tasks this runner is running.
+func (r *Runner) Active() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.running)
 }
 
 func (r *Runner) defaults() {
@@ -287,10 +310,17 @@ func (r *Runner) work(ctx context.Context, id string, idx int, epoch int64) erro
 
 // step runs one step: lease check, handler, progress and lease renewal in
 // one transaction.
-func (r *Runner) step(ctx context.Context, id string, idx int, epoch int64) (bool, error) {
+func (r *Runner) step(ctx context.Context, id string, idx int, epoch int64) (done bool, err error) {
 	q := r.Queue
 	var stepErr error
-	done, err := fdbx.Run(ctx, q.db, func(tr fdb.Transaction) (bool, error) {
+	var kind string
+	if r.Observer != nil {
+		start := time.Now()
+		defer func() {
+			r.Observer(StepEvent{Kind: kind, Job: id, Task: idx, Duration: time.Since(start), Done: done, Err: err})
+		}()
+	}
+	done, err = fdbx.Run(ctx, q.db, func(tr fdb.Transaction) (bool, error) {
 		stepErr = nil
 		now := r.now()
 		l, err := readLease(tr, q.leaseKey(id, idx))
@@ -307,6 +337,7 @@ func (r *Runner) step(ctx context.Context, id string, idx int, epoch int64) (boo
 		if j == nil || j.Status != StatusPending {
 			return false, ErrLeaseLost
 		}
+		kind = j.Kind
 		t, err := q.readTask(tr, j, idx)
 		if err != nil {
 			return false, err

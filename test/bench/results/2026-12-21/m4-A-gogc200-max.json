@@ -1,0 +1,57 @@
+{
+  "workload": "A",
+  "desc": "50% read, 50% update",
+  "dist": "zipfian",
+  "client": "raw",
+  "clients": 32,
+  "endpoints": 1,
+  "target_ops_s": 0,
+  "records": 1000000,
+  "label": "m4-A-gogc200-max",
+  "client_cpu_s": 21.292181999999997,
+  "server": {
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"error\"}": 4834,
+    "dynafdb_fdb_commit_duration_seconds_count{result=\"ok\"}": 115302,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"error\"}": 19.343974689000078,
+    "dynafdb_fdb_commit_duration_seconds_sum{result=\"ok\"}": 342.74530565599184,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"read\"}": 346581,
+    "dynafdb_fdb_loop_duration_seconds_count{result=\"ok\",type=\"write\"}": 115302,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"read\"}": 315.5072839350038,
+    "dynafdb_fdb_loop_duration_seconds_sum{result=\"ok\",type=\"write\"}": 564.52734512,
+    "dynafdb_fdb_retry_errors_total{code=\"1020\"}": 4834,
+    "dynafdb_requests_total{error=\"\",operation=\"GetItem\",status=\"200\"}": 115652,
+    "dynafdb_requests_total{error=\"\",operation=\"UpdateItem\",status=\"200\"}": 115302,
+    "go_gc_duration_seconds_count": 1023,
+    "go_gc_duration_seconds_sum": 0.139360651,
+    "go_memstats_heap_inuse_bytes": 5939200,
+    "process_cpu_seconds_total": 45.81,
+    "process_resident_memory_bytes": 93782016
+  },
+  "result": {
+    "throughput_ops_s": 7697.9,
+    "attempts_ops_s": 7697.9,
+    "ops": {
+      "read": {
+        "count": 115655,
+        "mean_us": 2260.122,
+        "p50_us": 1679.36,
+        "p95_us": 3883.008,
+        "p99_us": 13434.88,
+        "p999_us": 50593.792,
+        "max_us": 83367.458
+      },
+      "update": {
+        "count": 115282,
+        "mean_us": 6059.241,
+        "p50_us": 3293.184,
+        "p95_us": 13959.168,
+        "p99_us": 72876.032,
+        "p999_us": 145752.064,
+        "max_us": 1241120.375
+      }
+    },
+    "next_id": 1298698,
+    "seconds": 30
+  },
+  "started": "2026-12-21T21:06:43.980437+01:00"
+}

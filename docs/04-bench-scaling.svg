@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="30" y="24" font-size="14" font-weight="600" fill="#191919">Débit par nombre de processus API (128 clients)</text>
+<line x1="70.0" y1="330.0" x2="400.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="64.0" y="334.0" text-anchor="end" fill="#666666">0</text>
+<line x1="70.0" y1="274.0" x2="400.0" y2="274.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="64.0" y="278.0" text-anchor="end" fill="#666666">5k</text>
+<line x1="70.0" y1="218.0" x2="400.0" y2="218.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="64.0" y="222.0" text-anchor="end" fill="#666666">10k</text>
+<line x1="70.0" y1="162.0" x2="400.0" y2="162.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="64.0" y="166.0" text-anchor="end" fill="#666666">15k</text>
+<line x1="70.0" y1="106.0" x2="400.0" y2="106.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="64.0" y="110.0" text-anchor="end" fill="#666666">20k</text>
+<line x1="70.0" y1="50.0" x2="400.0" y2="50.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="64.0" y="54.0" text-anchor="end" fill="#666666">25k</text>
+<text x="70.0" y="348.0" text-anchor="middle" fill="#666666">1</text>
+<text x="180.0" y="348.0" text-anchor="middle" fill="#666666">2</text>
+<text x="400.0" y="348.0" text-anchor="middle" fill="#666666">4</text>
+<line x1="70.0" y1="330.0" x2="400.0" y2="330.0" stroke="#999999" stroke-width="1"/>
+<text x="235.0" y="366.0" text-anchor="middle" fill="#666666">processus API</text>
+<text x="30.0" y="40.0" fill="#666666">ops/s</text>
+<path d="M70.0 234.2 L180.0 231.7 L400.0 236.2" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="70.0" cy="234.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>A, 1 API: 8557 ops/s</title></circle>
+<circle cx="180.0" cy="231.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>A, 2 API: 8779 ops/s</title></circle>
+<circle cx="400.0" cy="236.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>A, 4 API: 8376 ops/s</title></circle>
+<text x="408.0" y="240.2" fill="#191919">A</text>
+<path d="M70.0 127.9 L180.0 100.4 L400.0 114.8" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="70.0" cy="127.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>B, 1 API: 18048 ops/s</title></circle>
+<circle cx="180.0" cy="100.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>B, 2 API: 20503 ops/s</title></circle>
+<circle cx="400.0" cy="114.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>B, 4 API: 19219 ops/s</title></circle>
+<text x="408.0" y="118.8" fill="#191919">B</text>
+<path d="M70.0 105.2 L180.0 62.2 L400.0 64.0" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="70.0" cy="105.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>C, 1 API: 20076 ops/s</title></circle>
+<circle cx="180.0" cy="62.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>C, 2 API: 23913 ops/s</title></circle>
+<circle cx="400.0" cy="64.0" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>C, 4 API: 23754 ops/s</title></circle>
+<text x="408.0" y="68.0" fill="#191919">C</text>
+<path d="M70.0 109.7 L180.0 80.6 L400.0 90.9" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="70.0" cy="109.7" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>D, 1 API: 19665 ops/s</title></circle>
+<circle cx="180.0" cy="80.6" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>D, 2 API: 22263 ops/s</title></circle>
+<circle cx="400.0" cy="90.9" r="4" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>D, 4 API: 21353 ops/s</title></circle>
+<text x="408.0" y="94.9" fill="#191919">D</text>
+<path d="M70.0 285.6 L180.0 282.4 L400.0 286.4" fill="none" stroke="#ee7fac" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="70.0" cy="285.6" r="4" fill="#ee7fac" stroke="#ffffff" stroke-width="2"><title>E, 1 API: 3960 ops/s</title></circle>
+<circle cx="180.0" cy="282.4" r="4" fill="#ee7fac" stroke="#ffffff" stroke-width="2"><title>E, 2 API: 4253 ops/s</title></circle>
+<circle cx="400.0" cy="286.4" r="4" fill="#ee7fac" stroke="#ffffff" stroke-width="2"><title>E, 4 API: 3890 ops/s</title></circle>
+<text x="408.0" y="290.4" fill="#191919">E</text>
+<path d="M70.0 252.6 L180.0 244.5 L400.0 246.1" fill="none" stroke="#008a17" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="70.0" cy="252.6" r="4" fill="#008a17" stroke="#ffffff" stroke-width="2"><title>F, 1 API: 6909 ops/s</title></circle>
+<circle cx="180.0" cy="244.5" r="4" fill="#008a17" stroke="#ffffff" stroke-width="2"><title>F, 2 API: 7636 ops/s</title></circle>
+<circle cx="400.0" cy="246.1" r="4" fill="#008a17" stroke="#ffffff" stroke-width="2"><title>F, 4 API: 7489 ops/s</title></circle>
+<text x="408.0" y="250.1" fill="#191919">F</text>
+<text x="520" y="24" font-size="14" font-weight="600" fill="#191919">C (lecture) : p99 en fonction du débit</text>
+<line x1="560.0" y1="330.0" x2="890.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="554.0" y="334.0" text-anchor="end" fill="#666666">0</text>
+<line x1="560.0" y1="260.0" x2="890.0" y2="260.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="554.0" y="264.0" text-anchor="end" fill="#666666">10</text>
+<line x1="560.0" y1="190.0" x2="890.0" y2="190.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="554.0" y="194.0" text-anchor="end" fill="#666666">20</text>
+<line x1="560.0" y1="120.0" x2="890.0" y2="120.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="554.0" y="124.0" text-anchor="end" fill="#666666">30</text>
+<line x1="560.0" y1="50.0" x2="890.0" y2="50.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="554.0" y="54.0" text-anchor="end" fill="#666666">40</text>
+<text x="560.0" y="348.0" text-anchor="middle" fill="#666666">0</text>
+<text x="642.5" y="348.0" text-anchor="middle" fill="#666666">10k</text>
+<text x="725.0" y="348.0" text-anchor="middle" fill="#666666">20k</text>
+<text x="807.5" y="348.0" text-anchor="middle" fill="#666666">30k</text>
+<text x="890.0" y="348.0" text-anchor="middle" fill="#666666">40k</text>
+<line x1="560.0" y1="330.0" x2="890.0" y2="330.0" stroke="#999999" stroke-width="1"/>
+<text x="725.0" y="366.0" text-anchor="middle" fill="#666666">ops/s (8, 32, 128, 256, 512 clients)</text>
+<text x="520.0" y="40.0" fill="#666666">p99 ms</text>
+<path d="M620.4 315.8 L688.2 306.0 L725.6 256.1 L738.4 195.1 L726.9 67.6" fill="none" stroke="#86b6ec" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="620.4" cy="315.8" r="4" fill="#86b6ec" stroke="#ffffff" stroke-width="2"><title>1 API: 7315 ops/s, p99 2.0 ms</title></circle>
+<circle cx="688.2" cy="306.0" r="4" fill="#86b6ec" stroke="#ffffff" stroke-width="2"><title>1 API: 15538 ops/s, p99 3.4 ms</title></circle>
+<circle cx="725.6" cy="256.1" r="4" fill="#86b6ec" stroke="#ffffff" stroke-width="2"><title>1 API: 20076 ops/s, p99 10.6 ms</title></circle>
+<circle cx="738.4" cy="195.1" r="4" fill="#86b6ec" stroke="#ffffff" stroke-width="2"><title>1 API: 21629 ops/s, p99 19.3 ms</title></circle>
+<circle cx="726.9" cy="67.6" r="4" fill="#86b6ec" stroke="#ffffff" stroke-width="2"><title>1 API: 20225 ops/s, p99 37.5 ms</title></circle>
+<text x="734.9" y="71.6" fill="#191919">1 API</text>
+<path d="M617.4 314.5 L698.3 305.1 L757.3 261.6 L789.6 206.1 L802.4 93.3" fill="none" stroke="#3f86d9" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="617.4" cy="314.5" r="4" fill="#3f86d9" stroke="#ffffff" stroke-width="2"><title>2 API: 6958 ops/s, p99 2.2 ms</title></circle>
+<circle cx="698.3" cy="305.1" r="4" fill="#3f86d9" stroke="#ffffff" stroke-width="2"><title>2 API: 16765 ops/s, p99 3.6 ms</title></circle>
+<circle cx="757.3" cy="261.6" r="4" fill="#3f86d9" stroke="#ffffff" stroke-width="2"><title>2 API: 23913 ops/s, p99 9.8 ms</title></circle>
+<circle cx="789.6" cy="206.1" r="4" fill="#3f86d9" stroke="#ffffff" stroke-width="2"><title>2 API: 27833 ops/s, p99 17.7 ms</title></circle>
+<circle cx="802.4" cy="93.3" r="4" fill="#3f86d9" stroke="#ffffff" stroke-width="2"><title>2 API: 29383 ops/s, p99 33.8 ms</title></circle>
+<text x="810.4" y="97.3" fill="#191919">2 API</text>
+<path d="M613.2 314.1 L687.5 302.1 L756.0 245.1 L786.8 176.8 L813.2 74.9" fill="none" stroke="#174f8f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="613.2" cy="314.1" r="4" fill="#174f8f" stroke="#ffffff" stroke-width="2"><title>4 API: 6449 ops/s, p99 2.3 ms</title></circle>
+<circle cx="687.5" cy="302.1" r="4" fill="#174f8f" stroke="#ffffff" stroke-width="2"><title>4 API: 15460 ops/s, p99 4.0 ms</title></circle>
+<circle cx="756.0" cy="245.1" r="4" fill="#174f8f" stroke="#ffffff" stroke-width="2"><title>4 API: 23754 ops/s, p99 12.1 ms</title></circle>
+<circle cx="786.8" cy="176.8" r="4" fill="#174f8f" stroke="#ffffff" stroke-width="2"><title>4 API: 27490 ops/s, p99 21.9 ms</title></circle>
+<circle cx="813.2" cy="74.9" r="4" fill="#174f8f" stroke="#ffffff" stroke-width="2"><title>4 API: 30687 ops/s, p99 36.4 ms</title></circle>
+<text x="821.2" y="78.9" fill="#191919">4 API</text>
+<text x="30" y="388" fill="#666666">Un conteneur 6 CPU / 8 Go (Mac M2 Pro), FDB 7.4.8 3 processus, redondance single ; client sur l'hôte. Pas une preuve de scalabilité horizontale.</text>
+</svg>

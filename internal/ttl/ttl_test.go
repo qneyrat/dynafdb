@@ -678,8 +678,13 @@ func TestUnknownResult(t *testing.T) {
 	}
 	f.UnknownNext(1)
 	e.mustUpdate(t, "unk_tab", "exp", false)
-	f.UnknownNext(1)
+	// A timeout while committing: the marker is read in a fresh
+	// transaction.
+	f.TimeoutAfterCommitNext(1)
 	e.mustUpdate(t, "unk_tab", "exp", true)
+	if f.MarkerHits.Load() != 3 || f.InjectedTimeouts.Load() != 1 {
+		t.Fatalf("marker hits %d, timeouts %d", f.MarkerHits.Load(), f.InjectedTimeouts.Load())
+	}
 	if st := e.status(t, "unk_tab"); st != api.TimeToLiveStatusEnabled {
 		t.Fatalf("status %s", st)
 	}
@@ -688,7 +693,7 @@ func TestUnknownResult(t *testing.T) {
 	if n := e.itemCount(t, "unk_tab"); n != 0 {
 		t.Fatalf("ItemCount %d", n)
 	}
-	if f.InjectedUnknown.Load() < 6 {
+	if f.InjectedUnknown.Load() < 5 {
 		t.Fatalf("injected %d", f.InjectedUnknown.Load())
 	}
 }
