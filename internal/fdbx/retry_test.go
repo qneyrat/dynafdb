@@ -211,3 +211,38 @@ func TestContention(t *testing.T) {
 		q(0.5).Round(time.Millisecond), q(0.9).Round(time.Millisecond), q(0.99).Round(time.Millisecond), lats[len(lats)-1].Round(time.Millisecond),
 		s.Conflicts, s.Retries, s.Restarts)
 }
+
+// A spent budget tells whether an attempt may have committed: not after
+// conflicts only, yes once a commit reported commit_unknown_result.
+func TestRetryErrorMaybeCommitted(t *testing.T) {
+	d := fdbtest.Open(t)
+	for _, unknown := range []bool{false, true} {
+		f := &fdbx.Faults{}
+		d.SetFaults(f)
+		if unknown {
+			f.UnknownNext(1)
+		}
+		calls := 0
+		fn := func(tr fdb.Transaction) (int, error) {
+			calls++
+			if calls == 2 {
+				f.ConflictNext(1 << 30) // after the first (unknown) commit
+			}
+			tr.Set(d.Root.Pack(tuple.Tuple{"maybe", unknown}), []byte("x"))
+			return 0, nil
+		}
+		if !unknown {
+			f.ConflictNext(1 << 30)
+		}
+		ctx := fdbx.WithRetryDeadline(context.Background(), time.Now().Add(100*time.Millisecond))
+		_, err := fdbx.Run(ctx, d, fn) // no marker: the unknown commit does not end the loop
+		d.SetFaults(nil)
+		var re *fdbx.RetryError
+		if !errors.As(err, &re) {
+			t.Fatalf("unknown=%v: %v", unknown, err)
+		}
+		if re.MaybeCommitted != unknown {
+			t.Fatalf("unknown=%v: MaybeCommitted %v (%v)", unknown, re.MaybeCommitted, err)
+		}
+	}
+}

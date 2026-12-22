@@ -21,6 +21,12 @@ type RetryError struct {
 	// Conflict is true when the last error was a conflict (not_committed):
 	// the operation lost to concurrent writers of the same keys.
 	Conflict bool
+	// MaybeCommitted is true when an attempt of the loop may have
+	// committed: a commit failed otherwise than with not_committed
+	// (commit_unknown_result, a timeout or cancellation while committing,
+	// ...). When false, no attempt committed and none still can: every
+	// commit was refused or never sent. Always false for Read.
+	MaybeCommitted bool
 }
 
 func (e *RetryError) Error() string {

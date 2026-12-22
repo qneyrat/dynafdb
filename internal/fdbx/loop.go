@@ -89,7 +89,6 @@ func Read[T any](ctx context.Context, d *DB, fn func(tr fdb.ReadTransaction) (T,
 func run[T any](ctx context.Context, d *DB, m *Marker[T], fn func(tr fdb.Transaction) (T, error)) (T, error) {
 	var zero T
 	l := newLoop(ctx, d, false)
-	maybe := false // a previous attempt may have committed
 	for {
 		tr, err := l.begin()
 		if err != nil {
@@ -100,7 +99,7 @@ func run[T any](ctx context.Context, d *DB, m *Marker[T], fn func(tr fdb.Transac
 				return zero, l.done(err)
 			}
 			l.attempts++
-			ret, fromMarker, committing, err := attempt(l, tr, m, maybe, fn)
+			ret, fromMarker, committing, err := attempt(l, tr, m, l.maybe, fn)
 			if err == nil {
 				if fromMarker {
 					l.d.stats.MarkerHits.Add(1)
@@ -114,7 +113,7 @@ func run[T any](ctx context.Context, d *DB, m *Marker[T], fn func(tr fdb.Transac
 			// outcome unknown: commit_unknown_result, a timeout or a
 			// cancellation while committing.
 			if MaybeCommitted(err) || (committing && !IsCode(err, CodeNotCommitted)) {
-				maybe = true
+				l.maybe = true
 			}
 			again, err := l.retry(tr, err)
 			if err != nil {
@@ -140,6 +139,7 @@ type loop struct {
 	txs      int // transactions created
 	last     error
 	conflict bool // the last retried error was a conflict
+	maybe    bool // an attempt may have committed (Run, RunIdempotent)
 }
 
 func newLoop(ctx context.Context, d *DB, readOnly bool) *loop {
@@ -245,7 +245,8 @@ func (l *loop) restartOrGiveUp() (bool, error) {
 
 func (l *loop) exhausted() error {
 	l.d.stats.Exhausted.Add(1)
-	return &RetryError{Err: l.last, Attempts: l.attempts, Transactions: l.txs, Elapsed: time.Since(l.start), Conflict: l.conflict}
+	return &RetryError{Err: l.last, Attempts: l.attempts, Transactions: l.txs, Elapsed: time.Since(l.start), Conflict: l.conflict,
+		MaybeCommitted: l.maybe}
 }
 
 func (l *loop) count(code int) {
@@ -301,6 +302,19 @@ func setOptions(tr fdb.Transaction) error {
 		return err
 	}
 	return tr.Options().SetSizeLimit(TxSizeLimit)
+}
+
+// Reset drops everything the current attempt did in tr (writes, reads,
+// conflict ranges, options) and applies the loop's per-transaction options
+// again, which FoundationDB's reset clears: fn of Run or RunIdempotent may
+// call it to start its attempt over at a new read version, for example to
+// commit a failure record without the writes made before the failure. The
+// read conflict RunIdempotent adds on the marker key, and the marker read
+// it made after an unknown result, are dropped too: fn must read the
+// marker again (ReadMarker) before writing anything that relies on it.
+func Reset(tr fdb.Transaction) error {
+	tr.Reset()
+	return setOptions(tr)
 }
 
 // call runs f and turns a panicked fdb.Error (MustGet) into an error.

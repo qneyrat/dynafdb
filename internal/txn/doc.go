@@ -72,11 +72,30 @@
 // limit, ...) is committed as the request's record too, with the error:
 // an earlier attempt that would commit late after commit_unknown_result
 // then conflicts on the marker key, so the failure answer stays true.
+// When the error comes after some actions were applied (a mutation hook's
+// client error), the attempt resets its
+// transaction first (fdbx.Reset) and reads the marker again: the failure
+// record is committed alone, never with half of the request's writes; a
+// record of an earlier attempt of the same loop found then is the answer.
+// On attempt 1 nothing is committed: the error is returned.
 //
-// A loop that fails with transaction_too_large (nothing committed) runs
-// once more, with a new loop ID, if engine.PrepareLargeWrite says a hook
-// lightened it (package backup journals the old images of an on-demand
-// backup beforehand, in transactions of their own).
+// A transaction too large for FoundationDB (past fdbx.TxSizeLimit, 10 MB)
+// although its payload fits in 4 MB (stream records with old and new
+// images, the journal records of a backup in progress, the whole items
+// small Updates rewrite) never commits. A first attempt whose commit is
+// refused (transaction_too_large) applied nothing. A later attempt (an
+// earlier one may have committed after commit_unknown_result) checks its
+// approximate size (get_approximate_size) once every action is applied:
+// past the limit, it commits the failure alone as the request's record,
+// in a reset transaction, so that no earlier attempt can commit after it.
+// Either way the loop runs once more, with a new loop ID, if
+// engine.PrepareLargeWrite says a hook lightened it (package backup
+// journals the old images of an on-demand backup beforehand, in
+// transactions of their own); otherwise, or when the rerun is too large
+// too, the request answers ValidationException MsgPayloadTooLarge with the
+// transaction's approximate size. A later attempt under the approximate
+// limit whose commit is still refused as too large answers an internal
+// error, and is not rerun.
 //
 // # ClientRequestToken
 //
@@ -104,7 +123,12 @@
 // on the token key: one commits, the other retries and replays it.
 //
 // The periodic job KindTokenGC (GCHandler, every TokenGCEvery) clears the
-// tokens and markers committed more than TokenTTL ago.
+// tokens and markers committed more than TokenTTL ago. Both the expiry of
+// a token and the GC compare wall-clock times of different processes (the
+// writer's request time and marker timestamp, the reader's or GC's
+// clock): they assume the clocks of a cell's processes differ by far less
+// than TokenTTL minus the longest retry loop (fdbx retry budget plus one
+// transaction), as engine's marker GC does.
 //
 // # PartiQL ExecuteTransaction (partiql.go)
 //

@@ -100,6 +100,14 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 	if t.ID != op.Table.ID {
 		return nil, catalog.NotFound()
 	}
+	if op.Kind == WritePut && t.Version != op.Table.Version {
+		// PreparePut validated the item against op.Table: an index
+		// created since (UpdateTable) must refuse it too, as it refuses an
+		// UpdateItem's new item below.
+		if err := e.validateItem(t, WritePut, op.Item); err != nil {
+			return nil, err
+		}
+	}
 	e.prefetch(tx, t, op.Key) // prefetch.go
 	old, err := ReadItem(tx.Tr, t, op.Key)
 	if err != nil {
@@ -138,18 +146,27 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 			}
 			ch.New = n
 		}
-		for _, h := range e.hooks {
-			if v, ok := h.(ItemValidator); ok {
-				if err := v.ValidateItem(t, WriteUpdate, ch.New); err != nil {
-					return nil, clientError(err)
-				}
-			}
+		if err := e.validateItem(t, WriteUpdate, ch.New); err != nil {
+			return nil, err
 		}
 	}
 	if ch.New != nil {
 		ch.NewSize = types.ItemSize(ch.New)
 	}
 	return ch, nil
+}
+
+// validateItem runs the hooks' ItemValidator on the item a write of kind
+// stores in t.
+func (e *Engine) validateItem(t *catalog.Table, kind WriteKind, item types.Item) error {
+	for _, h := range e.hooks {
+		if v, ok := h.(ItemValidator); ok {
+			if err := v.ValidateItem(t, kind, item); err != nil {
+				return clientError(err)
+			}
+		}
+	}
+	return nil
 }
 
 // Apply is phase 3 of a write, in tx: write or delete the item chunks,
@@ -187,6 +204,9 @@ func (e *Engine) Apply(ctx context.Context, tx *Tx, ch *Checked) (*WriteResult, 
 			if err := h.OnMutation(ctx, m); err != nil {
 				return nil, err
 			}
+		}
+		if err := tx.Err(); err != nil {
+			return nil, err
 		}
 	}
 	res.Attributes = returned(op, ch)
