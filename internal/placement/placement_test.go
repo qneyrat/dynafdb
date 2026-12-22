@@ -35,11 +35,16 @@ import (
 // names its cluster file (scripts/dev-fdb-solo start; then
 // container exec -e DYNAFDB_TEST_CLUSTER2=/tmp/solo-fdb-4700/fdb.cluster ...),
 // on the shared cluster otherwise (another root: same routing, one
-// cluster).
+// cluster). The fallback is logged by every test that takes it rather than
+// skipped: what these tests check (routing, splits, moves of names) holds
+// on one cluster; only what depends on two clusters (unrelated commit
+// versions, a cell unreachable alone) goes unexercised, and the log says
+// so.
 func cluster2(t *testing.T) *fdbx.DB {
 	if f := os.Getenv("DYNAFDB_TEST_CLUSTER2"); f != "" {
 		return fdbtest.OpenCluster(t, f)
 	}
+	t.Log("DYNAFDB_TEST_CLUSTER2 unset: cell b runs on the shared cluster (another root), not on a second cluster")
 	return fdbtest.Open(t)
 }
 

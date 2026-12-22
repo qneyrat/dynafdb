@@ -111,17 +111,33 @@
 // does not hold; then every cell validates its share
 // (engine.WithValidateOnly) and the shares run only when all are valid, in
 // parallel; the answers are merged (Responses, Unprocessed*,
-// ConsumedCapacity). A share refused while others ran (throttling, 503)
-// is returned in Unprocessed*. Known difference: with validation errors in
-// two cells' shares, the error of the share with the first table name is
-// sent, which may not be the one a single cell would pick.
+// ConsumedCapacity). A BatchGetItem share that fails while others ran is
+// returned in UnprocessedKeys, whatever its error. A BatchWriteItem share
+// is returned in UnprocessedItems only when its error proves that none of
+// its writes was applied: throttling, or ResourceNotFoundException (the
+// engine answers it only when no group of the share committed). Any other
+// error of a write share (a 500 or a 503, such as the error of a
+// transaction group of unknown outcome, a client error of a group after
+// others committed) fails the whole request with that error, as on one
+// cell: UnprocessedItems are, for the client, requests not applied, and
+// its resend would undo the writes made since. A share whose handler
+// panicked (it may have run) fails the whole request with
+// InternalServerError, as a panic does on one cell; listings likewise
+// answer InternalServerError when a cell panics. Known difference: with
+// validation errors in two cells' shares, the error of the share with the
+// first table name is sent, which may not be the one a single cell would
+// pick.
 //
 // TransactWriteItems, TransactGetItems and ExecuteTransaction cannot span
 // two FDB clusters. Tables of one cell: routed there. Several cells: the
 // request goes to the cell of the first member's table, which answers its
 // validation errors in order and stops at the first table it does not
 // hold, before running anything; when every table exists, the answer is
-// ValidationException MsgCrossCellTransaction (decision D16).
+// ValidationException MsgCrossCellTransaction (decision D16). Only a
+// ResourceNotFoundException is replayed in a table's new cell: a
+// TransactionCanceledException (a failed condition, a conflict) is the
+// transaction's answer, sent at once even while one of its tables is
+// MOVING (TestTransactCanceledDuringMove).
 //
 // BatchExecuteStatement runs in the cell of its first statement's table;
 // the statements of other cells' tables, answered ResourceNotFound there
@@ -131,8 +147,19 @@
 // Known difference: the request-wide duplicate check runs per cell, so
 // duplicates among the statements of a secondary cell are answered as an
 // error of each of those statements, after the primary's statements ran
-// (one cell refuses the whole request and runs nothing); so is a
-// throttling or 503 refusal of a secondary share.
+// (one cell refuses the whole request and runs nothing); so is any client
+// error of a secondary share (throttling), and any error of a secondary
+// share of reads. A server error (500, 503) of a secondary share of writes
+// fails the whole request, as on one cell: some of its statements may have
+// run.
+//
+// The router parses the statements of ExecuteStatement, ExecuteTransaction
+// and BatchExecuteStatement before the cell's request checks; partiql.Parse
+// bounds that work (more than 32768 bytes refused before lexing, at most
+// 10000 nesting levels). A statement that does not parse names no table.
+// Either way the whole request first reaches one cell, whose request
+// checks answer a statement longer than 8192 characters with the
+// ValidationException of one cell (TestLongStatement).
 //
 // # Listings and ARNs
 //

@@ -25,6 +25,7 @@ func TestParseNestingBound(t *testing.T) {
 		"not":         where + deep(rep("NOT ", n)+"b"),
 		"minus":       where + deep(rep("- ", n)+"1"),
 		"plus":        where + deep(rep("+", n)+"1"),
+		"minus-plus":  where + deep(rep("-+", n)+"1"),
 		"call":        where + deep(rep("f(", n)+"1"+rep(")", n)),
 		"bracket":     where + deep(rep("a[", n)+"1"+rep("]", n)),
 		"subquery":    where + deep(rep("(SELECT * FROM ", n)+"t"+rep(")", n)),
@@ -39,6 +40,8 @@ func TestParseNestingBound(t *testing.T) {
 		var se *SyntaxError
 		if !errors.As(err, &se) || se.Reason() != MsgNestingShort {
 			t.Errorf("%s: Parse = %v, want the syntax error %q", name, err, MsgNestingShort)
+		} else if !strings.HasPrefix(err.Error(), MsgSyntaxPrefix) {
+			t.Errorf("%s: message %q lacks the syntax prefix", name, err)
 		}
 		if _, ok := StatementRef(src); ok {
 			t.Errorf("%s: StatementRef names a table", name)
@@ -60,6 +63,7 @@ func TestParseNestingWithinLength(t *testing.T) {
 	for name, src := range map[string]string{
 		"parens":  fill("(", "a", ")", " = 1"),
 		"plus":    fill("+", "a = 1", "", ""),
+		"signs":   fill("+-", "a = 1", "", ""),
 		"list":    fill("[", "a", "]", ""),
 		"bracket": fill("a[", "1", "]", " = 1"),
 		"call":    fill("f(", "1", ")", " = 1"),
@@ -71,6 +75,13 @@ func TestParseNestingWithinLength(t *testing.T) {
 		if _, err := Parse(src); err != nil {
 			t.Errorf("%s (%d characters): %v", name, len([]rune(src)), err)
 		}
+	}
+	// Only open parentheses: as deep as the length allows, then the end of
+	// the statement, answered "Unexpected term" as without the bound.
+	_, err := Parse(strings.Repeat("(", maxLen))
+	var se *SyntaxError
+	if !errors.As(err, &se) || se.Reason() != "Unexpected term" {
+		t.Errorf("%d open parentheses: got %v, want Unexpected term", maxLen, err)
 	}
 }
 
