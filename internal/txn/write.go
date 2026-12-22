@@ -481,10 +481,37 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	return x.writeOutput(in, acts, out), nil
 }
 
-// runWrite is one transaction loop (fdbx.RunIdempotent). The marker is the
-// token record when the request has a ClientRequestToken, an anonymous
-// marker of the txn directory otherwise.
+// runWrite is runWriteOnce, run once more when its transaction was too
+// large for FoundationDB and a mutation hook could lighten it
+// (engine.LargeWriteHook: the backup journal writes the old images of an
+// on-demand backup beforehand, in transactions of their own). The loop
+// that failed did not commit its last attempt (transaction_too_large is
+// final); the rerun is a new loop with its own marker.
 func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
+	out, err := x.runWriteOnce(ctx, acts, token, hash, origin)
+	if !fdbx.IsCode(err, fdbx.CodeTransactionTooLarge) {
+		return out, err
+	}
+	var targets []engine.WriteTarget
+	for _, a := range acts {
+		if a.op != nil && a.op.Kind != engine.WriteCheck {
+			targets = append(targets, engine.WriteTarget{Table: a.t, Key: a.op.Key})
+		}
+	}
+	next, did, perr := x.Engine.PrepareLargeWrite(ctx, targets)
+	if perr != nil {
+		return nil, perr
+	}
+	if !did {
+		return out, err
+	}
+	return x.runWriteOnce(next, acts, token, hash, origin)
+}
+
+// runWriteOnce is one transaction loop (fdbx.RunIdempotent). The marker is
+// the token record when the request has a ClientRequestToken, an anonymous
+// marker of the txn directory otherwise.
+func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
 	id := protocol.NewUUID() // this loop's records
 	now := x.now()
 	var key []byte

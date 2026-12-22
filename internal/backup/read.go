@@ -112,16 +112,16 @@ func (s *Service) MaterializeAt(ctx context.Context, table string, at time.Time)
 			return struct{}{}, s.unpin(tr, p.t.ID, pin)
 		})
 	}()
-	if err := s.fillImage(ctx, p.st.Base, img); err != nil {
+	if err := s.fillImage(ctx, p.st.Base, p.st.LogStart, img); err != nil {
 		_ = s.store.Drop(context.WithoutCancel(ctx), img.ID)
 		return nil, err
 	}
 	return img, nil
 }
 
-// fillImage copies the base into img then replays the journal before
-// img.Cut onto it.
-func (s *Service) fillImage(ctx context.Context, base string, img *Image) error {
+// fillImage copies the base into img then replays the journal from
+// logStart (PITR.LogStart) to img.Cut onto it.
+func (s *Service) fillImage(ctx context.Context, base string, logStart keys.Versionstamp, img *Image) error {
 	for seg := range s.cfg.Segments {
 		begin, end, err := s.store.SegmentRange(base, seg, s.cfg.Segments)
 		if err != nil {
@@ -140,8 +140,7 @@ func (s *Service) fillImage(ctx context.Context, base string, img *Image) error 
 	}
 	for shard := range LogShards {
 		sub := s.l.logShard(img.Table.ID, shard)
-		lo, _ := sub.FDBRangeKeys()
-		begin := lo.FDBKey()
+		begin := vsKey(sub, logStart)
 		for begin != nil {
 			var err error
 			begin, err = fdbx.Run(ctx, s.db, func(tr fdb.Transaction) (fdb.Key, error) {

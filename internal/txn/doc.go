@@ -73,6 +73,11 @@
 // an earlier attempt that would commit late after commit_unknown_result
 // then conflicts on the marker key, so the failure answer stays true.
 //
+// A loop that fails with transaction_too_large (nothing committed) runs
+// once more, with a new loop ID, if engine.PrepareLargeWrite says a hook
+// lightened it (package backup journals the old images of an on-demand
+// backup beforehand, in transactions of their own).
+//
 // # ClientRequestToken
 //
 // Tokens live in the cell-wide directory "txn" (Dir), not under a table:

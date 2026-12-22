@@ -28,9 +28,10 @@ const maintainBatch = 8
 //     deleted: ended (failure.go);
 //   - PITR state of a dropped table, or disabled: base, journal and state
 //     removed once no restore reads them;
-//   - enabled, base ready, no restore reading it, and the base older than
-//     the recovery window by more than CompactEvery: a compaction starts,
-//     to the cut of the window's start;
+//   - enabled, base ready, no restore reading it, no on-demand backup
+//     being taken, and the base older than the recovery window by more
+//     than CompactEvery: a compaction starts, to the cut of the window's
+//     start;
 //   - a journal without PITR and without capture (an on-demand backup that
 //     ended): cleared.
 func (s *Service) maintainStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
@@ -138,10 +139,17 @@ func (s *Service) maintainPITR(tr fdb.Transaction, after string) (string, error)
 }
 
 // maybeCompact starts a compaction when the base lags the window start by
-// more than CompactEvery and nothing reads it.
+// more than CompactEvery and nothing reads it: no restore pinned, and no
+// on-demand backup (or move) being taken, whose undo reads the journal
+// records the compaction would clear. A capture started later is safe:
+// the compaction's cut is before its start (capturing reads the capture
+// start keys with a conflict).
 func (s *Service) maybeCompact(tr fdb.Transaction, t *catalog.Table, st *PITR) error {
 	if !st.BaseReady || st.Compacting || len(st.Pins) > 0 {
 		return nil
+	}
+	if busy, err := s.capturing(tr, t.ID); err != nil || busy {
+		return err
 	}
 	start := s.cfg.Now().Add(-time.Duration(st.Days) * s.cfg.Day)
 	if start.UnixMilli()-st.BaseMs <= s.cfg.CompactEvery.Milliseconds() {

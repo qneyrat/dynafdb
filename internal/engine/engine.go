@@ -166,3 +166,42 @@ type MutationHook interface {
 type ItemValidator interface {
 	ValidateItem(t *catalog.Table, kind WriteKind, item types.Item) error
 }
+
+// WriteTarget is an item a write is about to change.
+type WriteTarget struct {
+	Table *catalog.Table
+	Key   types.Item
+}
+
+// LargeWriteHook is implemented by hooks whose writes can take a
+// transaction past FoundationDB's size limit although the request is
+// within DynamoDB's (the backup journal records the old item of every
+// change while an on-demand backup is taken). PrepareLargeWrite runs
+// outside the write's transaction, after it failed with
+// transaction_too_large: the hook may write, in transactions of its own,
+// what lets it write less in the write's next run, which runs with the
+// context it returns. did reports that it wrote something.
+type LargeWriteHook interface {
+	PrepareLargeWrite(ctx context.Context, targets []WriteTarget) (next context.Context, did bool, err error)
+}
+
+// PrepareLargeWrite calls, in order, the hooks that implement
+// LargeWriteHook for a write that failed with transaction_too_large. did
+// reports that one of them wrote something: running the write again with
+// next may then fit.
+func (e *Engine) PrepareLargeWrite(ctx context.Context, targets []WriteTarget) (next context.Context, did bool, err error) {
+	for _, h := range e.hooks {
+		lh, ok := h.(LargeWriteHook)
+		if !ok {
+			continue
+		}
+		c, d, err := lh.PrepareLargeWrite(ctx, targets)
+		if err != nil {
+			return ctx, false, err
+		}
+		if d {
+			ctx, did = c, true
+		}
+	}
+	return ctx, did, nil
+}

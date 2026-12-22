@@ -62,6 +62,9 @@ type restoreParams struct {
 	SourceID string             `json:"sourceId,omitempty"`
 	Cut      *keys.Versionstamp `json:"cut,omitempty"`
 	Pin      string             `json:"pin,omitempty"`
+	// LogStart is the PITR state's: the replay starts there (absent in
+	// jobs queued before it was recorded: the whole journal).
+	LogStart *keys.Versionstamp `json:"logStart,omitempty"`
 }
 
 type compactParams struct {
@@ -213,7 +216,8 @@ func (s *Service) backupCopyDone(_ context.Context, tr fdb.Transaction, j *jobs.
 // record of the shard committed after the capture started and before the
 // copy ended. Per key, the last one applied is the oldest record's old
 // image: the item as it was at the CreateBackup commit, whatever version
-// the copy read it at.
+// the copy read it at. Records without an old image (PrepareLargeWrite)
+// are skipped: the oldest record of a key after the start always has one.
 func (s *Service) backupUndoStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
 	p, err := decode[copyParams](task.Job)
 	if err != nil {
@@ -257,7 +261,10 @@ func (s *Service) backupUndoStep(_ context.Context, tr fdb.Transaction, task *jo
 			continue // the capture's own commit (cannot hold records) or before
 		}
 		if !e.Rec.HasOld {
-			return jobs.Step{}, fmt.Errorf("backup: journal record without old image during capture %s", p.Backup)
+			// A write rerun after PrepareLargeWrite: an older record of the
+			// key, after the start, holds the old image (in an older batch,
+			// applied after this one).
+			continue
 		}
 		if e.Rec.Old == nil {
 			err = s.store.DeleteTx(tr, b.image(), ks, e.Rec.Key)
@@ -448,6 +455,9 @@ func (s *Service) replayStep(ctx context.Context, tr fdb.Transaction, task *jobs
 	shard := s.l.logShard(p.SourceID, task.Index)
 	lo, _ := shard.FDBRangeKeys()
 	begin := lo.FDBKey()
+	if p.LogStart != nil {
+		begin = vsKey(shard, *p.LogStart)
+	}
 	if task.Cursor != nil {
 		begin = task.Cursor
 	}
@@ -572,7 +582,7 @@ func (s *Service) compactStep(_ context.Context, tr fdb.Transaction, task *jobs.
 	}
 	shard := s.l.logShard(p.TableID, task.Index)
 	lo, _ := shard.FDBRangeKeys()
-	ents, more, err := readLog(tr, shard, lo.FDBKey(), vsKey(shard, p.Cut), false, s.cfg.StepRecords, s.cfg.StepBytes)
+	ents, more, err := readLog(tr, shard, vsKey(shard, st.LogStart), vsKey(shard, p.Cut), false, s.cfg.StepRecords, s.cfg.StepBytes)
 	if err != nil || len(ents) == 0 {
 		return jobs.Step{Done: err == nil}, err
 	}
@@ -594,6 +604,8 @@ func (s *Service) compactStep(_ context.Context, tr fdb.Transaction, task *jobs.
 			return jobs.Step{}, err
 		}
 	}
+	// From the shard's start: the records before LogStart are of no use
+	// either (no capture holds the journal during a compaction).
 	tr.ClearRange(fdb.KeyRange{Begin: lo.FDBKey(), End: ents[len(ents)-1].End})
 	return jobs.Step{Done: !more}, nil
 }

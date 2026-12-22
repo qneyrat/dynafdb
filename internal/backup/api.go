@@ -604,20 +604,29 @@ func (s *Service) enableTx(tr fdb.Transaction, t *catalog.Table, st *PITR, days 
 		}
 		return st, nil
 	}
-	seq := 0
 	if st != nil { // disabled, not cleaned up yet
 		if len(st.Pins) > 0 || st.Compacting {
 			return nil, continuousBackupsUnavailable(t.Name)
 		}
 		s.store.DropTx(tr, st.Base)
-		seq = st.BaseSeq + 1
 	}
 	d := int32(35)
 	if days != nil {
 		d = *days
 	}
+	// The read version names the base (unique per enable: a disable may
+	// drop the state, and a job of an earlier base must not take the new
+	// one for its own) and bounds the journal: the descriptor is read with
+	// a conflict, so the journal was neither turned on nor off between it
+	// and this commit, and every record from LogStart on belongs to one
+	// period that continues into this one. Records left before by an
+	// on-demand backup, a move or an earlier PITR period are older.
+	rv, err := tr.GetReadVersion().Get()
+	if err != nil {
+		return nil, err
+	}
 	st = &PITR{TableName: t.Name, TableID: t.ID, Enabled: true, Days: d, EnabledMs: s.nowMs(),
-		Base: fmt.Sprintf("p-%s-%d", t.ID, seq), BaseSeq: seq}
+		Base: fmt.Sprintf("p-%s-%d", t.ID, rv), LogStart: versionVS(rv)}
 	if err := s.writePITR(tr, st); err != nil {
 		return nil, err
 	}
@@ -891,7 +900,8 @@ func (s *Service) RestoreTableToPointInTime(ctx context.Context, in *api.Restore
 			return nil, err
 		}
 		c := cut
-		rp := restoreParams{Target: target, TargetID: targetID, Image: st.Base, KS: src.KeySchema, SourceID: src.ID, Cut: &c, Pin: targetID}
+		start := st.LogStart
+		rp := restoreParams{Target: target, TargetID: targetID, Image: st.Base, KS: src.KeySchema, SourceID: src.ID, Cut: &c, Pin: targetID, LogStart: &start}
 		if st.Pins == nil {
 			st.Pins = map[string]keys.Versionstamp{}
 		}

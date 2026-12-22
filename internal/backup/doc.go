@@ -61,6 +61,18 @@
 // then AVAILABLE, exactly the table at that commit (no later write), and
 // the capture ends. BackupCreationDateTime is the request time.
 //
+// Old images can take a TransactWriteItems past FoundationDB's 10 MB (30
+// deletes of 380 KB items: a request of a few KB). When its transaction
+// fails with transaction_too_large, package txn calls
+// engine.PrepareLargeWrite: the journal hook (PrepareLargeWrite, journal.go)
+// writes, in transactions of its own (2 MB of items each), one record per
+// existing target item holding it unchanged (new and old image the current
+// item), and the write runs once more without the old images of those
+// keys, unless its descriptor shows a capture those records did not see.
+// The undo skips records without an old image: the oldest record of a key
+// after the capture start always has one. Replayed, such a record changes
+// nothing; the change sets of ChangesTx leave it out.
+//
 // A table deleted while its backup is copied keeps its data: the catalog's
 // drop guard (DropGuard, catalog.SetDropGuard) leaves it DELETING
 // (invisible to the data plane, its name taken) while its descriptor has a
@@ -72,7 +84,15 @@
 //
 // UpdateContinuousBackups(enabled) turns the journal on (Ext.PITR), writes
 // the PITR state and starts KindBaseCopy: the base image, a fuzzy copy
-// made after the journal started. When the copy ends, its end
+// made after the journal started. The base is named after the enable's
+// read version (unique per enable: a disable may drop the state, and the
+// base copy job of an earlier enable must not complete the new base), and
+// that version is PITR.LogStart: the descriptor is read with a conflict,
+// so the journal did not change state between it and the commit. Records
+// before LogStart belong to an earlier period (an on-demand backup, a
+// move, an earlier enable: the maintenance job clears them only on tables
+// without PITR) with unjournaled changes after them; replays, compactions
+// and materializations read the journal from LogStart. When the copy ends, its end
 // versionstamp is recorded and EarliestRestorableDateTime is that time
 // (not the enable time: before, nothing can be restored).
 // LatestRestorableDateTime is now - Config.LatestLag (5 minutes).
@@ -98,8 +118,10 @@
 // Retention: the maintenance job (KindMaintain, every MaintainEvery) starts
 // a compaction (KindCompact) when the base lags the start of the window
 // (now - RecoveryPeriodInDays) by more than CompactEvery and no restore is
-// pinned: the records before the window start's cut are applied to the
-// base and cleared, shard by shard, and EarliestRestorableDateTime moves
+// pinned and no on-demand backup (or move) of the table is being taken
+// (its undo reads the records a compaction clears; a capture started
+// later is after the compaction's cut): the records before the window
+// start's cut are applied to the base and cleared, shard by shard, and EarliestRestorableDateTime moves
 // there (at the start of the compaction). A point-in-time restore asked
 // during a compaction waits for it (PITR.Waiting). The same job drops the
 // base, journal and state of a disabled PITR or a dropped table (once no
@@ -204,9 +226,11 @@
 //     per shard in one transaction (5 s limit): very hot tables need a
 //     smaller margin.
 //   - A record holds the new item and, during an on-demand backup, the old
-//     one: a TransactWriteItems near 4 MB on a table with a stream and a
-//     backup in progress may pass FoundationDB's 10 MB transaction limit
-//     (not tested).
+//     one. A TransactWriteItems too large for one transaction is run again
+//     with the old images journaled beforehand (above); its new images,
+//     stream records and index entries still go in one transaction: one
+//     near 4 MB of puts on a table with a stream may pass FoundationDB's
+//     10 MB (not tested).
 //   - Journal cost: a PITR table writes each change twice (item, then
 //     record with the new image); during an on-demand backup the record
 //     carries the old image too. Measured in docs/00-decisions.md (Q4).

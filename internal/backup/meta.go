@@ -78,10 +78,14 @@ type PITR struct {
 	// Base is the image the journal is replayed onto. It is fuzzy (copied
 	// over several versions, all after the journal started) until its copy
 	// ends (BaseReady, end versionstamp at ('pe', tableID)), and exact at
-	// BaseVS after a compaction.
+	// BaseVS after a compaction. Its name is unique per enable.
 	Base      string `json:"base"`
-	BaseSeq   int    `json:"baseSeq"`
 	BaseReady bool   `json:"baseReady"`
+	// LogStart bounds the journal of this PITR period: records before it
+	// were left by an earlier period (an on-demand backup, a move, an
+	// earlier enable) and are never replayed. Zero in states written
+	// before it was recorded (the whole journal).
+	LogStart keys.Versionstamp `json:"logStart"`
 	// BaseMs is the earliest restorable time: when the base copy ended,
 	// then the time a compaction rolled the base forward to.
 	BaseMs int64 `json:"baseMs"`

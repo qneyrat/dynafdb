@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -48,10 +49,11 @@ const (
 // commit versionstamp (cut.go): the state at the cut holds exactly the
 // writes committed before it.
 type Cut struct {
-	Table *catalog.Table
-	At    time.Time
-	VS    keys.Versionstamp
-	base  string
+	Table    *catalog.Table
+	At       time.Time
+	VS       keys.Versionstamp
+	base     string
+	logStart keys.Versionstamp // PITR.LogStart
 }
 
 // WindowError is returned by PrepareCut for a time outside the restorable
@@ -77,7 +79,10 @@ type matParams struct {
 	KS      types.KeySchema    `json:"ks"`
 	Cut     keys.Versionstamp  `json:"cut"`
 	From    *keys.Versionstamp `json:"from,omitempty"` // changes in [From, Cut)
-	Next    Next               `json:"next"`
+	// LogStart is the PITR state's: the state at Cut replays the journal
+	// from there (zero in jobs queued before it was recorded).
+	LogStart keys.Versionstamp `json:"logStart"`
+	Next     Next              `json:"next"`
 }
 
 // PrepareCut checks that table has point-in-time recovery with its base
@@ -122,7 +127,7 @@ func (s *Service) PrepareCut(ctx context.Context, table string, at *time.Time) (
 		return nil, err
 	}
 	now := s.cfg.Now()
-	c := &Cut{Table: p.t, VS: p.limit, At: now, base: p.st.Base}
+	c := &Cut{Table: p.t, VS: p.limit, At: now, base: p.st.Base, logStart: p.st.LogStart}
 	if at != nil {
 		earliest, _ := s.earliest(p.st)
 		if at.Before(earliest) || at.After(now) {
@@ -179,7 +184,7 @@ func (s *Service) UnpinTx(tr fdb.Transaction, tableID, pin string) error {
 // before c replayed by shard), then enqueue next. c must be pinned
 // (PinTx) until the image is no longer read.
 func (s *Service) MaterializeTx(tr fdb.Transaction, c *Cut, image string, next Next) error {
-	p := matParams{TableID: c.Table.ID, Base: c.base, Image: image, KS: c.Table.KeySchema, Cut: c.VS, Next: next}
+	p := matParams{TableID: c.Table.ID, Base: c.base, Image: image, KS: c.Table.KeySchema, Cut: c.VS, LogStart: c.logStart, Next: next}
 	segs := make([][2][]byte, s.cfg.Segments)
 	for i := range segs {
 		b, e, err := s.store.SegmentRange(c.base, i, s.cfg.Segments)
@@ -275,8 +280,7 @@ func (s *Service) materializeLogStep(_ context.Context, tr fdb.Transaction, task
 		return jobs.Step{}, err
 	}
 	sub := s.l.logShard(p.TableID, task.Index)
-	begin, _ := sub.FDBRangeKeys()
-	start := begin.FDBKey()
+	start := vsKey(sub, p.LogStart)
 	if p.From != nil {
 		start = vsKey(sub, *p.From)
 	}
@@ -287,7 +291,14 @@ func (s *Service) materializeLogStep(_ context.Context, tr fdb.Transaction, task
 	if err != nil {
 		return jobs.Step{}, err
 	}
-	last, err := lastPerKey(p.KS, ents, false)
+	changes := ents
+	if p.From != nil {
+		// A record of PrepareLargeWrite (journal.go) changes nothing.
+		changes = slices.DeleteFunc(slices.Clone(ents), func(e logEntry) bool {
+			return e.Rec.HasOld && types.EqualItems(e.Rec.Old, e.Rec.New)
+		})
+	}
+	last, err := lastPerKey(p.KS, changes, false)
 	if err != nil {
 		return jobs.Step{}, err
 	}

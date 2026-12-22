@@ -111,7 +111,10 @@
 // any read (PutItem) or right after the update is applied (UpdateItem):
 // secondary index key types and sizes (types.MsgIndexKey*), and
 // Prefetcher to start reads of its own in parallel with Check's read of
-// the item (prefetch.go; package mrec: the replication stamp).
+// the item (prefetch.go; package mrec: the replication stamp), and
+// LargeWriteHook to lighten a write that failed with transaction_too_large
+// before it runs again (Engine.PrepareLargeWrite, called by package txn;
+// package backup: the old images of an on-demand backup).
 //
 // # Read path
 //
