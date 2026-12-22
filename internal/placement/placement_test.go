@@ -423,14 +423,21 @@ func TestUniqueNames(t *testing.T) {
 // move moves a table from one cell to the other by hand, the way the
 // migration must: directory MOVING, source fenced (binding tombstoned and
 // table dropped in one transaction of the source), target created and
-// filled under the new epoch, directory switched. It returns hooks so a
-// test can stop between the steps.
+// filled under the new epoch, directory switched. between runs after the
+// fence.
+//
+// The migration publishes the target's descriptor and data in one
+// transaction (package migrate); here the table is created, then filled.
+// The entry therefore names no target (To empty) until the fill is done,
+// so a router never reads the half-filled table; then it names the target
+// while still MOVING, the window where the migration's target is published
+// and the directory not yet switched.
 func move(t *testing.T, c *cells, r *placement.Router, name, from, to string, items map[string]any, between func()) {
 	t.Helper()
 	ctx := context.Background()
 	src, dst := r.Server(from), r.Server(to)
 	e, err := c.dir.Update(ctx, name, func(cur *placement.Entry, _ int64) (*placement.Entry, error) {
-		cur.State, cur.To = placement.StateMoving, to
+		cur.State, cur.To = placement.StateMoving, ""
 		return cur, nil
 	})
 	if err != nil {
@@ -486,6 +493,12 @@ func move(t *testing.T, c *cells, r *placement.Router, name, from, to string, it
 		if _, err := dst.Engine.PutItem(ctx, &pin); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err := c.dir.Update(ctx, name, func(cur *placement.Entry, _ int64) (*placement.Entry, error) {
+		cur.To = to
+		return cur, nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := c.dir.Update(ctx, name, func(cur *placement.Entry, _ int64) (*placement.Entry, error) {
 		return &placement.Entry{Cell: to, Epoch: epoch, State: placement.StateBound}, nil
