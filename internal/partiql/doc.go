@@ -42,6 +42,19 @@
 // by us); DynamoDB Local follows the prefix with the statement instead
 // (SyntaxError.LocalMessage).
 //
+// Some callers parse statements before the 8192 character limit of package
+// exec (StatementRef, the global table and placement routers), so Parse
+// bounds its work itself. A statement of more than 32768 bytes (8192
+// characters of 4 bytes) is refused before lexing ("Statement is too
+// long"). The parser bounds its recursion (maxNesting, 10000 levels of
+// terms, NOT, signs and path steps in brackets): a deeper statement is a
+// syntax error with the reason "Nesting Levels have exceeded supported
+// limits", instead of a Go stack overflow that would kill the process.
+// Every level takes at least one character, so neither bound refuses a
+// statement within the 8192 character limit, and no client sees these
+// reasons. DynamoDB Local has no message here: it fails with a
+// StackOverflowError (HTTP 500) from about 3160 nested parentheses.
+//
 // # Order of the checks (Analyze; measured on DynamoDB Local, and the
 // ExtendDB suite's rules where Local agrees)
 //

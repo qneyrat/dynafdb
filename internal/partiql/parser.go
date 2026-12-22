@@ -33,6 +33,7 @@ type parser struct {
 	toks   []token
 	i      int
 	params int
+	depth  int // nesting of the recursive descent (see enter)
 	// semantic refusals met while parsing, reported after a successful parse
 	// in the order the service reports them (see Parse).
 	alias *Pos
@@ -43,6 +44,9 @@ type syntaxFail struct{ reason string }
 // Parse parses one statement. It returns a *SyntaxError when the statement
 // does not lex or parse.
 func Parse(src string) (st *Statement, err error) {
+	if len(src) > maxStatementBytes {
+		return nil, &SyntaxError{Statement: src, reason: msgTooLong}
+	}
 	toks, lerr := lex(src)
 	if lerr != nil {
 		return nil, &SyntaxError{Statement: src}
@@ -64,6 +68,37 @@ func Parse(src string) (st *Statement, err error) {
 }
 
 func (p *parser) fail(reason string) { panic(syntaxFail{reason}) }
+
+// maxStatementBytes refuses, before lexing, a statement no request can
+// carry: 8192 characters (exec.MaxStatementLength) of at most 4 bytes each.
+// Some callers (StatementRef, the global table and placement routers) parse
+// statements before that limit is checked, and the tokens of a statement
+// of a few MiB take gigabytes.
+const maxStatementBytes = 4 * 8192
+
+// msgTooLong is the reason of a statement longer than maxStatementBytes.
+// No client sees it: package exec refuses such a statement first.
+const msgTooLong = "Statement is too long"
+
+// maxNesting bounds the recursion of the parser: a Go stack overflow is
+// fatal (no recover catches it). Every level reads at least one character,
+// so no statement within the 8192 character limit of package exec reaches
+// it. DynamoDB Local has no message to follow: it fails with a
+// StackOverflowError (HTTP 500) from about 3160 nested parentheses.
+const maxNesting = 10000
+
+// enter opens one level of recursion: every recursive cycle of the parser
+// goes through primary, a NOT, a sign or a path step in brackets, and each
+// level holds its own token. leave closes it; a failure unwinds the whole
+// parse and needs none.
+func (p *parser) enter() {
+	p.depth++
+	if p.depth > maxNesting {
+		p.fail(MsgNestingShort)
+	}
+}
+
+func (p *parser) leave() { p.depth-- }
 
 func (p *parser) peek() token { return p.toks[p.i] }
 func (p *parser) peekAt(n int) token {
@@ -626,7 +661,9 @@ func (p *parser) and() *Node {
 func (p *parser) not() *Node {
 	if isWord(p.peek(), "not") {
 		t := p.next()
+		p.enter()
 		x := p.not()
+		p.leave()
 		return &Node{Kind: KUnary, Op: "not", Pos: t.pos, OpPos: t.pos, Kids: []*Node{x}}
 	}
 	return p.cmp()
@@ -742,7 +779,9 @@ func (p *parser) unary() *Node {
 	t := p.peek()
 	if isPunct(t, "+") || isPunct(t, "-") {
 		p.next()
+		p.enter()
 		x := p.unary()
+		p.leave()
 		return &Node{Kind: KUnary, Op: t.text, Pos: t.pos, OpPos: t.pos, Kids: []*Node{x}}
 	}
 	return p.postfix(p.primary())
@@ -773,7 +812,9 @@ func (p *parser) postfix(n *Node) *Node {
 				n = addStep(n, Step{Pos: t.pos, Wildcard: true})
 				continue
 			}
+			p.enter()
 			x := p.expr()
+			p.leave()
 			p.expectPunct("]")
 			n = addStep(n, Step{Pos: t.pos, Bracket: x})
 		default:
@@ -791,6 +832,8 @@ func addStep(n *Node, s Step) *Node {
 }
 
 func (p *parser) primary() *Node {
+	p.enter()
+	defer p.leave()
 	t := p.next()
 	switch t.kind {
 	case tString:
