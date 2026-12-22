@@ -345,7 +345,11 @@ func (s *Service) anyStrong(ctx context.Context, c *cell, names []string) bool {
 }
 
 // StatementTable is the table a PartiQL statement names ("" when it does
-// not parse).
+// not parse). partiql.Parse bounds its cost: it refuses a statement longer
+// than any request can carry (32768 bytes) before lexing it, and nesting
+// past its depth limit. A statement past the 8192 characters PartiQL
+// operations take but within that bound still names its table: the cell
+// it goes to answers DynamoDB's ValidationException.
 func StatementTable(s string) string {
 	st, err := partiql.Parse(s)
 	if err != nil || st == nil {

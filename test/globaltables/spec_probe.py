@@ -12,7 +12,9 @@ records its answers as goldens for docs/global-tables.md.
         differs from the golden; exit status 1 if one differs. A case listed
         in KNOWN (a difference with Local that predates global tables) is
         compared with dynafdb's own recorded answer ("ours" in the golden),
-        so every case stays guarded.
+        so every case stays guarded. --region (default us-east-1, or
+        $DDB_REGION) is the region of the endpoint: the requests are signed
+        for it (dynafdb -auth sigv4 accepts only its own -region).
     ~/Dev/perso/dynafdb-tools/.venv/bin/python test/globaltables/spec_probe.py \
         --record-ours http://<container ip>:<port>
         stores dynafdb's answer to the KNOWN cases as "ours" (re-recording
@@ -99,12 +101,17 @@ KNOWN = {
 }
 
 
+# SIGNING_REGION is the region of the endpoint the requests go to (--region):
+# dynafdb -auth sigv4 accepts only signatures scoped to its -region.
+SIGNING_REGION = "us-east-1"
+
+
 def send(endpoint, op, body, signed=True, raw=None):
     data = raw if raw is not None else json.dumps(body)
     headers = {"X-Amz-Target": "DynamoDB_20120810." + op, "Content-Type": "application/x-amz-json-1.0"}
     if signed:
         r = AWSRequest(method="POST", url=endpoint, data=data, headers=headers)
-        SigV4Auth(CRED, "dynamodb", "us-east-1").add_auth(r)
+        SigV4Auth(CRED, "dynamodb", SIGNING_REGION).add_auth(r)
         headers = dict(r.headers)
     resp = requests.post(endpoint, data=data, headers=headers, timeout=30)
     try:
@@ -400,7 +407,11 @@ def main():
     ap.add_argument("--record-ours", help="dynafdb endpoint whose answers to the KNOWN cases are stored as ours")
     ap.add_argument("--prefix", default="gtspec_")
     ap.add_argument("--golden", default=GOLDEN)
+    ap.add_argument("--region", default=os.environ.get("DDB_REGION", "us-east-1"),
+                    help="region of the endpoint probed (its -region), the scope of the SigV4 signatures")
     a = ap.parse_args()
+    global SIGNING_REGION
+    SIGNING_REGION = a.region
 
     if a.compare:
         sys.exit(1 if compare(a.golden, a.compare, a.prefix) else 0)

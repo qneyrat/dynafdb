@@ -183,7 +183,11 @@
 // refused, an MREC replica leaves its group); CreateTableAs is CreateTable
 // with an ID chosen by the caller (idempotent for a job) and a callback on
 // the new descriptor; EnableStreamTx enables a stream inside a
-// transaction, stream hooks included. Without hooks (no region group, the
+// transaction, stream hooks included. UpdateTableID (update.go) is
+// UpdateTable bound to a table ID, with an optional check of the
+// descriptor, both in the update's transaction: the inter-region
+// update-table never changes a table dropped and created again under the
+// name since the caller described it. Without hooks (no region group, the
 // default) nothing changes.
 //
 // # Moving a table between cells (package migrate)

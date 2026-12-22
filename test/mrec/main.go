@@ -4,7 +4,7 @@
 // and dynafdb, -mrec-audit).
 //
 //	go run ./test/mrec -urls http://IP:8260,http://IP:8261,http://IP:8262 -secret S
-//	    [-duration 30s] [-writers 4] [-keys 200] [-kill 'scripts/dev-mrec kill 2'] [-restart 'scripts/dev-mrec start-one 2']
+//	    [-duration 30s] [-writers 4] [-keys 200] [-kill 'scripts/dev-mrec kill 2'] [-restart 'scripts/dev-mrec start-one 2'] [-grace 3s]
 //
 // Steps: a table created in the first region gets replicas in the two
 // others (UpdateTable ReplicaUpdates); writers in every region make
@@ -20,11 +20,29 @@
 // holds the same items with the same stamps (inter-region dump operation,
 // signed with the group secret), and checks that each item is the write of
 // greatest stamp among all the writes recorded by every region (audit).
-// Exit status 1 on any difference. The table is deleted at the end.
+// Exit status 1 on any difference, on any unexpected answer (see below),
+// and when there is nothing to verify: no write acknowledged, no write
+// recorded by the audit (regions run without -mrec-audit), or a region
+// that acknowledged writes and recorded none. The table is deleted at the
+// end.
+//
+// Answers: success, ConditionalCheckFailedException and
+// TransactionCanceledException (the conditional writes and transactions
+// that lost) are expected; throttling is counted (the write is not
+// retried: the writer goes on with another one). A transport
+// error, a timeout or a 5xx counts as "region down" only for the killed
+// region, from the -kill command until 3 s (-grace) after it first
+// answers again after -restart (a region of several processes, or one
+// still recovering, may refuse a few more requests); anywhere else, and
+// any other 4xx (a 403 of the inter-region signature, a
+// ValidationException, ...), it is a failure.
 //
 // Pure Go (no FoundationDB): it runs on the host. The stamp format
 // (internal/mrec/stamp.go) is decoded here: format 1, HLC (8 bytes),
-// flags (1: deleted, 2: service), region.
+// flags (1: deleted, 2: service), region. The inter-region signature
+// (internal/globaltables/peer.go, dynafdb-region-v2) is computed here too
+// (signRequest): main_test.go checks it against the golden vector that
+// internal/globaltables checks (sign_golden_test.go).
 package main
 
 import (
@@ -60,6 +78,7 @@ var (
 	nkeys     = flag.Int("keys", 200, "key space of the conflicting writes")
 	killCmd   = flag.String("kill", "", "shell command run at a third of the writes (kill a region)")
 	restart   = flag.String("restart", "", "shell command run at two thirds (restart it)")
+	grace     = flag.Duration("grace", 3*time.Second, "after the restarted region first answers, how long it may still be unavailable")
 	tableFlag = flag.String("table", "", "table name (default mrec-check-<time>)")
 	keep      = flag.Bool("keep", false, "keep the table")
 )
@@ -118,23 +137,115 @@ func fatal(f string, args ...any) {
 	os.Exit(1)
 }
 
-// internal calls an inter-region operation of the group (HMAC of
-// internal/globaltables/peer.go) as region from, on region to.
+// Answer classes of a client request (classify).
+const (
+	answerOK          = iota
+	answerRefused     // its condition: a conditional write or transaction that lost
+	answerThrottled   // retryable throttling
+	answerUnavailable // transport error, timeout, 5xx: the region is down
+	answerUnexpected  // any other answer (4xx)
+)
+
+// classify sorts the answer of a client request (a, err as call returns
+// them: err is a transport error of the HTTP client, connection refused or
+// reset, timeout).
+func classify(a answer, err error) int {
+	if err != nil {
+		return answerUnavailable
+	}
+	switch {
+	case a.status == http.StatusOK:
+		return answerOK
+	case a.status >= 500:
+		return answerUnavailable
+	}
+	switch a.errType() {
+	case "ConditionalCheckFailedException", "TransactionCanceledException":
+		return answerRefused
+	case "ThrottlingException", "ProvisionedThroughputExceededException", "RequestLimitExceeded":
+		return answerThrottled
+	}
+	return answerUnexpected
+}
+
+// downWindow tracks when the killed region may not answer: from kill
+// until grace after back (its first answer after the restart); never
+// back, it stays down.
+type downWindow struct {
+	mu     sync.Mutex
+	killed bool
+	backAt time.Time
+	grace  time.Duration
+	now    func() time.Time
+}
+
+func (w *downWindow) kill() { w.mu.Lock(); w.killed, w.backAt = true, time.Time{}; w.mu.Unlock() }
+
+func (w *downWindow) back() { w.mu.Lock(); w.backAt = w.now(); w.mu.Unlock() }
+
+func (w *downWindow) down() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.killed && (w.backAt.IsZero() || w.now().Sub(w.backAt) < w.grace)
+}
+
+// expected says whether an answer of class c is expected from a region;
+// down: the region was in its down window when the request was sent or
+// when its answer came.
+func expected(c int, down bool) bool {
+	return c != answerUnexpected && (c != answerUnavailable || down)
+}
+
+// nothingToVerify says why a run cannot be verified ("" when it can):
+// acked[i] is the writes region regs[i] acknowledged, recorded[i] the
+// audit entries it returned.
+func nothingToVerify(regs []string, acked, recorded []int64) string {
+	var na, nr int64
+	for i := range regs {
+		na += acked[i]
+		nr += recorded[i]
+	}
+	switch {
+	case na == 0:
+		return "no write acknowledged: nothing to verify"
+	case nr == 0:
+		return "no write recorded by the audit: nothing to verify (run the regions with -mrec-audit)"
+	}
+	for i, r := range regs {
+		if acked[i] > 0 && recorded[i] == 0 {
+			return fmt.Sprintf("region %s acknowledged %d writes and its audit records none: run every region with -mrec-audit", r, acked[i])
+		}
+	}
+	return ""
+}
+
+// signRequest sets on h the authentication headers of the inter-region
+// request op from region from to region to, with body, date (Unix
+// seconds) and nonce (32 hex digits): the format of
+// internal/globaltables/peer.go (dynafdb-region-v2, its SignHeaders),
+// computed here to keep this tool free of the FoundationDB binding.
+func signRequest(h http.Header, key []byte, from, to, op, date, nonce string, body []byte) {
+	sum := sha256.Sum256(body)
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte("dynafdb-region-v2\n" + op + "\n" + from + "\n" + to + "\n" + date + "\n" + nonce + "\n" + hex.EncodeToString(sum[:])))
+	h.Set("X-Dynafdb-Region", from)
+	h.Set("X-Dynafdb-To", to)
+	h.Set("X-Dynafdb-Date", date)
+	h.Set("X-Dynafdb-Nonce", nonce)
+	h.Set("X-Dynafdb-Signature", hex.EncodeToString(m.Sum(nil)))
+}
+
+// internal calls the inter-region operation op of region to (at url) as
+// region from, a fresh nonce each call (a request is accepted once).
 func internal(url, from, to, op string, req, out any) error {
 	body, _ := json.Marshal(req)
-	date := strconv.FormatInt(time.Now().Unix(), 10)
-	var nb [16]byte
-	_, _ = crand.Read(nb[:])
-	nonce := hex.EncodeToString(nb[:])
-	h := sha256.Sum256(body)
-	m := hmac.New(sha256.New, []byte(*secret))
-	m.Write([]byte("dynafdb-region-v2\n" + op + "\n" + from + "\n" + to + "\n" + date + "\n" + nonce + "\n" + hex.EncodeToString(h[:])))
+	var n [16]byte
+	if _, err := crand.Read(n[:]); err != nil {
+		return err
+	}
 	hr, _ := http.NewRequest(http.MethodPost, strings.TrimRight(url, "/")+"/dynafdb-internal/v1/"+op, bytes.NewReader(body))
-	hr.Header.Set("X-Dynafdb-Region", from)
-	hr.Header.Set("X-Dynafdb-To", to)
-	hr.Header.Set("X-Dynafdb-Date", date)
-	hr.Header.Set("X-Dynafdb-Nonce", nonce)
-	hr.Header.Set("X-Dynafdb-Signature", hex.EncodeToString(m.Sum(nil)))
+	hr.Header.Set("Content-Type", "application/json")
+	signRequest(hr.Header, []byte(*secret), from, to, op, strconv.FormatInt(time.Now().Unix(), 10), hex.EncodeToString(n[:]), body)
 	r, err := hc.Do(hr)
 	if err != nil {
 		return err
@@ -184,7 +295,8 @@ type version struct {
 	item string // encoded item ("" when deleted)
 }
 
-// dump reads the stamps and items of table in region to.
+// dump reads the stamps and items of table in region to (at url), asking
+// as region as (another replica region of the table).
 func dump(url, as, to, table string) map[string]version {
 	out := map[string]version{}
 	var after []byte
@@ -308,7 +420,21 @@ func main() {
 	ctx, stop := context.WithTimeout(context.Background(), *duration)
 	defer stop()
 	var wg sync.WaitGroup
-	var acked, refused, failed atomic.Int64
+	var acked, refused, throttled, failed atomic.Int64
+	var ackedBy [3]atomic.Int64
+	// down: when the killed region (the third) may not answer.
+	down := &downWindow{grace: *grace, now: time.Now}
+	isDown := func(ri int) bool { return ri == 2 && down.down() }
+	var unexpected atomic.Int64
+	var samplesMu sync.Mutex
+	var samples []string
+	bad := func(ri int, op string, a answer, err error) {
+		if unexpected.Add(1) <= 5 {
+			samplesMu.Lock()
+			samples = append(samples, fmt.Sprintf("%s %s: %v %d %s", regs[ri], op, err, a.status, a.raw))
+			samplesMu.Unlock()
+		}
+	}
 	for ri := range urls {
 		for w := 0; w < *writers; w++ {
 			wg.Add(1)
@@ -340,14 +466,24 @@ func main() {
 							map[string]any{"Put": map[string]any{"TableName": table, "Item": map[string]any{"pk": s(k), "w": s(tag)}}},
 							map[string]any{"Put": map[string]any{"TableName": table, "Item": map[string]any{"pk": s(k2), "w": s(tag)}}}}}
 					}
+					wasDown := isDown(ri)
 					a, err := call(urls[ri], op, body)
-					switch {
-					case err == nil && a.status == 200:
+					switch c := classify(a, err); {
+					case !expected(c, wasDown || isDown(ri)):
+						bad(ri, op, a, err)
+						time.Sleep(50 * time.Millisecond)
+					case c == answerOK:
 						acked.Add(1)
-					case err == nil && (a.errType() == "ConditionalCheckFailedException" || a.errType() == "TransactionCanceledException"):
+						ackedBy[ri].Add(1)
+					case c == answerRefused:
 						refused.Add(1)
+					case c == answerThrottled:
+						throttled.Add(1)
+						time.Sleep(50 * time.Millisecond)
 					default:
-						failed.Add(1) // the killed region
+						failed.Add(1) // the killed region, down
+						time.Sleep(50 * time.Millisecond)
+						bad(ri, op, a, err)
 						time.Sleep(50 * time.Millisecond)
 					}
 				}
@@ -362,9 +498,15 @@ func main() {
 		defer wg.Done()
 		for i := 0; ctx.Err() == nil; i++ {
 			k := fmt.Sprintf("probe-%d", i)
-			if _, err := call(urls[0], "PutItem", map[string]any{"TableName": table, "Item": map[string]any{"pk": s(k)}}); err != nil {
+			a, err := call(urls[0], "PutItem", map[string]any{"TableName": table, "Item": map[string]any{"pk": s(k)}})
+			if c := classify(a, err); c != answerOK {
+				if c != answerThrottled {
+					bad(0, "probe PutItem", a, err)
+				}
+				time.Sleep(50 * time.Millisecond)
 				continue
 			}
+			ackedBy[0].Add(1)
 			start := time.Now()
 			var pw sync.WaitGroup
 			for ri := 1; ri < 3; ri++ {
@@ -372,8 +514,16 @@ func main() {
 				go func(ri int) {
 					defer pw.Done()
 					for time.Since(start) < 30*time.Second {
+						wasDown := isDown(ri)
 						a, err := call(urls[ri], "GetItem", map[string]any{"TableName": table, "Key": map[string]any{"pk": s(k)}})
-						if err != nil || a.status != 200 {
+						switch c := classify(a, err); {
+						case !expected(c, wasDown || isDown(ri)) || c == answerRefused:
+							bad(ri, "probe GetItem", a, err)
+							return
+						case c == answerThrottled:
+							time.Sleep(2 * time.Millisecond)
+							continue
+						case c == answerUnavailable:
 							return // region down
 						}
 						if a.body["Item"] != nil {
@@ -392,17 +542,37 @@ func main() {
 	}()
 	if *killCmd != "" {
 		time.Sleep(*duration / 3)
+		down.kill()
 		run(*killCmd)
 		fmt.Printf("%s: region %s killed\n", time.Since(t0).Round(time.Second), regs[2])
 		time.Sleep(*duration / 3)
 		if *restart != "" {
 			run(*restart)
 			fmt.Printf("%s: region %s restarted\n", time.Since(t0).Round(time.Second), regs[2])
+			back := time.Now()
+			for {
+				a, err := call(urls[2], "DescribeTable", map[string]any{"TableName": table})
+				if err == nil && a.status == 200 {
+					break
+				}
+				if time.Since(back) > 2*time.Minute {
+					fatal("region %s does not answer 2 min after its restart: %v %d %s", regs[2], err, a.status, a.raw)
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			down.back()
+			fmt.Printf("%s: region %s answers again (down for %s more at most)\n", time.Since(t0).Round(time.Second), regs[2], *grace)
 		}
 	}
 	wg.Wait()
 	end := time.Now()
-	fmt.Printf("writes: %d acknowledged, %d refused by their condition, %d failed (region down) in %s\n", acked.Load(), refused.Load(), failed.Load(), *duration)
+	fmt.Printf("writes: %d acknowledged, %d refused by their condition, %d throttled, %d failed (region down) in %s\n", acked.Load(), refused.Load(), throttled.Load(), failed.Load(), *duration)
+	if n := unexpected.Load(); n > 0 {
+		fatal("%d unexpected answers (not a refusal, throttling or the killed region), first ones:\n  %s", n, strings.Join(samples, "\n  "))
+	}
+	if acked.Load() == 0 {
+		fatal("no write acknowledged: nothing to verify")
+	}
 	for ri := 1; ri < 3; ri++ {
 		l := lat[ri]
 		fmt.Printf("probe %s -> %s: %d probes, first read after p50 %s, p99 %s, max %s\n", regs[0], regs[ri], len(l),
@@ -428,29 +598,46 @@ func main() {
 	fmt.Printf("converged %s after the last write: %d keys, identical stamps and items in the 3 regions\n", time.Since(end).Round(time.Millisecond), len(states[0]))
 	best := map[string]entry{}
 	nrec := 0
+	var ackedN, recorded [3]int64
 	for ri := range urls {
-		for _, e := range audit(urls[ri], regs[(ri+1)%3], regs[ri], table) {
+		recs := audit(urls[ri], regs[(ri+1)%3], regs[ri], table)
+		ackedN[ri], recorded[ri] = ackedBy[ri].Load(), int64(len(recs))
+		for _, e := range recs {
 			nrec++
 			if b, ok := best[string(e.Suffix)]; !ok || decodeStamp(b.Stamp).less(decodeStamp(e.Stamp)) {
 				best[string(e.Suffix)] = e
 			}
 		}
 	}
-	bad := 0
+	if why := nothingToVerify(regs, ackedN[:], recorded[:]); why != "" {
+		fatal("%s", why)
+	}
+	wrong := 0
 	for k, e := range best {
 		st := decodeStamp(e.Stamp)
 		got, ok := states[0][k]
 		switch {
 		case st.deleted:
 			if ok && got.item != "" {
-				bad++
+				wrong++
 			}
 		case !ok || got.st != st || got.item != string(e.Item):
-			bad++
+			wrong++
 		}
 	}
-	if bad > 0 {
-		fatal("%d keys do not hold their write of greatest stamp", bad)
+	// Every item was written somewhere: an item without any recorded write
+	// means a region's audit is missing.
+	unrecorded := 0
+	for k, v := range states[0] {
+		if _, ok := best[k]; !ok && v.item != "" {
+			unrecorded++
+		}
+	}
+	if wrong > 0 {
+		fatal("%d keys do not hold their write of greatest stamp", wrong)
+	}
+	if unrecorded > 0 {
+		fatal("%d items have no recorded write (a region without -mrec-audit?)", unrecorded)
 	}
 	fmt.Printf("LWW: %d writes recorded in the 3 regions, each of the %d keys holds its write of greatest stamp\n", nrec, len(best))
 }

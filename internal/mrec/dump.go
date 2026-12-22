@@ -11,6 +11,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
+	"github.com/qneyrat/dynafdb/internal/globaltables"
 	"github.com/qneyrat/dynafdb/internal/keys"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
@@ -57,13 +58,28 @@ type AuditRecord struct {
 // ReadAudit returns the writes recorded in this region for table (oldest
 // first). Audit records are kept until the table is dropped.
 func (r *Replicator) ReadAudit(ctx context.Context, table string) ([]AuditRecord, error) {
+	return r.readAudit(ctx, table, nil)
+}
+
+// readAudit is ReadAudit; allow, when not nil, checks the table in every
+// read transaction (its error is returned).
+func (r *Replicator) readAudit(ctx context.Context, table string, allow func(*catalog.Table) error) ([]AuditRecord, error) {
 	var out []AuditRecord
 	var begin fdb.Key
+	var id string // the table of the first page: a table created again since ends the read
 	for {
 		page, err := fdbx.Read(ctx, r.cat.DB(), func(tr fdb.ReadTransaction) ([]fdb.KeyValue, error) {
 			t, err := r.cat.Lookup(tr, table)
+			if err == nil && allow != nil {
+				err = allow(t)
+			}
 			if err != nil || t == nil {
 				return nil, err
+			}
+			if id == "" {
+				id = t.ID
+			} else if t.ID != id {
+				return nil, nil
 			}
 			b := repl(t, subAudit)
 			e, _ := keys.Strinc(b)
@@ -76,7 +92,7 @@ func (r *Replicator) ReadAudit(ctx context.Context, table string) ([]AuditRecord
 			return nil, err
 		}
 		t, err := r.lookup(ctx, table)
-		if err != nil || t == nil {
+		if err != nil || t == nil || t.ID != id {
 			return out, err
 		}
 		for _, kv := range page {
@@ -134,7 +150,7 @@ func (r *Replicator) Dump(ctx context.Context, table string) (map[string]ItemVer
 	out := map[string]ItemVersion{}
 	var after []byte
 	for {
-		page, next, err := r.dumpPage(ctx, table, after, 1000)
+		page, next, err := r.dumpPage(ctx, table, after, 1000, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -149,8 +165,9 @@ func (r *Replicator) Dump(ctx context.Context, table string) (map[string]ItemVer
 }
 
 // dumpPage reads up to limit stamps after suffix after (and the items
-// without a stamp in the same key interval).
-func (r *Replicator) dumpPage(ctx context.Context, table string, after []byte, limit int) (map[string]ItemVersion, []byte, error) {
+// without a stamp in the same key interval). allow, when not nil, checks
+// the table in the read transaction (its error is returned).
+func (r *Replicator) dumpPage(ctx context.Context, table string, after []byte, limit int, allow func(*catalog.Table) error) (map[string]ItemVersion, []byte, error) {
 	type res struct {
 		page map[string]ItemVersion
 		next []byte
@@ -159,6 +176,9 @@ func (r *Replicator) dumpPage(ctx context.Context, table string, after []byte, l
 		tr = tr.Snapshot()
 		out := res{page: map[string]ItemVersion{}}
 		t, err := r.cat.Lookup(tr, table)
+		if err == nil && allow != nil {
+			err = allow(t)
+		}
 		if err != nil || t == nil {
 			return out, err
 		}
@@ -227,15 +247,29 @@ type dumpResponse struct {
 }
 
 // serveDump answers opDump: a page of Dump, or (Audit) the whole audit
-// record of the table. For verification tools (test/mrec).
+// record of the table. For verification tools (test/mrec). Only a table
+// of the caller's: an MREC or 2017 replica (not being dropped) whose
+// group has the caller as a replica, checked in every read transaction;
+// any other table, or none, answers NotMember (nothing of a regional
+// table, or of another group's, is read for a peer).
 func (r *Replicator) serveDump(ctx context.Context, caller string, body []byte) (any, error) {
 	var req dumpRequest
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
 	}
+	allow := func(t *catalog.Table) error {
+		if t == nil || t.Status == catalog.StatusDeleting {
+			return notMember(req.Table)
+		}
+		st := globaltables.Get(t)
+		if st == nil || (!st.Eventual() && !st.Legacy()) || st.Replica(caller) == nil {
+			return notMember(req.Table)
+		}
+		return nil
+	}
 	out := dumpResponse{}
 	if req.Audit {
-		recs, err := r.ReadAudit(ctx, req.Table)
+		recs, err := r.readAudit(ctx, req.Table, allow)
 		if err != nil {
 			return nil, err
 		}
@@ -247,7 +281,7 @@ func (r *Replicator) serveDump(ctx context.Context, caller string, body []byte) 
 	if req.Limit <= 0 || req.Limit > 1000 {
 		req.Limit = 1000
 	}
-	page, next, err := r.dumpPage(ctx, req.Table, req.After, req.Limit)
+	page, next, err := r.dumpPage(ctx, req.Table, req.After, req.Limit, allow)
 	if err != nil {
 		return nil, err
 	}

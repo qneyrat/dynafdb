@@ -246,6 +246,11 @@ func (s *Service) validate(ctx context.Context, c *cell, in *api.UpdateTableInpu
 			if !st.Global() || st.Replica(r) == nil {
 				return nil, validation(msgNoReplica(r))
 			}
+			if st.Replica(r).Status == StatusCreationFailed {
+				// Only a Delete leaves CREATION_FAILED: an Update would turn
+				// it ACTIVE with no copy (mrec/doc.go).
+				return nil, validation(msgReplicaFailed(r))
+			}
 			p.updates = append(p.updates, u)
 		case u.Delete != nil:
 			if !st.Global() || st.Replica(r) == nil {
@@ -506,6 +511,9 @@ func (s *Service) changeEventual(ctx context.Context, c *cell, t0 *catalog.Table
 		if st == nil {
 			st = &State{Group: protocol.NewUUID(), Version: api.GlobalTableVersion2019, Mode: ModeEventual,
 				Replicas: []Replica{newReplica(s.cfg.Region, now, StatusActive)}}
+		}
+		if own := st.Replica(s.cfg.Region); own != nil {
+			own.TableID = t.ID // named by the other regions' requests (peer.go)
 		}
 		var acts []replicaParams
 		for _, u := range p.creates {
