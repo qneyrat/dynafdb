@@ -89,7 +89,6 @@ func Read[T any](ctx context.Context, d *DB, fn func(tr fdb.ReadTransaction) (T,
 func run[T any](ctx context.Context, d *DB, m *Marker[T], fn func(tr fdb.Transaction) (T, error)) (T, error) {
 	var zero T
 	l := newLoop(ctx, d, false)
-	maybe := false // a previous attempt may have committed
 	for {
 		tr, err := l.begin()
 		if err != nil {
@@ -100,7 +99,7 @@ func run[T any](ctx context.Context, d *DB, m *Marker[T], fn func(tr fdb.Transac
 				return zero, l.done(err)
 			}
 			l.attempts++
-			ret, fromMarker, committing, err := attempt(l, tr, m, maybe, fn)
+			ret, fromMarker, committing, err := attempt(l, tr, m, l.maybe, fn)
 			if err == nil {
 				if fromMarker {
 					l.d.stats.MarkerHits.Add(1)
@@ -114,7 +113,7 @@ func run[T any](ctx context.Context, d *DB, m *Marker[T], fn func(tr fdb.Transac
 			// outcome unknown: commit_unknown_result, a timeout or a
 			// cancellation while committing.
 			if MaybeCommitted(err) || (committing && !IsCode(err, CodeNotCommitted)) {
-				maybe = true
+				l.maybe = true
 			}
 			again, err := l.retry(tr, err)
 			if err != nil {
@@ -140,6 +139,7 @@ type loop struct {
 	txs      int // transactions created
 	last     error
 	conflict bool // the last retried error was a conflict
+	maybe    bool // an attempt may have committed (see RetryError.MaybeCommitted)
 }
 
 func newLoop(ctx context.Context, d *DB, readOnly bool) *loop {
@@ -245,7 +245,7 @@ func (l *loop) restartOrGiveUp() (bool, error) {
 
 func (l *loop) exhausted() error {
 	l.d.stats.Exhausted.Add(1)
-	return &RetryError{Err: l.last, Attempts: l.attempts, Transactions: l.txs, Elapsed: time.Since(l.start), Conflict: l.conflict}
+	return &RetryError{Err: l.last, Attempts: l.attempts, Transactions: l.txs, Elapsed: time.Since(l.start), Conflict: l.conflict, MaybeCommitted: l.maybe}
 }
 
 func (l *loop) count(code int) {

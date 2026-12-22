@@ -204,12 +204,18 @@
 // fdbx retry budget, conflicts, timeouts, a read version too old): those
 // requests are unprocessed too, never a 500. Each group has its marker
 // (decision D20): when a group's loop fails with anything but a client
-// error, BatchWriteItem reads the marker (groupCommitted, a read-only
-// transaction). If it is there, the group committed before the loop gave
-// up (commit_unknown_result, then a spent retry budget): it counts as
-// processed, with the stored capacity, and never goes to UnprocessedItems,
-// whose resend by the client would undo the writes made since. If the
-// marker cannot be read, the request fails with the group's error.
+// error or plain contention (a spent budget whose attempts all conflicted,
+// fdbx.RetryError.MaybeCommitted false), BatchWriteItem settles the marker
+// (groupCommitted). If it is there, the group committed before the loop
+// gave up (commit_unknown_result or transaction_timed_out, then a spent
+// retry budget): it counts as processed, with the stored capacity, and
+// never goes to UnprocessedItems, whose resend by the client would undo
+// the writes made since. If it is absent, groupCommitted writes it with an
+// "abandoned" payload in a transaction that reads it first: an attempt
+// still committing holds a read conflict on that key, so it can no longer
+// land after the group was answered unprocessed
+// (TestGroupCommittedFencesLateCommit). If the marker cannot be settled,
+// the request fails with the group's error.
 //
 // Throttling (admit.go): when the context carries a capacity.Gate (the
 // server's throttling), both batch operations ask it, after validation and

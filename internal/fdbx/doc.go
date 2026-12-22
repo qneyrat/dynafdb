@@ -79,7 +79,11 @@
 // A transaction cancelled by the context while committing is also of
 // unknown outcome; that case is reported as an error to the client, as
 // DynamoDB does for a timed out request. So is a spent retry budget
-// (*RetryError) after a maybe-committed attempt.
+// (*RetryError) after a maybe-committed attempt; RetryError.MaybeCommitted
+// tells it from plain contention. Such an attempt may even still be
+// committing: a caller that answers "not applied" must first write the
+// marker key itself (engine.groupCommitted), which the attempt's read
+// conflict on it then refuses.
 //
 // # Observation
 //

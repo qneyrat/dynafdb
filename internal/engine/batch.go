@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -372,13 +373,15 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 			return
 		}
 		_, client := protocol.AsError(err)
-		if err != nil && !client {
+		if err != nil && !client && mayHaveCommitted(err) {
 			// The loop may have given up after a commit that did happen
-			// (commit_unknown_result, then a spent retry budget): the
-			// group's marker tells. Such a group is processed, never
+			// (commit_unknown_result, then a spent retry budget), or with
+			// an attempt still committing (transaction_timed_out): the
+			// group's marker tells, once groupCommitted has made sure no
+			// attempt can land later. Such a group is processed, never
 			// unprocessed: the client's resend would apply it again, after
 			// the writes made since (an acknowledged write lost). When the
-			// marker cannot be read, the outcome stays unknown and the
+			// marker cannot be settled, the outcome stays unknown and the
 			// request fails, as a single-item write does.
 			c, committed, rerr := groupCommitted(ctx, e.DB, m)
 			switch {
@@ -451,6 +454,16 @@ func contended(err error) bool {
 	return errors.As(err, &re) || fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
 }
 
+// mayHaveCommitted reports whether a failed group loop may have left a
+// commit behind: false only for a spent retry budget whose attempts all
+// failed before or at commit with a conflict (fdbx.RetryError.MaybeCommitted
+// false), the common case under contention, which then costs no further
+// transaction. Any other error is settled by groupCommitted.
+func mayHaveCommitted(err error) bool {
+	var re *fdbx.RetryError
+	return !errors.As(err, &re) || re.MaybeCommitted
+}
+
 // groupMarker is the idempotency marker of one group of BatchWriteItem
 // (fdbx.RunIdempotent), in the space of the first write's table: replayed
 // after commit_unknown_result, the group would undo the writes committed
@@ -466,19 +479,55 @@ func groupMarker(ws []batchWrite) fdbx.Marker[[]capacity.Consumed] {
 	}
 }
 
-// groupCommitted reads the marker of a group whose transaction loop
-// failed: ok when it is there, that is when one attempt of the group
-// committed (the loop gave up after commit_unknown_result), with the
-// stored consumed capacity. The read does not commit, so it costs nothing
-// under contention.
+// abandonedGroup is the marker payload groupCommitted writes for a group
+// that did not commit. It is not JSON, so no Encode of a group yields it.
+var abandonedGroup = []byte("abandoned")
+
+// groupCommitted settles a group whose transaction loop failed: ok when one
+// of its attempts committed (the loop gave up after commit_unknown_result
+// or transaction_timed_out), with the stored consumed capacity.
+//
+// The marker is read first, without committing. Its absence is not enough:
+// an attempt whose loop gave up may still be committing, and land after
+// the read. So when it is absent, a transaction reads it again and, still
+// absent, writes it with the abandonedGroup payload and commits. Every attempt holds a read conflict on the marker key from
+// a read version older than this transaction's, so one still in flight
+// either committed before this read version (the marker is seen), or
+// commits between it and this commit (this transaction conflicts and reads
+// again), or is refused for that conflict. The transaction touches only
+// the group's own marker key: it does not contend with other writers.
 func groupCommitted(ctx context.Context, d *fdbx.DB, m fdbx.Marker[[]capacity.Consumed]) ([]capacity.Consumed, bool, error) {
 	v, err := fdbx.Read(ctx, d, func(tr fdb.ReadTransaction) ([]byte, error) {
 		return fdbx.ReadMarker(tr, m.Key)
 	})
+	if err != nil {
+		return nil, false, err
+	}
+	if v != nil {
+		return decodeGroup(m, v)
+	}
+	v, err = fdbx.Run(ctx, d, func(tr fdb.Transaction) ([]byte, error) {
+		v, err := fdbx.ReadMarker(tr, m.Key)
+		if err != nil || v != nil {
+			return v, err
+		}
+		tr.Set(fdb.Key(m.Key), fdbx.MarkerValue(time.Now(), abandonedGroup))
+		return nil, nil
+	})
 	if err != nil || v == nil {
 		return nil, false, err
 	}
-	c, err := m.Decode(fdbx.MarkerPayload(v))
+	return decodeGroup(m, v)
+}
+
+// decodeGroup decodes a group's marker value: not committed when it holds
+// the abandonedGroup payload (written by groupCommitted).
+func decodeGroup(m fdbx.Marker[[]capacity.Consumed], v []byte) ([]capacity.Consumed, bool, error) {
+	p := fdbx.MarkerPayload(v)
+	if bytes.Equal(p, abandonedGroup) {
+		return nil, false, nil
+	}
+	c, err := m.Decode(p)
 	if err != nil {
 		return nil, false, fmt.Errorf("engine: decode batch marker: %w", err)
 	}

@@ -94,7 +94,7 @@ func TestRunRetryBudgetSpent(t *testing.T) {
 	_, err := fdbx.Run(context.Background(), d, increment(d))
 	el := time.Since(start)
 	var re *fdbx.RetryError
-	if !errors.As(err, &re) || !re.Conflict || !fdbx.IsCode(err, fdbx.CodeNotCommitted) || re.Attempts < 2 {
+	if !errors.As(err, &re) || !re.Conflict || !fdbx.IsCode(err, fdbx.CodeNotCommitted) || re.Attempts < 2 || re.MaybeCommitted {
 		t.Fatalf("err=%v", err)
 	}
 	if el > 2*time.Second {
@@ -117,6 +117,30 @@ func TestRunRetryBudgetSpent(t *testing.T) {
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Fatalf("read gave up after %s", time.Since(start))
+	}
+}
+
+// A spent budget after an attempt of unknown outcome says so
+// (MaybeCommitted): BatchWriteItem then settles the group's marker.
+func TestRunRetryBudgetSpentMaybeCommitted(t *testing.T) {
+	d := fdbtest.Open(t)
+	f := &fdbx.Faults{}
+	d.SetFaults(f)
+	d.SetRetryBudget(300 * time.Millisecond)
+	for _, inject := range []func(int){f.UnknownNext, f.TimeoutAfterCommitNext} {
+		inject(1)
+		calls, inc := 0, increment(d)
+		_, err := fdbx.Run(context.Background(), d, func(tr fdb.Transaction) (int, error) {
+			if calls++; calls == 2 { // injected conflicts come before other faults
+				f.ConflictNext(1 << 20)
+			}
+			return inc(tr)
+		})
+		var re *fdbx.RetryError
+		if !errors.As(err, &re) || !re.MaybeCommitted {
+			t.Fatalf("err=%v", err)
+		}
+		f.ConflictNext(-(1 << 20))
 	}
 }
 
