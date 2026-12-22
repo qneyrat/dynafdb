@@ -19,7 +19,7 @@ Ces décisions ont été prises par défaut par les agents, sans toi. Chacune es
 - D21 : chemin d'échec des jobs de backup et de restauration.
 - D22 : réplication MREC (HLC, dernier écrivain gagnant, boîte d'envoi, horizon fixe des pierres tombales).
 - Les choix marqués [C] de [global-tables.md](global-tables.md) (sections 11 et 14 surtout : messages, ordre des validations, `Replicas` qui liste la région locale, flux `NEW_AND_OLD_IMAGES` imposé en MREC, refus de mêler tables STRONG et autres dans une requête, conversion STRONG refusée pour une table non vide).
-- Les valeurs « par défaut en attendant » des questions ouvertes Q1 à Q3 et Q5 à Q7 (nom, encodage des items, shards de stream, `libfdb_c` 8.0, suite Alternator, licence) : Q6 et Q7 attendent ta décision.
+- Les valeurs « par défaut en attendant » des questions ouvertes Q1 à Q3 et Q5 à Q7 (nom, encodage des items, shards de stream, `libfdb_c` 8.0, suite Alternator) : Q6 attend ta décision. Q7 (licence) est tranchée : Apache-2.0.
 
 ## Prises
 
@@ -58,7 +58,7 @@ Ces décisions ont été prises par défaut par les agents, sans toi. Chacune es
 | Q4 | Backup par table : `fdbrestore` sur plage de clés avec réécriture de préfixe, ou bulk dump/load 8.0 ? | Tranchée par défaut par D14 (à confirmer). Flags vérifiés sur 7.4.8 : `fdbrestore start -r URL -k "début fin" --remove-prefix P --add-prefix Q [-v VERSION]` ; la plage de destination doit être vide. |
 | Q5 | Une `libfdb_c` 8.0 accepte-t-elle l'API 740 sans souci ? | À vérifier en P0. |
 | Q6 | Licence de la suite `test/alternator` de ScyllaDB. | Vérifié : sur `master`, la suite est sous « ScyllaDB Source-Available License 1.1 », limitée à l'évaluation et l'amélioration de ScyllaDB. Le dernier tag AGPL est `scylla-6.2.3`. En attendant ta décision, `test/conformance/run.sh` clone ce tag dans `tmp/` et le lance sans rien copier dans le dépôt. |
-| Q7 | Licence du projet. | — |
+| Q7 | Licence du projet. | Tranchée le 22/12/2026 par l'utilisateur : Apache-2.0 (fichier `LICENSE`). |
 
 ## Mesures pour Q4 (21/12/2026, conteneur de dev, FDB 7.4.8)
 

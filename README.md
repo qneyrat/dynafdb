@@ -10,7 +10,7 @@ Ce qui n'est vérifié que par nos tests et nos scénarios, pas contre le vrai s
 
 Pour une mise en production, il reste à :
 
-- faire confirmer ou changer les décisions prises par défaut (liste en tête de [docs/00-decisions.md](docs/00-decisions.md)) et trancher la licence (Q7) ;
+- faire confirmer ou changer les décisions prises par défaut (liste en tête de [docs/00-decisions.md](docs/00-decisions.md)) ;
 - lancer la suite de conformité contre le vrai DynamoDB et corriger les écarts (le vrai service est l'arbitre, D13) ;
 - déployer sur un vrai cluster Kubernetes avec l'opérateur FDB (le chart n'est validé qu'hors ligne) et mesurer la courbe de passage à l'échelle (sortie de P4) ;
 - monter une CI (rien ne tourne automatiquement aujourd'hui) ;
@@ -29,3 +29,7 @@ Démarrer : voir [docs/dev.md](docs/dev.md) (`scripts/dev-up`, puis `scripts/dev
 - [docs/04-bench.md](docs/04-bench.md) : campagne de charge P4 et ses limites
 - [docs/global-tables.md](docs/global-tables.md) : spécification et implémentation des global tables
 - [docs/multi-region.md](docs/multi-region.md) : laboratoire FDB multi-région, mesures de bascule
+
+## Licence
+
+Apache-2.0, voir [LICENSE](LICENSE).
