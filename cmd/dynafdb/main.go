@@ -83,7 +83,19 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	if *cellsFlag != "" { // flags_placement.go: several cells behind one router
+		return runCells(ctx, stop, log, cellsRun{listen: *listen, region: *region, account: *account, endpoint: *endpoint,
+			auth: *auth, api: api, worker: worker, workers: *workers, ttlSweep: *ttlSweep})
+	}
+
 	db, err := fdbx.Open(ctx, fdbx.Config{ClusterFile: *clusterFile, Cell: *cell})
+	if err != nil {
+		return err
+	}
+	if err := applyDatacenter(db); err != nil { // flags_regions.go
+		return err
+	}
+	gts, err := setupRegions(log, *region, *account) // flags_regions.go: nil without -peer-regions
 	if err != nil {
 		return err
 	}
@@ -103,7 +115,7 @@ func run() error {
 		return err
 	}
 	srv, err := server.New(server.Config{Auth: *auth, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep, Throttle: throttleConfig(ctx, api),
-		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}, Backup: backupConfig(), Export: exportConfig()}, cat, eng) // flags_backup.go, flags_export.go
+		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}, Backup: backupConfig(), Export: exportConfig(), GlobalTables: gts.binding(), Streams: streamsConfig()}, cat, eng) // flags_backup.go, flags_export.go, flags_regions.go, flags_streams.go
 	if err != nil {
 		return err
 	}
@@ -122,9 +134,14 @@ func run() error {
 		}()
 		log.Info("worker started", "concurrency", *workers)
 	}
+	handler, err := gts.handler(ctx, srv, frontOpts{auth: *auth, metrics: ob.Metrics(), api: api, worker: worker, workers: *workers,
+		ttlSweep: *ttlSweep, region: *region, account: *account, endpoint: *endpoint}) // flags_regions.go: srv without -peer-regions
+	if err != nil {
+		return err
+	}
 	var hs *http.Server
 	if api {
-		hs = &http.Server{Addr: *listen, Handler: srv, ReadHeaderTimeout: 10 * time.Second}
+		hs = &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -150,6 +167,7 @@ func run() error {
 		cancel()
 	}
 	wg.Wait()
+	gts.wait()
 	if l := srv.Throttler(); l != nil {
 		l.Wait() // heartbeat removed (flags_throttle.go)
 	}

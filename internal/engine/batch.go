@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -138,6 +139,9 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 			return nil, err
 		}
 		bt.proj = proj
+	}
+	if ValidateOnly(ctx) { // placement.go
+		return &api.BatchGetItemOutput{}, nil
 	}
 	gated, err := gateKeys(ctx, tables)
 	if err != nil {
@@ -328,6 +332,9 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		}
 	}
 
+	if ValidateOnly(ctx) { // placement.go
+		return &api.BatchWriteItemOutput{}, nil
+	}
 	writes, gatedWrites, err := gateWrites(ctx, names, writes)
 	if err != nil {
 		return nil, err
@@ -402,18 +409,33 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 // or a conflict, timeout or too old read version surfaced otherwise. Its
 // requests go to UnprocessedItems, also when no other group committed,
 // rather than failing the request (found by test/differential's load test:
-// 16 clients writing batches of 8 hot items). The writes are unconditional
-// and idempotent, so a group that did commit before a timeout is safe to
-// send again.
+// 16 clients writing batches of 8 hot items). A group whose retry budget
+// ran out after a commit that did happen (commit_unknown_result then
+// conflicts) is reported unprocessed too: the client's resend applies it
+// again, after writes made since, as any client retry after a timeout
+// would (decision D20 only covers the server's own replays).
 func contended(err error) bool {
 	var re *fdbx.RetryError
 	return errors.As(err, &re) || fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
 }
 
 // writeGroup applies writes in one transaction (unconditional puts and
-// deletes returning nothing: idempotent, no marker needed).
+// deletes returning nothing), with an idempotency marker in the space of
+// the first write's table: replayed after commit_unknown_result, the group
+// would undo the writes committed since (decision D20).
 func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, ws []batchWrite) ([]capacity.Consumed, error) {
-	return fdbx.Run(ctx, e.DB, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
+	if len(ws) == 0 { // every write gated (throttling)
+		return nil, nil
+	}
+	m := fdbx.Marker[[]capacity.Consumed]{
+		Key:    keys.MarkerKey(ws[0].op.Table.Prefix, []byte(MarkerID(time.Now()))),
+		Encode: func(c []capacity.Consumed) ([]byte, error) { return json.Marshal(c) },
+		Decode: func(b []byte) ([]capacity.Consumed, error) {
+			var c []capacity.Consumed
+			return c, json.Unmarshal(b, &c)
+		},
+	}
+	return fdbx.RunIdempotent(ctx, e.DB, m, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
 		tx := NewTx(tr, origin, now)
 		res := make([]capacity.Consumed, len(ws))
 		for i, w := range ws {

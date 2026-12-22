@@ -165,4 +165,35 @@
 // DeleteCredential manage access keys ("DYNA" + 16 characters, 40-character
 // secret). Credentials() is the sigv4.CredentialStore of the server; it
 // caches each key for 10 s, so a disabled key may keep working that long.
+//
+// # Several cells (package placement)
+//
+// SetCreateGuard installs a check run in every table creation transaction
+// (CreateTable, CreateTx: restores and imports) once the name is free in
+// the cell, before the descriptor is saved (placement.go). Package
+// placement refuses a creation without a live binding of the name to the
+// cell and stamps the binding's epoch in Ext["placement"]. Without a guard
+// (one cell) nothing changes.
+//
+// # Global tables (package globaltables)
+//
+// globaltables.go: SetUpdateHook lets package globaltables take over an
+// UpdateTable with global tables members (after the TableName check);
+// SetDeleteHook runs in the DeleteTable transaction (a STRONG replica is
+// refused, an MREC replica leaves its group); CreateTableAs is CreateTable
+// with an ID chosen by the caller (idempotent for a job) and a callback on
+// the new descriptor; EnableStreamTx enables a stream inside a
+// transaction, stream hooks included. Without hooks (no region group, the
+// default) nothing changes.
+//
+// # Moving a table between cells (package migrate)
+//
+// migrate.go: AllocPrefixTx allocates a table's prefix without a
+// descriptor (the copy fills it invisibly), PublishTx saves a descriptor
+// whose prefix exists (create guard included), FenceTx takes a
+// descriptor out of ('t', name) while keeping its prefix, counters and ID
+// record (every data plane transaction reads the descriptor with a
+// conflict, so nothing writes the table after that commit),
+// ClearMovedTx removes what a table left in a cell, PrefixExists finds a
+// remnant. Single-cell deployments never call them.
 package catalog

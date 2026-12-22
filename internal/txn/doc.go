@@ -154,4 +154,12 @@
 // Real DynamoDB documents ValidationError reasons for the run-time
 // UpdateExpression errors we answer as ValidationException (following
 // Local), and TransactionConflict reasons naming the conflicting items.
+//
+// # Moving a table between cells (package migrate)
+//
+// migrate.go: TokensOf reads the ClientRequestToken records younger than
+// TokenTTL whose outcome names a table, PutTokensTx writes them in
+// another cell (a live record of the same token there wins): a client
+// repeating a TransactWriteItems after its table moved gets the first
+// answer.
 package txn

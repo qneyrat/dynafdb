@@ -44,6 +44,15 @@ type Config struct {
 	Tracer *otlp.Tracer
 	// Now is the clock of the cell poller; default time.Now.
 	Now func() time.Time
+	// Registry, when set, receives the series instead of a registry of
+	// this Obs's own (which also carries the Go runtime and process
+	// collectors: the caller registers those once). With ConstLabels it
+	// lets several Obs share one process registry: one per cell, labeled
+	// cell=<name> (cmd/dynafdb, flags_placement.go). Unset, nothing
+	// changes.
+	Registry *prometheus.Registry
+	// ConstLabels are added to every dynafdb series of this Obs.
+	ConstLabels prometheus.Labels
 }
 
 // Obs holds dynafdb's metrics (one Prometheus registry per process, never
@@ -88,11 +97,14 @@ func New(cfg Config) *Obs {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	o := &Obs{cfg: cfg, reg: prometheus.NewRegistry(), tables: newLabeler(cfg.MaxTables), kinds: newLabeler(32), watched: map[string]bool{}}
-	o.reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		collectors.NewBuildInfoCollector())
+	o := &Obs{cfg: cfg, reg: cfg.Registry, tables: newLabeler(cfg.MaxTables), kinds: newLabeler(32), watched: map[string]bool{}}
+	if o.reg == nil {
+		o.reg = prometheus.NewRegistry()
+		o.reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+			collectors.NewBuildInfoCollector())
+	}
 
-	f := prometheus.WrapRegistererWithPrefix(Namespace+"_", o.reg)
+	f := o.registerer()
 	latency := []float64{.0005, .001, .0025, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30}
 	o.inflight = prometheus.NewGauge(prometheus.GaugeOpts{Name: "requests_in_flight",
 		Help: "Requests being served by a handler."})
@@ -147,7 +159,16 @@ func (o *Obs) registerFuncs(name string, cs ...prometheus.Collector) {
 		return
 	}
 	o.watched[name] = true
-	prometheus.WrapRegistererWithPrefix(Namespace+"_", o.reg).MustRegister(cs...)
+	o.registerer().MustRegister(cs...)
+}
+
+// registerer prefixes the series and adds Config.ConstLabels.
+func (o *Obs) registerer() prometheus.Registerer {
+	r := prometheus.WrapRegistererWithPrefix(Namespace+"_", o.reg)
+	if len(o.cfg.ConstLabels) > 0 {
+		r = prometheus.WrapRegistererWith(o.cfg.ConstLabels, r)
+	}
+	return r
 }
 
 // ObserveRequest implements protocol.Metrics: every request, those

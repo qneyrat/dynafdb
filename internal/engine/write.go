@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -53,8 +54,11 @@ type WriteOp struct {
 }
 
 // Idempotent reports whether replaying the write after an unknown commit
-// result yields the same effect and response: an unconditional Put or
-// Delete returning nothing. Every other write uses an idempotency marker.
+// result yields the same item and response when nothing else writes the
+// item meanwhile: an unconditional Put or Delete returning nothing. Write
+// still gives such writes a marker: a replay after another client's write
+// would undo that write (an acknowledged write lost, found by
+// test/linearizability; decision D20).
 func (op *WriteOp) Idempotent() bool {
 	return op.Cond == nil && (op.ReturnValues == "" || op.ReturnValues == api.ReturnValueNone) &&
 		(op.Kind == WritePut || op.Kind == WriteDelete)
@@ -96,6 +100,7 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 	if t.ID != op.Table.ID {
 		return nil, catalog.NotFound()
 	}
+	e.prefetch(tx, t, op.Key) // prefetch.go
 	old, err := ReadItem(tx.Tr, t, op.Key)
 	if err != nil {
 		return nil, err
@@ -264,9 +269,9 @@ func (e *Engine) Write(ctx context.Context, origin Origin, op *WriteOp) (*WriteR
 	// The marker gets its own ID, chosen once before the retry loop: two
 	// writes of one request (or a client reusing a request ID) never share
 	// a marker.
-	markerID := protocol.NewUUID()
 	now := e.Now()
-	failedSize := -1 // size of the item that failed the condition
+	markerID := MarkerID(time.Now()) // the GC's clock, not e.Now (tests)
+	failedSize := -1                 // size of the item that failed the condition
 	fn := func(tr fdb.Transaction) (*WriteResult, error) {
 		failedSize = -1
 		tx := NewTx(tr, origin, now)
@@ -280,20 +285,15 @@ func (e *Engine) Write(ctx context.Context, origin Origin, op *WriteOp) (*WriteR
 		}
 		return e.Apply(ctx, tx, ch)
 	}
-	var (
-		res *WriteResult
-		err error
-	)
-	if op.Idempotent() {
-		res, err = fdbx.Run(ctx, e.DB, fn)
-	} else {
-		m := fdbx.Marker[*WriteResult]{
-			Key:    keys.MarkerKey(op.Table.Prefix, []byte(markerID)),
-			Encode: encodeMarker,
-			Decode: decodeMarker,
-		}
-		res, err = fdbx.RunIdempotent(ctx, e.DB, m, fn)
+	// Every write has a marker, idempotent ones too (decision D20): an
+	// unconditional Put replayed after commit_unknown_result would
+	// overwrite the writes committed since its first commit.
+	m := fdbx.Marker[*WriteResult]{
+		Key:    keys.MarkerKey(op.Table.Prefix, []byte(markerID)),
+		Encode: encodeMarker,
+		Decode: decodeMarker,
 	}
+	res, err := fdbx.RunIdempotent(ctx, e.DB, m, fn)
 	switch {
 	case err == nil:
 		capacity.Record(ctx, capacity.Write, res.Consumed)

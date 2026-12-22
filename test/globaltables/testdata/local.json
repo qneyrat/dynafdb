@@ -1,0 +1,2561 @@
+{
+ "source": "DynamoDB Local at http://localhost:8001",
+ "botocore": "1.45.5",
+ "recorded": "2026-12-22",
+ "cases": [
+  {
+   "id": "ct-gt",
+   "op": "CreateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "StreamSpecification": {
+     "StreamEnabled": true,
+     "StreamViewType": "NEW_AND_OLD_IMAGES"
+    }
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "ct-plain",
+   "op": "CreateTable",
+   "body": {
+    "TableName": "gtspec_plain",
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "ReadCapacityUnits": 1,
+     "WriteCapacityUnits": 1
+    }
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 1,
+      "WriteCapacityUnits": 1
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_plain",
+     "TableName": "gtspec_plain",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "dt-gt-initial",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "op-CreateGlobalTable-empty",
+   "op": "CreateGlobalTable",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-CreateGlobalTable-valid",
+   "op": "CreateGlobalTable",
+   "body": {
+    "GlobalTableName": "gtspec_gt",
+    "ReplicationGroup": [
+     {
+      "RegionName": "us-east-1"
+     },
+     {
+      "RegionName": "us-west-2"
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-CreateGlobalTable-wrong-type",
+   "op": "CreateGlobalTable",
+   "body": {
+    "GlobalTableName": 5,
+    "ReplicationGroup": "x"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateGlobalTable-empty",
+   "op": "UpdateGlobalTable",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateGlobalTable-valid",
+   "op": "UpdateGlobalTable",
+   "body": {
+    "GlobalTableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "eu-west-1"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateGlobalTable-wrong-type",
+   "op": "UpdateGlobalTable",
+   "body": {
+    "GlobalTableName": "gtspec_gt",
+    "ReplicaUpdates": "x"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTable-empty",
+   "op": "DescribeGlobalTable",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTable-valid",
+   "op": "DescribeGlobalTable",
+   "body": {
+    "GlobalTableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTable-wrong-type",
+   "op": "DescribeGlobalTable",
+   "body": {
+    "GlobalTableName": [
+     1
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-ListGlobalTables-empty",
+   "op": "ListGlobalTables",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-ListGlobalTables-valid",
+   "op": "ListGlobalTables",
+   "body": {
+    "RegionName": "us-east-1",
+    "Limit": 10
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-ListGlobalTables-wrong-type",
+   "op": "ListGlobalTables",
+   "body": {
+    "Limit": "x"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTableSettings-empty",
+   "op": "DescribeGlobalTableSettings",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTableSettings-valid",
+   "op": "DescribeGlobalTableSettings",
+   "body": {
+    "GlobalTableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTableSettings-wrong-type",
+   "op": "DescribeGlobalTableSettings",
+   "body": {
+    "GlobalTableName": {}
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateGlobalTableSettings-empty",
+   "op": "UpdateGlobalTableSettings",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateGlobalTableSettings-valid",
+   "op": "UpdateGlobalTableSettings",
+   "body": {
+    "GlobalTableName": "gtspec_gt",
+    "GlobalTableProvisionedWriteCapacityUnits": 5
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateGlobalTableSettings-wrong-type",
+   "op": "UpdateGlobalTableSettings",
+   "body": {
+    "GlobalTableName": "gtspec_gt",
+    "ReplicaSettingsUpdate": "x"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeTableReplicaAutoScaling-empty",
+   "op": "DescribeTableReplicaAutoScaling",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeTableReplicaAutoScaling-valid",
+   "op": "DescribeTableReplicaAutoScaling",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeTableReplicaAutoScaling-wrong-type",
+   "op": "DescribeTableReplicaAutoScaling",
+   "body": {
+    "TableName": 5
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateTableReplicaAutoScaling-empty",
+   "op": "UpdateTableReplicaAutoScaling",
+   "body": {},
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateTableReplicaAutoScaling-valid",
+   "op": "UpdateTableReplicaAutoScaling",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ProvisionedWriteCapacityAutoScalingUpdate": {
+     "MinimumUnits": 1,
+     "MaximumUnits": 10,
+     "ScalingPolicyUpdate": {
+      "TargetTrackingScalingPolicyConfiguration": {
+       "TargetValue": 70.0
+      }
+     }
+    }
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-UpdateTableReplicaAutoScaling-wrong-type",
+   "op": "UpdateTableReplicaAutoScaling",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": "x"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTable-malformed",
+   "op": "DescribeGlobalTable",
+   "body": "{",
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException"
+    },
+    "why": "malformed JSON is refused before the operation is looked up (SerializationException)"
+   }
+  },
+  {
+   "id": "op-DescribeGlobalTable-unsigned",
+   "op": "DescribeGlobalTable",
+   "body": {
+    "GlobalTableName": "gtspec_gt"
+   },
+   "signed": false,
+   "status": 400,
+   "response": {
+    "Message": "Request must contain either a valid (registered) AWS access key ID or X.509 certificate.",
+    "__type": "com.amazonaws.dynamodb.v20120810#MissingAuthenticationToken"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#MissingAuthenticationTokenException",
+     "message": "Request is missing Authentication Token"
+    },
+    "why": "-auth signed answers MissingAuthenticationTokenException with its own text"
+   }
+  },
+  {
+   "id": "op-ListGlobalTables-no-body",
+   "op": "ListGlobalTables",
+   "body": "",
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "ut-replica-create",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-create-full",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2",
+       "KMSMasterKeyId": "alias/k",
+       "ProvisionedThroughputOverride": {
+        "ReadCapacityUnits": 3
+       },
+       "OnDemandThroughputOverride": {
+        "MaxReadRequestUnits": 10
+       },
+       "TableClassOverride": "STANDARD_INFREQUENT_ACCESS",
+       "GlobalSecondaryIndexes": [
+        {
+         "IndexName": "nope",
+         "ProvisionedThroughputOverride": {
+          "ReadCapacityUnits": 2
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-update",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Update": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-delete",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Delete": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-disassociate",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Disassociate": {
+       "RegionName": "us-east-1",
+       "DisassociationMode": "WAIT_FOR_REPLICATION"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-empty-list",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": []
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-empty-member",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {}
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-create-empty",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {}
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-two-actions-one-member",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      },
+      "Delete": {
+       "RegionName": "eu-west-1"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-two-creates",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     },
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-bad-region",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "not a region"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-replica-own-region",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-east-1"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-mrc-strong",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "MultiRegionConsistency": "STRONG"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-mrc-bogus",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "MultiRegionConsistency": "BOGUS"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-mrc-strong-with-replicas",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "MultiRegionConsistency": "STRONG",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-east-2"
+      }
+     },
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-mrc-strong-with-witness",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "MultiRegionConsistency": "STRONG",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-east-2"
+      }
+     }
+    ],
+    "GlobalTableWitnessUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-witness-create",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "GlobalTableWitnessUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-witness-empty-list",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "GlobalTableWitnessUpdates": []
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-witness-two",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "GlobalTableWitnessUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     },
+     {
+      "Delete": {
+       "RegionName": "us-east-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-disassociation-protection",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "DisassociationProtectionEnabled": false
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-settings-replication-mode",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "GlobalTableSettingsReplicationMode": "ENABLED"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-settings-replication-mode-bogus",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "GlobalTableSettingsReplicationMode": "BOGUS"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "ut-missing-table-replica",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_missing",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Cannot do operations on a non-existent table",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException"
+   }
+  },
+  {
+   "id": "ut-replica-with-deletion-protection",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "DeletionProtectionEnabled": true,
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": true,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "dt-gt-after-replica-with-change",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": true,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "ut-mrc-witness-with-deletion-protection",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "DeletionProtectionEnabled": false,
+    "MultiRegionConsistency": "STRONG",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-east-2"
+      }
+     }
+    ],
+    "GlobalTableWitnessUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "dt-gt-after-mrc-with-change",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "ut-mrc-bogus-with-table-class",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "TableClass": "STANDARD_INFREQUENT_ACCESS",
+    "MultiRegionConsistency": "BOGUS"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "TableDescription": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "BillingModeSummary": {
+       "BillingMode": "PAY_PER_REQUEST",
+       "LastUpdateToPayPerRequestDateTime": "<date>"
+      },
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+      "LatestStreamLabel": "<LatestStreamLabel>",
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 0,
+       "WriteCapacityUnits": 0
+      },
+      "StreamSpecification": {
+       "StreamEnabled": true,
+       "StreamViewType": "NEW_AND_OLD_IMAGES"
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+      "TableClassSummary": {
+       "TableClass": "STANDARD_INFREQUENT_ACCESS"
+      },
+      "TableId": "<TableId>",
+      "TableName": "gtspec_gt",
+      "TableSizeBytes": 0,
+      "TableStatus": "ACTIVE"
+     }
+    },
+    "why": "dynafdb applies TableClass in UpdateTable, Local ignores it (Nothing to update)"
+   }
+  },
+  {
+   "id": "ut-protection-with-table-class",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "TableClass": "STANDARD",
+    "DisassociationProtectionEnabled": false
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "TableDescription": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "BillingModeSummary": {
+       "BillingMode": "PAY_PER_REQUEST",
+       "LastUpdateToPayPerRequestDateTime": "<date>"
+      },
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+      "LatestStreamLabel": "<LatestStreamLabel>",
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 0,
+       "WriteCapacityUnits": 0
+      },
+      "StreamSpecification": {
+       "StreamEnabled": true,
+       "StreamViewType": "NEW_AND_OLD_IMAGES"
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+      "TableClassSummary": {
+       "TableClass": "STANDARD"
+      },
+      "TableId": "<TableId>",
+      "TableName": "gtspec_gt",
+      "TableSizeBytes": 0,
+      "TableStatus": "ACTIVE"
+     }
+    },
+    "why": "dynafdb applies TableClass in UpdateTable, Local ignores it (Nothing to update)"
+   }
+  },
+  {
+   "id": "dt-gt-after-protection-with-change",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "Table": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "BillingModeSummary": {
+       "BillingMode": "PAY_PER_REQUEST",
+       "LastUpdateToPayPerRequestDateTime": "<date>"
+      },
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+      "LatestStreamLabel": "<LatestStreamLabel>",
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 0,
+       "WriteCapacityUnits": 0
+      },
+      "StreamSpecification": {
+       "StreamEnabled": true,
+       "StreamViewType": "NEW_AND_OLD_IMAGES"
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+      "TableClassSummary": {
+       "TableClass": "STANDARD"
+      },
+      "TableId": "<TableId>",
+      "TableName": "gtspec_gt",
+      "TableSizeBytes": 0,
+      "TableStatus": "ACTIVE"
+     }
+    },
+    "why": "TableClassSummary after the TableClass change Local ignores"
+   }
+  },
+  {
+   "id": "ut-plain-replica-with-throughput",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_plain",
+    "ProvisionedThroughput": {
+     "ReadCapacityUnits": 2,
+     "WriteCapacityUnits": 2
+    },
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2"
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 2,
+      "WriteCapacityUnits": 2
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_plain",
+     "TableName": "gtspec_plain",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "dt-plain-after-replica-with-throughput",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_plain"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 2,
+      "WriteCapacityUnits": 2
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_plain",
+     "TableName": "gtspec_plain",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "ut-ser-replica-updates-string",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": "x"
+   },
+   "signed": true,
+   "status": 500,
+   "response": {
+    "Message": "The request processing has failed because of an unknown error, exception or failure.",
+    "__type": "com.amazonaws.dynamodb.v20120810#InternalFailure"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "STRING_VALUE cannot be converted to List"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-replica-update-string-member",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "ReplicaUpdates": [
+     "x"
+    ]
+   },
+   "signed": true,
+   "status": 500,
+   "response": {
+    "Message": "The request processing has failed because of an unknown error, exception or failure.",
+    "__type": "com.amazonaws.dynamodb.v20120810#InternalFailure"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "STRING_VALUE cannot be converted to Structure"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-replica-create-array",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "StreamSpecification": {
+     "StreamEnabled": true,
+     "StreamViewType": "x"
+    },
+    "ReplicaUpdates": [
+     {
+      "Create": [
+       1
+      ]
+     }
+    ]
+   },
+   "signed": true,
+   "status": 500,
+   "response": {
+    "Message": "The request processing has failed because of an unknown error, exception or failure.",
+    "__type": "com.amazonaws.dynamodb.v20120810#InternalFailure"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "Start of list found where not expected"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-replica-create-throughput",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "StreamSpecification": {
+     "StreamEnabled": true,
+     "StreamViewType": "x"
+    },
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": "us-west-2",
+       "ProvisionedThroughput": [
+        1
+       ]
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Table already has an enabled stream",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.validate#ValidationException",
+     "message": "1 validation error detected: Value 'x' at 'streamSpecification.streamViewType' failed to satisfy constraint: Member must satisfy enum value set: [NEW_IMAGE, OLD_IMAGE, NEW_AND_OLD_IMAGES, KEYS_ONLY]"
+    },
+    "why": "StreamViewType enum checked before the stream state (real service, ExtendDB row ut-replica-create-throughput)"
+   }
+  },
+  {
+   "id": "ut-ser-replica-region-number",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "TableClass": "BOGUS",
+    "ReplicaUpdates": [
+     {
+      "Create": {
+       "RegionName": 5
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "NUMBER_VALUE cannot be converted to String"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-replica-disassociate-region-number",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "TableClass": "BOGUS",
+    "ReplicaUpdates": [
+     {
+      "Disassociate": {
+       "RegionName": 5
+      }
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "NUMBER_VALUE cannot be converted to String"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-disassociation-protection-array",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "TableClass": "BOGUS",
+    "DisassociationProtectionEnabled": [
+     1
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "Start of list found where not expected"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-mrc-number",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "MultiRegionConsistency": 5
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Nothing to update",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "NUMBER_VALUE cannot be converted to String"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ut-ser-witness-string",
+   "op": "UpdateTable",
+   "body": {
+    "TableName": "gtspec_gt",
+    "GlobalTableWitnessUpdates": "x"
+   },
+   "signed": true,
+   "status": 500,
+   "response": {
+    "Message": "The request processing has failed because of an unknown error, exception or failure.",
+    "__type": "com.amazonaws.dynamodb.v20120810#InternalFailure"
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "STRING_VALUE cannot be converted to List"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ct-src-source-arn",
+   "op": "CreateTable",
+   "body": {
+    "TableName": "gtspec_src",
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalTableSourceArn": "arn:aws:dynamodb:us-east-1:111122223333:table/gtspec_src",
+    "GlobalTableSettingsReplicationMode": "ENABLED"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_src",
+     "TableName": "gtspec_src",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "dt-src",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_src"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_src",
+     "TableName": "gtspec_src",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "ct-src-source-arn-number",
+   "op": "CreateTable",
+   "body": {
+    "TableName": "gtspec_srcx",
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalTableSourceArn": 5
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_srcx",
+     "TableName": "gtspec_srcx",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   },
+   "ours": {
+    "status": 400,
+    "response": {
+     "__type": "com.amazon.coral.service#SerializationException",
+     "message": "NUMBER_VALUE cannot be converted to String"
+    },
+    "why": "SerializationException from dynafdb's wire decoding (ExtendDB measured the service's SerializationException for the ReplicaUpdates and GlobalTableSourceArn rows only), Local fails with 500 or ignores the member"
+   }
+  },
+  {
+   "id": "ct-src-replication-mode-bogus",
+   "op": "CreateTable",
+   "body": {
+    "TableName": "gtspec_srcy",
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalTableSettingsReplicationMode": "BOGUS"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_srcy",
+     "TableName": "gtspec_srcy",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   }
+  },
+  {
+   "id": "item-put-aws-rep",
+   "op": "PutItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Item": {
+     "pk": {
+      "S": "r1"
+     },
+     "aws:rep:updatetime": {
+      "N": "1797849348.257001"
+     },
+     "aws:rep:updateregion": {
+      "S": "us-west-2"
+     },
+     "aws:rep:deleting": {
+      "BOOL": false
+     }
+    }
+   },
+   "signed": true,
+   "status": 200,
+   "response": {}
+  },
+  {
+   "id": "item-get-aws-rep",
+   "op": "GetItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Key": {
+     "pk": {
+      "S": "r1"
+     }
+    },
+    "ConsistentRead": true
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Item": {
+     "aws:rep:deleting": {
+      "BOOL": false
+     },
+     "aws:rep:updateregion": {
+      "S": "us-west-2"
+     },
+     "aws:rep:updatetime": {
+      "N": "1797849348.257001"
+     },
+     "pk": {
+      "S": "r1"
+     }
+    }
+   }
+  },
+  {
+   "id": "item-get-aws-rep-projection",
+   "op": "GetItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Key": {
+     "pk": {
+      "S": "r1"
+     }
+    },
+    "ProjectionExpression": "#t, #r",
+    "ExpressionAttributeNames": {
+     "#t": "aws:rep:updatetime",
+     "#r": "aws:rep:updateregion"
+    }
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Item": {
+     "aws:rep:updateregion": {
+      "S": "us-west-2"
+     },
+     "aws:rep:updatetime": {
+      "N": "1797849348.257001"
+     }
+    }
+   }
+  },
+  {
+   "id": "item-get-aws-rep-bare-path",
+   "op": "GetItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Key": {
+     "pk": {
+      "S": "r1"
+     }
+    },
+    "ProjectionExpression": "aws:rep:updatetime"
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "Invalid ProjectionExpression: Syntax error; token: \":rep\", near: \"aws:rep:updatetime\"",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   }
+  },
+  {
+   "id": "item-update-aws-rep",
+   "op": "UpdateItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Key": {
+     "pk": {
+      "S": "r1"
+     }
+    },
+    "UpdateExpression": "SET #d = :t REMOVE #r",
+    "ExpressionAttributeNames": {
+     "#d": "aws:rep:deleting",
+     "#r": "aws:rep:updateregion"
+    },
+    "ExpressionAttributeValues": {
+     ":t": {
+      "BOOL": true
+     }
+    },
+    "ReturnValues": "ALL_NEW"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Attributes": {
+     "aws:rep:deleting": {
+      "BOOL": true
+     },
+     "aws:rep:updatetime": {
+      "N": "1797849348.257001"
+     },
+     "pk": {
+      "S": "r1"
+     }
+    }
+   }
+  },
+  {
+   "id": "item-delete-aws-rep",
+   "op": "DeleteItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Key": {
+     "pk": {
+      "S": "r1"
+     }
+    },
+    "ReturnValues": "ALL_OLD"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Attributes": {
+     "aws:rep:deleting": {
+      "BOOL": true
+     },
+     "aws:rep:updatetime": {
+      "N": "1797849348.257001"
+     },
+     "pk": {
+      "S": "r1"
+     }
+    }
+   }
+  },
+  {
+   "id": "item-put-data",
+   "op": "PutItem",
+   "body": {
+    "TableName": "gtspec_gt",
+    "Item": {
+     "pk": {
+      "S": "d1"
+     }
+    }
+   },
+   "signed": true,
+   "status": 200,
+   "response": {}
+  },
+  {
+   "id": "op-CreateGlobalTable-with-data",
+   "op": "CreateGlobalTable",
+   "body": {
+    "GlobalTableName": "gtspec_gt",
+    "ReplicationGroup": [
+     {
+      "RegionName": "us-east-1"
+     },
+     {
+      "RegionName": "us-west-2"
+     }
+    ]
+   },
+   "signed": true,
+   "status": 400,
+   "response": {
+    "Message": "An unknown operation was requested.",
+    "__type": "com.amazonaws.dynamodb.v20120810#UnknownOperationException"
+   }
+  },
+  {
+   "id": "dt-gt-final",
+   "op": "DescribeTable",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "Table": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 1,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 4,
+     "TableStatus": "ACTIVE"
+    }
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "Table": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "BillingModeSummary": {
+       "BillingMode": "PAY_PER_REQUEST",
+       "LastUpdateToPayPerRequestDateTime": "<date>"
+      },
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 1,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+      "LatestStreamLabel": "<LatestStreamLabel>",
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 0,
+       "WriteCapacityUnits": 0
+      },
+      "StreamSpecification": {
+       "StreamEnabled": true,
+       "StreamViewType": "NEW_AND_OLD_IMAGES"
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+      "TableClassSummary": {
+       "TableClass": "STANDARD"
+      },
+      "TableId": "<TableId>",
+      "TableName": "gtspec_gt",
+      "TableSizeBytes": 4,
+      "TableStatus": "ACTIVE"
+     }
+    },
+    "why": "TableClassSummary after the TableClass change Local ignores"
+   }
+  },
+  {
+   "id": "dt-gt-delete",
+   "op": "DeleteTable",
+   "body": {
+    "TableName": "gtspec_gt"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 1,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+     "LatestStreamLabel": "<LatestStreamLabel>",
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "StreamSpecification": {
+      "StreamEnabled": true,
+      "StreamViewType": "NEW_AND_OLD_IMAGES"
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+     "TableName": "gtspec_gt",
+     "TableSizeBytes": 4,
+     "TableStatus": "ACTIVE"
+    }
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "TableDescription": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "BillingModeSummary": {
+       "BillingMode": "PAY_PER_REQUEST",
+       "LastUpdateToPayPerRequestDateTime": "<date>"
+      },
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "LatestStreamArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt/stream/<label>",
+      "LatestStreamLabel": "<LatestStreamLabel>",
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 0,
+       "WriteCapacityUnits": 0
+      },
+      "StreamSpecification": {
+       "StreamEnabled": true,
+       "StreamViewType": "NEW_AND_OLD_IMAGES"
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_gt",
+      "TableClassSummary": {
+       "TableClass": "STANDARD"
+      },
+      "TableId": "<TableId>",
+      "TableName": "gtspec_gt",
+      "TableSizeBytes": 0,
+      "TableStatus": "DELETING"
+     }
+    },
+    "why": "DeleteTable answers DELETING (real service), Local ACTIVE (docs/dev.md)"
+   }
+  },
+  {
+   "id": "dt-plain-delete",
+   "op": "DeleteTable",
+   "body": {
+    "TableName": "gtspec_plain"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 2,
+      "WriteCapacityUnits": 2
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_plain",
+     "TableName": "gtspec_plain",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "TableDescription": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 2,
+       "WriteCapacityUnits": 2
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_plain",
+      "TableId": "<TableId>",
+      "TableName": "gtspec_plain",
+      "TableSizeBytes": 0,
+      "TableStatus": "DELETING"
+     }
+    },
+    "why": "DeleteTable answers DELETING (real service), Local ACTIVE (docs/dev.md)"
+   }
+  },
+  {
+   "id": "dt-src-delete",
+   "op": "DeleteTable",
+   "body": {
+    "TableName": "gtspec_src"
+   },
+   "signed": true,
+   "status": 200,
+   "response": {
+    "TableDescription": {
+     "AttributeDefinitions": [
+      {
+       "AttributeName": "pk",
+       "AttributeType": "S"
+      }
+     ],
+     "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "<date>"
+     },
+     "CreationDateTime": "<date>",
+     "DeletionProtectionEnabled": false,
+     "ItemCount": 0,
+     "KeySchema": [
+      {
+       "AttributeName": "pk",
+       "KeyType": "HASH"
+      }
+     ],
+     "ProvisionedThroughput": {
+      "LastDecreaseDateTime": 0.0,
+      "LastIncreaseDateTime": 0.0,
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+     },
+     "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_src",
+     "TableName": "gtspec_src",
+     "TableSizeBytes": 0,
+     "TableStatus": "ACTIVE"
+    }
+   },
+   "ours": {
+    "status": 200,
+    "response": {
+     "TableDescription": {
+      "AttributeDefinitions": [
+       {
+        "AttributeName": "pk",
+        "AttributeType": "S"
+       }
+      ],
+      "BillingModeSummary": {
+       "BillingMode": "PAY_PER_REQUEST",
+       "LastUpdateToPayPerRequestDateTime": "<date>"
+      },
+      "CreationDateTime": "<date>",
+      "DeletionProtectionEnabled": false,
+      "ItemCount": 0,
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       }
+      ],
+      "ProvisionedThroughput": {
+       "LastDecreaseDateTime": 0.0,
+       "LastIncreaseDateTime": 0.0,
+       "NumberOfDecreasesToday": 0,
+       "ReadCapacityUnits": 0,
+       "WriteCapacityUnits": 0
+      },
+      "TableArn": "arn:aws:dynamodb:<region>:<account>:table/gtspec_src",
+      "TableId": "<TableId>",
+      "TableName": "gtspec_src",
+      "TableSizeBytes": 0,
+      "TableStatus": "DELETING"
+     }
+    },
+    "why": "DeleteTable answers DELETING (real service), Local ACTIVE (docs/dev.md)"
+   }
+  }
+ ]
+}

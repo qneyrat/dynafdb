@@ -25,9 +25,12 @@ type ticketKey struct{}
 
 // RCU/WCU throttling (package throttle), when Config.Throttle is set: an
 // InterceptAdmit interceptor refuses single-item, Query, Scan and
-// transaction requests whose table or GSI is out of capacity, hands batch
+// transaction requests whose table or GSI is out of capacity (PartiQL too:
+// ExecuteStatement as the read or write of its statement's table,
+// ExecuteTransaction as a transaction, from Call.statements), hands batch
 // requests a capacity.Gate (the engine moves what it refuses to
-// Unprocessed), and debits what each request really consumed
+// Unprocessed; BatchExecuteStatement answers the statement's Error), and
+// debits what each request really consumed
 // (Call.Capacity). A CreateTable, UpdateTable or DeleteTable served here
 // reloads the table's limits at once.
 func init() {
@@ -45,13 +48,30 @@ func init() {
 		lim.Start()
 		s.Intercept(Interceptor{Name: "throttle", Order: InterceptAdmit,
 			Before: func(ctx context.Context, call *Call) (context.Context, error) {
-				tk, err := lim.Admit(ctx, call.Operation, call.Tables(), call.Index(), call.Request.Body)
+				var tk *throttle.Ticket
+				var err error
+				switch call.Operation {
+				case "ExecuteStatement": // a read or a write of the statement's table (or GSI)
+					if st := call.statements(); len(st) == 1 && st[0].ok {
+						tk, err = lim.AdmitStatement(ctx, st[0].Write, st[0].Table, st[0].Index)
+					}
+				case "ExecuteTransaction": // all reads or all writes (the handler refuses a mix)
+					st := call.statements()
+					items, write := make([]string, len(st)), false
+					for i, r := range st {
+						items[i], write = r.Table, write || r.ok && r.Write
+					}
+					tk, err = lim.AdmitStatements(ctx, write, items)
+				default:
+					tk, err = lim.Admit(ctx, call.Operation, call.Tables(), call.Index(), call.Request.Body)
+				}
 				if err != nil || tk == nil {
 					return nil, err
 				}
 				ctx = context.WithValue(ctx, ticketKey{}, tk)
-				if call.Operation == "BatchGetItem" || call.Operation == "BatchWriteItem" {
-					ctx = capacity.WithGate(ctx, tk)
+				switch call.Operation {
+				case "BatchGetItem", "BatchWriteItem", "BatchExecuteStatement":
+					ctx = capacity.WithGate(ctx, tk) // the engine (or partiql/exec) admits table by table
 				}
 				return ctx, nil
 			},

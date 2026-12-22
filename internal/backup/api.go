@@ -84,7 +84,10 @@ func (s *Service) CreateBackup(ctx context.Context, in *api.CreateBackupInput) (
 		if err != nil {
 			return nil, err
 		}
-		if err := s.enqueue(tr, KindBackupCopy, copyParams{Backup: id, Table: t.Name, TableID: t.ID}, segs); err != nil {
+		if b.Job, err = s.enqueueID(tr, KindBackupCopy, copyParams{Backup: id, Table: t.Name, TableID: t.ID}, segs); err != nil {
+			return nil, err
+		}
+		if err := s.writeBackup(tr, b); err != nil {
 			return nil, err
 		}
 		_, err = s.cat.MutateTx(tr, t.Name, func(_ fdb.Transaction, nt *catalog.Table) error {
@@ -459,7 +462,11 @@ func (s *Service) RestoreTableFromBackup(ctx context.Context, in *api.RestoreTab
 			return nil, err
 		}
 		p := restoreParams{Target: target, TargetID: targetID, Image: b.image(), KS: b.Source.KeySchema, Backup: b.ID}
-		return created, s.enqueue(tr, KindRestore, p, segs)
+		jobID, err := s.enqueueID(tr, KindRestore, p, segs)
+		if err != nil {
+			return nil, err
+		}
+		return created, s.trackRestore(tr, p, jobID)
 	})
 	if err != nil {
 		return nil, err
@@ -895,6 +902,9 @@ func (s *Service) RestoreTableToPointInTime(ctx context.Context, in *api.Restore
 				return nil, err
 			}
 			st.Waiting = append(st.Waiting, raw)
+			if err := s.trackRestore(tr, rp, ""); err != nil { // its job starts with the compaction's end
+				return nil, err
+			}
 		} else if err := s.startPITRRestore(tr, rp); err != nil {
 			return nil, err
 		}

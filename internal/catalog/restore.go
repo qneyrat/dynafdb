@@ -36,6 +36,9 @@ func (c *Catalog) CreateTx(tr fdb.Transaction, t *Table) (*Table, error) {
 		return nil, protocol.NewResourceInUseException(MsgTableExists)
 	}
 	nt := t.Clone()
+	if err := c.guardCreate(tr, nt); err != nil { // placement.go
+		return nil, err
+	}
 	dir, err := c.tables.Create(tr, []string{nt.ID}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("catalog: allocate prefix: %w", err)

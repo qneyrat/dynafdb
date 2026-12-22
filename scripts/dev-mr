@@ -1,0 +1,344 @@
+#!/bin/sh
+# Throwaway multi-region FoundationDB 7.4.8 cluster for the MRSC lab (P6),
+# run inside the dev container, on its own ports and data directory. It
+# never touches the shared cluster (/etc/foundationdb/fdb.cluster): every
+# fdbcli call passes -C with the lab's cluster file and processes are
+# stopped by pid file.
+#
+#   scripts/dev-mr start [-mode mr|nosat|single] [-engine memory|ssd]
+#                        [-sat-class C] [-storage-class C] [-knobs 'ARGS']
+#                        [-layout full|compact]
+#   scripts/dev-mr stop                       kill everything, remove the data
+#   scripts/dev-mr status                     processes, active DC, lag
+#   scripts/dev-mr kill-dc DC [DC...]         SIGKILL the processes of DCs (data kept)
+#   scripts/dev-mr restore-dc DC [DC...]      restart them on the same data
+#   scripts/dev-mr bounce PORT [PORT...]      SIGKILL and restart single processes (offset or port)
+#   scripts/dev-mr regions P1 P2              fileconfigure the regions with priorities P1 (dc1), P2 (dc2)
+#   scripts/dev-mr configure 'ARGS'           fdbcli configure ARGS, checked (e.g. 'usable_regions=1')
+#   scripts/dev-mr cli 'fdbcli commands'      fdbcli -C <lab cluster file> --exec
+#   scripts/dev-mr json                       status json of the lab cluster
+#   scripts/dev-mr env                        print MR_CLUSTER_FILE=...
+#
+# Topology (ports from MR_BASE, default 4720; data and logs in MR_DIR,
+# default /tmp/mrlab-fdb):
+#   region A: dc1 = +0 storage, +1 transaction, +2 stateless; dc1s = +5 transaction (satellite)
+#   region B: dc2 = +10 storage, +11 transaction, +12 stateless; dc2s = +15 transaction (satellite)
+#   dc3 = +19, coordinator only (witness, class coordinator, in no region)
+# -sat-class sets the class of the satellite processes (default transaction),
+# -storage-class the one of +0 and +10 (default storage), -knobs adds
+# fdbserver arguments to every process (e.g. '--knob_min_delay_cc_worst_fit_candidacy_seconds 1').
+# Measured (docs/multi-region.md): with satellites of class log, a failover
+# to dc2 waits 10 to 30 s for them (worst fit for cluster controller: they
+# ignore a leader outside the preferred DC until their delayed candidacy).
+# Coordinators: +2 (dc1), +12 (dc2), +19 (dc3): losing a whole region keeps
+# 2 of 3 (mode single: +2 and +19). A new database needs all three coordinators reachable (measured:
+# with +12 down, the first recovery stays in locking_coordinated_state), so
+# the dc2 stateless process starts with dc1, before the region config.
+# -layout compact (5 ports, B+0 to B+4, for a port range of five): one
+# process of class unset per DC instead of storage/transaction/stateless:
+# dc1 = +0, dc1s = +1, dc2 = +2, dc2s = +3, dc3 = +4 (coordinators +0, +2,
+# +4); -storage-class is ignored. Not the topology of the measurements in
+# docs/multi-region.md (roles share one process per DC).
+# Every process has --locality-dcid, --locality-machineid and
+# --locality-zoneid (one machine and zone per process).
+#
+# Modes: mr (default) = two regions with one satellite each, usable_regions=2,
+# dc1 priority 1, dc2 priority 0 (automatic failover). nosat = the same
+# without satellites (dc1s, dc2s not started). single = dc1 (+ witness)
+# only, no region configuration (baseline).
+# Bootstrap follows "Migrating a database to use a region configuration" of
+# the FDB configuration doc (documentation/sphinx/source/configuration.rst,
+# release-7.4): new single database in dc1, regions with dc2 at priority -1,
+# usable_regions=2, wait for the full replica, then dc2 at priority 0 (the
+# remote processes start before the region config, see below).
+#
+# Memory: each process has --memory 1GiB (resident limit), --storage-memory
+# 128MiB and --cache-memory 64MiB; the memory engine is the default.
+#
+# On the host the script re-runs itself in the dynafdb-dev container (the
+# repository is mounted on /src); inside the container it acts directly, so
+# the Go lab tests (test/multiregion) call /src/scripts/dev-mr themselves.
+set -eu
+
+if command -v container >/dev/null 2>&1; then
+  exec container exec -i dynafdb-dev env MR_BASE="${MR_BASE:-4720}" MR_DIR="${MR_DIR:-/tmp/mrlab-fdb}" /src/scripts/dev-mr "$@"
+fi
+
+B=${MR_BASE:-4720}
+D=${MR_DIR:-/tmp/mrlab-fdb}
+CF=$D/fdb.cluster
+CLI_TIMEOUT=${MR_CLI_TIMEOUT:-20}
+
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
+
+satclass() { cat "$D/satclass" 2>/dev/null || echo transaction; }
+storclass() { cat "$D/storclass" 2>/dev/null || echo storage; }
+knobs() { cat "$D/knobs" 2>/dev/null || true; }
+layout() { cat "$D/layout" 2>/dev/null || echo full; }
+
+# procs MODE: "port dc class" lines.
+procs() {
+  sc=$(satclass) st=$(storclass)
+  if [ "$(layout)" = compact ]; then
+    echo "$((B + 0)) dc1 unset"
+    echo "$((B + 4)) dc3 coordinator"
+    [ "$1" = single ] && return 0
+    [ "$1" = nosat ] || echo "$((B + 1)) dc1s $sc"
+    echo "$((B + 2)) dc2 unset"
+    [ "$1" = nosat ] || echo "$((B + 3)) dc2s $sc"
+    return 0
+  fi
+  echo "$((B + 0)) dc1 $st"
+  echo "$((B + 1)) dc1 transaction"
+  echo "$((B + 2)) dc1 stateless"
+  echo "$((B + 19)) dc3 coordinator"
+  [ "$1" = single ] && return 0
+  [ "$1" = nosat ] || echo "$((B + 5)) dc1s $sc"
+  echo "$((B + 10)) dc2 $st"
+  echo "$((B + 11)) dc2 transaction"
+  echo "$((B + 12)) dc2 stateless"
+  [ "$1" = nosat ] || echo "$((B + 15)) dc2s $sc"
+}
+
+mode() { cat "$D/mode" 2>/dev/null || echo mr; }
+engine() { cat "$D/engine" 2>/dev/null || echo memory; }
+
+cli() { fdbcli -C "$CF" --timeout "$CLI_TIMEOUT" --exec "$1"; }
+
+# cli_ok CMDS: run fdbcli until its output says the change was made (it
+# exits 0 on refused configurations), 60 s at most.
+cli_ok() {
+  i=0
+  until out=$(cli "$1" 2>&1) && echo "$out" | grep -q "Database created\|Configuration changed"; do
+    i=$((i + 1))
+    [ "$i" -gt 30 ] && { echo "dev-mr: '$1' failed: $out" >&2; exit 1; }
+    sleep 2
+  done
+}
+
+start_proc() { # port dc class
+  p=$1 dc=$2 cls=$3
+  mkdir -p "$D/data/$p" "$D/log/$p"
+  # setsid: the process outlives the container exec session that starts it.
+  setsid sh -c "echo \$\$ > '$D/pid/$p'; exec fdbserver -p 127.0.0.1:$p -C '$CF' -d '$D/data/$p' -L '$D/log/$p' \
+    --class $cls --locality-dcid $dc --locality-machineid m$p --locality-zoneid z$p \
+    --memory 1GiB --storage-memory 128MiB --cache-memory 64MiB --maxlogssize 50MiB \
+    --knob_disable_posix_kernel_aio 1 $(knobs)" >"$D/log/$p.out" 2>&1 </dev/null &
+}
+
+start_dc() { # dc...
+  m=$(mode)
+  for dc in "$@"; do
+    procs "$m" | while read -r p pdc cls; do
+      [ "$pdc" = "$dc" ] || continue
+      if [ -f "$D/pid/$p" ] && kill -0 "$(cat "$D/pid/$p")" 2>/dev/null; then continue; fi
+      start_proc "$p" "$pdc" "$cls"
+    done
+    procs "$m" | awk -v dc="$dc" '$2==dc {f=1} END {exit !f}' || { echo "dev-mr: no process in $dc (mode $m)" >&2; exit 2; }
+  done
+}
+
+kill_dc() { # dc...
+  m=$(mode)
+  for dc in "$@"; do
+    procs "$m" | while read -r p pdc cls; do
+      [ "$pdc" = "$dc" ] || continue
+      [ -f "$D/pid/$p" ] || continue
+      kill -9 "$(cat "$D/pid/$p")" 2>/dev/null || true
+      rm -f "$D/pid/$p"
+    done
+  done
+}
+
+stop_all() {
+  [ -d "$D/pid" ] || return 0
+  for f in "$D"/pid/*; do
+    [ -f "$f" ] || continue
+    kill -9 "$(cat "$f")" 2>/dev/null || true
+    rm -f "$f"
+  done
+}
+
+# regions JSON: $1 = dc1 priority, $2 = dc2 priority, $3 = mode.
+regions_json() {
+  if [ "$3" = nosat ]; then
+    cat <<EOF
+{"regions":[
+ {"datacenters":[{"id":"dc1","priority":$1}]},
+ {"datacenters":[{"id":"dc2","priority":$2}]}
+]}
+EOF
+  else
+    cat <<EOF
+{"regions":[
+ {"datacenters":[{"id":"dc1","priority":$1},{"id":"dc1s","priority":1,"satellite":1,"satellite_logs":1}],
+  "satellite_redundancy_mode":"one_satellite_single","satellite_logs":1},
+ {"datacenters":[{"id":"dc2","priority":$2},{"id":"dc2s","priority":1,"satellite":1,"satellite_logs":1}],
+  "satellite_redundancy_mode":"one_satellite_single","satellite_logs":1}
+]}
+EOF
+  fi
+}
+
+# status_py EXPR: evaluate a python expression on status json (variable s).
+status_py() {
+  fdbcli -C "$CF" --timeout "$CLI_TIMEOUT" --exec "status json" 2>/dev/null | python3 -c "
+import json,sys
+try:
+    s=json.load(sys.stdin)
+except Exception:
+    print('no-status'); sys.exit(0)
+c=s.get('cluster',{})
+print($1)"
+}
+
+wait_for() { # description seconds python-condition-on-c
+  i=0
+  while :; do
+    r=$(status_py "bool($3)" || true)
+    [ "$r" = True ] && return 0
+    i=$((i + 1))
+    if [ "$i" -gt "$2" ]; then echo "dev-mr: timeout waiting for $1" >&2; return 1; fi
+    sleep 1
+  done
+}
+
+summary() {
+  status_py "'available=%s active_dc=%s mode=%s usable_regions=%s data=%s dc_lag=%s' % (s.get('client',{}).get('database_status',{}).get('available'), c.get('active_primary_dc'), '$(mode)', c.get('configuration',{}).get('usable_regions'), c.get('data',{}).get('state',{}).get('name'), c.get('datacenter_lag'))"
+}
+
+cmd=${1:-}
+[ -n "$cmd" ] && shift
+case $cmd in
+  start)
+    m=mr e=memory sc=transaction st=storage kn= lay=full
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -mode) m=$2; shift 2 ;;
+        -engine) e=$2; shift 2 ;;
+        -sat-class) sc=$2; shift 2 ;;
+        -storage-class) st=$2; shift 2 ;;
+        -knobs) kn=$2; shift 2 ;;
+        -layout) lay=$2; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    case $m in mr|nosat|single) ;; *) usage ;; esac
+    case $lay in full|compact) ;; *) usage ;; esac
+    case $e in memory|ssd) ;; *) usage ;; esac
+    stop_all
+    rm -rf "$D"
+    mkdir -p "$D/pid" "$D/data" "$D/log"
+    echo "$m" >"$D/mode"
+    echo "$e" >"$D/engine"
+    echo "$sc" >"$D/satclass"
+    echo "$st" >"$D/storclass"
+    echo "$kn" >"$D/knobs"
+    echo "$lay" >"$D/layout"
+    c1=$((B + 2)) c2=$((B + 12)) c3=$((B + 19))
+    [ "$lay" = compact ] && c1=$B c2=$((B + 2)) c3=$((B + 4))
+    coords="127.0.0.1:$c1,127.0.0.1:$c2,127.0.0.1:$c3"
+    # single: no dc2 process at all, so two coordinators (dc1, dc3).
+    [ "$m" = single ] && coords="127.0.0.1:$c1,127.0.0.1:$c3"
+    echo "mrlab:mrlab$(date +%s)@$coords" >"$CF"
+    start_dc dc1 dc3
+    if [ "$m" != single ]; then
+      if [ "$lay" = compact ]; then start_proc $c2 dc2 unset; else start_proc $c2 dc2 stateless; fi
+    fi
+    [ "$m" = mr ] && start_dc dc1s
+    t0=$(date +%s)
+    # The processes need a few seconds to register with the cluster
+    # controller ("Not enough processes exist to support the specified
+    # configuration" until then).
+    cli_ok "configure new single $e logs=1 commit_proxies=1 grv_proxies=1 resolvers=1"
+    wait_for "database available" 60 "s.get('client',{}).get('database_status',{}).get('available')"
+    if [ "$m" != single ]; then
+      # The doc adds the remote processes after the region config; fdbcli
+      # 7.4.8 refuses that config ("Not enough processes exist to support
+      # the specified configuration", exit code 0) until the processes of
+      # the priority -1 region are there too. The database is empty, so
+      # nothing has to move twice.
+      start_dc dc2
+      [ "$m" = mr ] && start_dc dc2s
+      regions_json 1 -1 "$m" >"$D/regions-1.json"
+      cli_ok "fileconfigure $D/regions-1.json"
+      # remote_logs and log_routers are not in fdbcli's configure syntax:
+      # they go through fileconfigure (keys of status json configuration).
+      echo '{"remote_logs":1,"log_routers":1}' >"$D/remote.json"
+      cli_ok "fileconfigure $D/remote.json"
+      n2=3
+      [ "$lay" = compact ] && n2=1
+      wait_for "dc2 processes" 60 "sum(1 for p in c.get('processes',{}).values() if p.get('locality',{}).get('dcid')=='dc2')>=$n2"
+      # "all regions with priority >= 0 must be fully replicated": wait for
+      # healthy data in dc1 first.
+      wait_for "healthy data in dc1" 120 "c.get('data',{}).get('state',{}).get('name')=='healthy'"
+      cli_ok "configure usable_regions=2"
+      wait_for "remote replica" 120 "c.get('configuration',{}).get('usable_regions')==2 and c.get('data',{}).get('state',{}).get('name')=='healthy' and c.get('data',{}).get('moving_data',{}).get('in_flight_bytes',1)==0 and c.get('data',{}).get('moving_data',{}).get('in_queue_bytes',1)==0"
+      regions_json 1 0 "$m" >"$D/regions.json"
+      cli_ok "fileconfigure $D/regions.json"
+      wait_for "available after priority change" 60 "s.get('client',{}).get('database_status',{}).get('available') and c.get('active_primary_dc')=='dc1'"
+    fi
+    echo "dev-mr: started (mode $m, layout $lay, engine $e, satellites $sc, storage $st${kn:+, knobs $kn}) in $(($(date +%s) - t0)) s; MR_CLUSTER_FILE=$CF"
+    summary
+    ;;
+  stop)
+    stop_all
+    rm -rf "$D"
+    echo "dev-mr: stopped, $D removed"
+    ;;
+  status)
+    m=$(mode)
+    procs "$m" | while read -r p dc cls; do
+      st=down
+      if [ -f "$D/pid/$p" ] && kill -0 "$(cat "$D/pid/$p")" 2>/dev/null; then st="up pid $(cat "$D/pid/$p")"; fi
+      echo "127.0.0.1:$p $dc $cls $st"
+    done
+    summary
+    ;;
+  kill-dc)
+    [ $# -gt 0 ] || usage
+    kill_dc "$@"
+    echo "dev-mr: killed $*"
+    ;;
+  restore-dc)
+    [ $# -gt 0 ] || usage
+    start_dc "$@"
+    echo "dev-mr: restarted $*"
+    ;;
+  bounce)
+    [ $# -gt 0 ] || usage
+    m=$(mode)
+    for p in "$@"; do
+      [ "$p" -lt 100 ] && p=$((B + p))
+      line=$(procs "$m" | awk -v p="$p" '$1==p')
+      [ -n "$line" ] || { echo "dev-mr: no process on port $p" >&2; exit 2; }
+      [ -f "$D/pid/$p" ] && kill -9 "$(cat "$D/pid/$p")" 2>/dev/null || true
+      rm -f "$D/pid/$p"
+      # shellcheck disable=SC2086
+      start_proc $line
+    done
+    echo "dev-mr: bounced $*"
+    ;;
+  regions)
+    [ $# -eq 2 ] || usage
+    regions_json "$1" "$2" "$(mode)" >"$D/regions-$1-$2.json"
+    cli_ok "fileconfigure $D/regions-$1-$2.json"
+    echo "dev-mr: regions dc1=$1 dc2=$2"
+    ;;
+  configure)
+    [ $# -eq 1 ] || usage
+    cli_ok "configure $1"
+    echo "dev-mr: configure $1"
+    ;;
+  cli)
+    [ $# -eq 1 ] || usage
+    cli "$1"
+    ;;
+  json)
+    fdbcli -C "$CF" --timeout "$CLI_TIMEOUT" --exec "status json"
+    ;;
+  env)
+    echo "MR_CLUSTER_FILE=$CF"
+    ;;
+  *) usage ;;
+esac

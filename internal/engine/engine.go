@@ -19,6 +19,10 @@ type Engine struct {
 	Catalog *catalog.Catalog
 	// Now is the clock (default time.Now).
 	Now func() time.Time
+	// MarkerGCNow, optional, is the marker GC's clock (default time.Now;
+	// markers carry wall-clock times, whatever Now says): tests age markers
+	// with it.
+	MarkerGCNow func() time.Time
 
 	hooks []MutationHook
 }

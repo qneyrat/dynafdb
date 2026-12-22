@@ -12,6 +12,7 @@ import (
 
 	"github.com/qneyrat/dynafdb/internal/capacity"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
+	"github.com/qneyrat/dynafdb/internal/partiql"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/sigv4"
 )
@@ -58,14 +59,21 @@ type Call struct {
 // Tables returns the names of the tables the request names, sorted and
 // without duplicates: TableName, the keys of RequestItems (BatchGetItem,
 // BatchWriteItem), the TableName of every TransactItems member, the table
-// of ResourceArn (tags) or StreamArn (DynamoDB Streams). A table given as
-// an ARN is reduced to its name. Extracted leniently from the raw body: a
-// malformed request gives what could be read (the handler reports the
-// error). Computed once, on first use.
+// of ResourceArn (tags) or StreamArn (DynamoDB Streams), the table of every
+// PartiQL statement (Statement, Statements, TransactStatements; one that
+// does not parse names none). A table given as an ARN is reduced to its
+// name. Extracted leniently from the raw body: a malformed request gives
+// what could be read (the handler reports the error). Computed once, on
+// first use.
 func (c *Call) Tables() []string { c.parse(); return c.refs.tables }
 
-// Index returns the IndexName of a Query or Scan ("" otherwise).
+// Index returns the IndexName of a Query or Scan, or the index of an
+// ExecuteStatement SELECT on "table"."index" ("" otherwise).
 func (c *Call) Index() string { c.parse(); return c.refs.index }
+
+// statements returns, for a PartiQL request, one Ref per statement in
+// order (ok false for a statement that does not parse or names no table).
+func (c *Call) statements() []stmtRef { c.parse(); return c.refs.stmts }
 
 // Duration is End - Start (zero before the After hooks).
 func (c *Call) Duration() time.Duration {
@@ -249,6 +257,12 @@ func (c *Call) setErr(pe *protocol.Error) {
 type tableRefs struct {
 	tables []string
 	index  string
+	stmts  []stmtRef // PartiQL requests
+}
+
+type stmtRef struct {
+	partiql.Ref
+	ok bool
 }
 
 // extractTables reads the table names of a request body without failing.
@@ -304,6 +318,34 @@ func extractTables(body []byte) tableRefs {
 	}
 	if raw, ok := top["IndexName"]; ok {
 		r.index = str(raw)
+	}
+	// PartiQL: ExecuteStatement's Statement, the Statement of each member
+	// of BatchExecuteStatement (Statements) and ExecuteTransaction
+	// (TransactStatements).
+	statement := func(raw json.RawMessage) {
+		var ref stmtRef
+		ref.Ref, ref.ok = partiql.StatementRef(str(raw))
+		if ref.ok {
+			ref.Table = tableFromName(ref.Table)
+			add(ref.Table)
+		}
+		r.stmts = append(r.stmts, ref)
+	}
+	if raw, ok := top["Statement"]; ok {
+		statement(raw)
+		if len(r.stmts) == 1 && r.stmts[0].ok {
+			r.index = r.stmts[0].Index
+		}
+	}
+	for _, k := range []string{"Statements", "TransactStatements"} {
+		if raw, ok := top[k]; ok {
+			var members []map[string]json.RawMessage
+			if json.Unmarshal(raw, &members) == nil {
+				for _, m := range members {
+					statement(m["Statement"])
+				}
+			}
+		}
 	}
 	for name := range seen {
 		r.tables = append(r.tables, name)

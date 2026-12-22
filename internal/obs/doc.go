@@ -122,4 +122,8 @@
 // remote, error, access key), the same line at error level for 5xx, and
 // "internal error" at error level with the cause (err) for every 500.
 // cmd/dynafdb's -log-format json switches the handler to slog's JSON.
+//
+// Several cells in one process (cmd/dynafdb -cells): one Obs per cell on a
+// shared registry (Config.Registry), each series labeled cell=<name>
+// (Config.ConstLabels); the router's own Obs carries cell="".
 package obs

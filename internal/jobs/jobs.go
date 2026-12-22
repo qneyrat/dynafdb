@@ -247,6 +247,10 @@ func (q *Queue) readTask(tr fdb.ReadTransaction, j *Job, i int) (*Task, error) {
 	return t, nil
 }
 
+// JobTx reads a job in tr (nil when unknown): a reader that acts on the
+// job's status conflicts with a concurrent Retry or Abort.
+func (q *Queue) JobTx(tr fdb.ReadTransaction, id string) (*Job, error) { return q.readJob(tr, id) }
+
 // Get returns a job (nil when unknown).
 func (q *Queue) Get(ctx context.Context, id string) (*Job, error) {
 	return fdbx.Read(ctx, q.db, func(tr fdb.ReadTransaction) (*Job, error) { return q.readJob(tr, id) })

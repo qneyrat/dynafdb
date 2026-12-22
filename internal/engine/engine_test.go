@@ -362,6 +362,11 @@ func TestMarkerGC(t *testing.T) {
 		tb, _ := cat.Get(ctx, name)
 		if _, err := fdbx.Run(ctx, e.DB, func(tr fdb.Transaction) (struct{}, error) {
 			tr.Set(fdb.Key(keys.MarkerKey(tb.Prefix, []byte("old-request"))), fdbx.MarkerValue(time.Now().Add(-time.Hour), []byte("{}")))
+			// An expired time-ordered marker (MarkerID) in two pieces:
+			// cleared by one ClearRange, not by the scan.
+			old := keys.MarkerKey(tb.Prefix, []byte(engine.MarkerID(time.Now().Add(-engine.MarkerTTL-time.Minute))))
+			tr.Set(fdb.Key(old), fdbx.MarkerValue(time.Now(), []byte("{}")))
+			tr.Set(fdb.Key(keys.AppendUint(append([]byte(nil), old...), 1)), []byte("piece"))
 			return struct{}{}, nil
 		}); err != nil {
 			t.Fatal(err)
@@ -383,8 +388,8 @@ func TestMarkerGC(t *testing.T) {
 		}
 		return n
 	}
-	if n := count(); n != 4 {
-		t.Fatalf("%d markers before GC", n)
+	if n := count(); n != 8 {
+		t.Fatalf("%d marker keys before GC", n)
 	}
 	q, err := jobs.NewQueue(ctx, e.DB)
 	if err != nil {
@@ -464,6 +469,7 @@ func TestLargeResponseMarker(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	e.MarkerGCNow = func() time.Time { return time.Now().Add(time.Hour) } // time-ordered IDs (MarkerID) age with the clock
 	q, _ := jobs.NewQueue(ctx, e.DB)
 	reg := jobs.NewRegistry()
 	reg.Register(engine.KindMarkerGC, e.MarkerGCHandler())

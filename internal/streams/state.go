@@ -1,6 +1,7 @@
 package streams
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -80,6 +81,35 @@ type Gen struct {
 	// disabled or generation replaced).
 	Closed   bool      `json:"closed,omitempty"`
 	ClosedAt time.Time `json:"closedAt,omitzero"`
+	// SeqOffset is added to the commit version of the versionstamps of the
+	// generation's records and boundaries to make their sequence numbers
+	// (0 but for a generation opened by a move to another cell, whose
+	// cluster's versions may be lower than the source's: migrate.go).
+	SeqOffset uint64 `json:"seqOffset,omitempty"`
+}
+
+// expose returns the versionstamp a sequence number shows for vs, stored
+// in generation g.
+func (g *Gen) expose(vs keys.Versionstamp) keys.Versionstamp {
+	if g == nil || g.SeqOffset == 0 {
+		return vs
+	}
+	binary.BigEndian.PutUint64(vs[:8], binary.BigEndian.Uint64(vs[:8])+g.SeqOffset)
+	return vs
+}
+
+// stored is the inverse of expose: the stored versionstamp of a sequence
+// number of generation g (false when it is below the offset).
+func (g *Gen) stored(vs keys.Versionstamp) (keys.Versionstamp, bool) {
+	if g == nil || g.SeqOffset == 0 {
+		return vs, true
+	}
+	v := binary.BigEndian.Uint64(vs[:8])
+	if v < g.SeqOffset {
+		return vs, false
+	}
+	binary.BigEndian.PutUint64(vs[:8], v-g.SeqOffset)
+	return vs, true
 }
 
 // Enabled reports whether the stream receives records.

@@ -75,7 +75,8 @@
 // parent is shard j % N of the closed generation, which is the only shard
 // that held its keys (Hash32 % 2N % N = Hash32 % N). A consumer that reads
 // a parent to its end before its children (KCL) sees every item's changes
-// in order (TestKCLLineage). Disabling the stream closes its open
+// in order (TestKCLLineage; with a real KCL 1.x consumer and splits
+// during the read: test/streams/soak.sh). Disabling the stream closes its open
 // generation; enabling creates a new stream: new label (bumped by a
 // millisecond if needed so that each StreamArn is new), new generation.
 //
@@ -167,4 +168,26 @@
 //   - Record times come from each API process's clock; the purge bisection
 //     assumes they grow with the commit order (clock skew far below the
 //     retention).
+//
+// # Several cells (package placement)
+//
+// WithStartElsewhere (placement.go): a ListStreams whose
+// ExclusiveStartStreamArn may be held by another cell lists after that
+// position (table name, label) instead of answering an empty page, and
+// tells through a StartProbe whether this cell holds the start stream.
+//
+// # Moving a table between cells (package migrate)
+//
+// migrate.go: the records and boundaries are copied with their keys, the
+// generation open at the fence is closed with the fence's versionstamp
+// and a child generation opened (MoveInTx). Gen.SeqOffset (0 except for a
+// generation opened by a move) is added to the commit version of a
+// generation's sequence numbers (DescribeStream, GetRecords, eventID) and
+// subtracted from those given to GetShardIterator, so that sequence
+// numbers keep growing along the lineage although the target cluster's
+// versions may be lower. AcceptKeyTx makes a cell accept the iterators
+// signed by the cell a table came from (decodeForeign, tried only when the
+// cell's own key fails). LATEST on a closed shard starts after the
+// shard's end boundary (the same as the read version in one cell; a
+// copied generation holds another cluster's versionstamps).
 package streams

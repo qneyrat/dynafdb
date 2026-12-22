@@ -1,0 +1,84 @@
+#!/bin/sh
+# Two dynafdb regions of one global tables group, in the dev container
+# (P6, package globaltables): us-east-1 and us-west-2, each with its own
+# cell on the shared cluster, sharing the multi-region cell of a lab
+# cluster (scripts/dev-mr) with the witness us-east-2.
+#
+#   scripts/dev-gt start [extra dynafdb flags...]   build and start both
+#   scripts/dev-gt stop                             stop both
+#   scripts/dev-gt logs east|west                   follow a log
+#   scripts/dev-gt urls                             print the endpoints
+#
+# Environment (defaults in brackets):
+#   GT_BASE        HTTP port of us-east-1, us-west-2 gets +1 [8250]; admin = port + 1000
+#   GT_PREFIX      cell prefix: <prefix>-use1, <prefix>-usw2, <prefix>-mr [p6gt]
+#   GT_MR_CLUSTER  cluster file of the multi-region lab cluster [/tmp/mrlab-fdb/fdb.cluster]
+#                  (dev-mr env prints it; run dev-mr with MR_BASE/MR_DIR of your own)
+#   GT_AUTH        -auth of both [signed]
+#   GT_BUDGET      -fdb-retry-budget [60s: longer than a failover, docs/multi-region.md]
+# The datacenter IDs are those of dev-mr: dc1 for us-east-1, dc2 for us-west-2.
+# Logs: /tmp/dynafdb-gt-<port>.log in the container.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+c=dynafdb-dev
+base=${GT_BASE:-8250}
+prefix=${GT_PREFIX:-p6gt}
+mr=${GT_MR_CLUSTER:-/tmp/mrlab-fdb/fdb.cluster}
+auth=${GT_AUTH:-signed}
+budget=${GT_BUDGET:-60s}
+bin=/tmp/dynafdb-gt-$base
+secret=/tmp/dynafdb-gt-$base.secret
+east=$base
+west=$((base + 1))
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+
+ip() { container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}'; }
+
+stop() {
+  for p in $east $west; do
+    container exec "$c" sh -c "pkill -f '^$bin -listen 0.0.0.0:$p ' || true; while pgrep -f '^$bin -listen 0.0.0.0:$p ' >/dev/null; do sleep 0.2; done"
+  done
+}
+
+run() { # port region cell dc peer-region peer-port
+  container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$1 -admin-listen 0.0.0.0:$(($1 + 1000)) -region $2 -cell $3 -auth $auth -throttle=off \
+    -fdb-retry-budget $budget -peer-regions $5=http://127.0.0.1:$6 -region-secret-file $secret \
+    -mrsc-cell $prefix-mr=$mr -mrsc-witness us-east-2 -fdb-datacenter-id $4 $EXTRA >/tmp/dynafdb-gt-$1.log 2>&1" >/dev/null
+}
+
+wait_up() { # port
+  i=0
+  until curl -fs -o /dev/null "http://$(ip):$1/"; do
+    i=$((i + 1))
+    if [ "$i" -gt 100 ]; then
+      echo "dynafdb on $1 did not start; log:" >&2
+      container exec "$c" cat "/tmp/dynafdb-gt-$1.log" >&2
+      exit 1
+    fi
+    sleep 0.2
+  done
+}
+
+case $cmd in
+  start)
+    EXTRA="$*"
+    stop
+    (cd "$root" && scripts/dgo build -o "$bin" ./cmd/dynafdb)
+    container exec "$c" sh -c "test -f $secret || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $secret"
+    container exec "$c" test -f "$mr" || { echo "no cluster file $mr (scripts/dev-mr start, then GT_MR_CLUSTER)" >&2; exit 1; }
+    run $east us-east-1 "$prefix-use1" dc1 us-west-2 $west
+    run $west us-west-2 "$prefix-usw2" dc2 us-east-1 $east
+    wait_up $east
+    wait_up $west
+    echo "us-east-1 http://$(ip):$east  us-west-2 http://$(ip):$west  (multi-region cell $prefix-mr on $mr)"
+    ;;
+  stop) stop; echo "stopped" ;;
+  logs)
+    p=$east
+    [ "${1:-east}" = west ] && p=$west
+    exec container exec "$c" tail -f "/tmp/dynafdb-gt-$p.log"
+    ;;
+  urls) echo "http://$(ip):$east http://$(ip):$west" ;;
+  *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2 ;;
+esac

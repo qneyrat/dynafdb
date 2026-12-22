@@ -1,0 +1,102 @@
+#!/bin/sh
+# Three regions of one MREC global tables group in the dev container (P6,
+# package mrec): us-east-1, eu-west-1 and ap-northeast-1, each its own
+# single-process FoundationDB cluster (scripts/dev-fdb-solo, memory
+# engine ssd by default, bounded memory) and its own dynafdb, peers of
+# each other.
+#
+#   scripts/dev-mrec fdb-start      start the three clusters (data wiped)
+#   scripts/dev-mrec fdb-stop       stop them, remove their directories
+#   scripts/dev-mrec env            MREC_TEST_CLUSTERS=... for the Go tests (internal/mrec)
+#   scripts/dev-mrec start [flags]  build dynafdb and start the three regions (extra dynafdb flags)
+#   scripts/dev-mrec stop           stop the three dynafdb
+#   scripts/dev-mrec kill N         kill -9 the dynafdb of region N (0, 1, 2), restart with start-one N
+#   scripts/dev-mrec start-one N    (re)start the dynafdb of region N
+#   scripts/dev-mrec logs N         follow the log of region N
+#   scripts/dev-mrec urls           print the three endpoints (host view)
+#
+# Environment (defaults in brackets):
+#   MREC_FDB_BASE  fdbserver port of region 0, then +1, +2 [4770]
+#   MREC_FDB_DIR   parent of the cluster directories r0 r1 r2 [/tmp/mrec-fdb]
+#   MREC_BASE      HTTP port of region 0, then +1, +2 [8260]; admin = port + 1000
+#   MREC_PREFIX    cell prefix: <prefix>-use1, -euw1, -apne1 [p6mrec]
+#   MREC_AUTH      -auth [signed]
+#   MREC_MEMORY    fdbserver --memory [1GiB] (cache 64MiB, storage memory 128MiB)
+#   MREC_ENGINE    ssd or memory [ssd: the memory engine of 128MiB fills up
+#                  under the audit records and ratekeeper then throttles]
+# Secret: /tmp/dynafdb-mrec-<base>.secret in the container (verification
+# tools read it: test/mrec). Logs: /tmp/dynafdb-mrec-<port>.log.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+c=dynafdb-dev
+fbase=${MREC_FDB_BASE:-4770}
+fdir=${MREC_FDB_DIR:-/tmp/mrec-fdb}
+base=${MREC_BASE:-8260}
+prefix=${MREC_PREFIX:-p6mrec}
+auth=${MREC_AUTH:-signed}
+mem=${MREC_MEMORY:-1GiB}
+engine=${MREC_ENGINE:-ssd}
+bin=/tmp/dynafdb-mrec-$base
+secret=/tmp/dynafdb-mrec-$base.secret
+regions="us-east-1 eu-west-1 ap-northeast-1"
+cells="use1 euw1 apne1"
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+
+nth() { echo "$2" | awk -v n="$1" '{print $(n + 1)}'; }
+ip() { container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}'; }
+
+solo() { # N cmd [args]
+  n=$1
+  shift
+  SOLO_PORT=$((fbase + n)) SOLO_DIR=$fdir/r$n SOLO_MEMORY=$mem SOLO_STORAGE_MEMORY=128MiB SOLO_CACHE=64MiB "$root/scripts/dev-fdb-solo" "$@"
+}
+
+stop_one() { # N
+  p=$((base + $1))
+  container exec "$c" sh -c "pkill -9 -f '^$bin -listen 0.0.0.0:$p ' || true; while pgrep -f '^$bin -listen 0.0.0.0:$p ' >/dev/null; do sleep 0.2; done"
+}
+
+start_one() { # N
+  n=$1
+  p=$((base + n))
+  r=$(nth "$n" "$regions")
+  peers=""
+  for m in 0 1 2; do
+    [ "$m" = "$n" ] && continue
+    peers="$peers${peers:+,}$(nth "$m" "$regions")=http://127.0.0.1:$((base + m))"
+  done
+  container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$p -admin-listen 0.0.0.0:$((p + 1000)) -region $r -cell $prefix-$(nth "$n" "$cells") \
+    -cluster-file $fdir/r$n/fdb.cluster -auth $auth -throttle=off -peer-regions $peers -region-secret-file $secret $EXTRA >>/tmp/dynafdb-mrec-$p.log 2>&1" >/dev/null
+  i=0
+  until curl -fs -o /dev/null "http://$(ip):$p/"; do
+    i=$((i + 1))
+    if [ "$i" -gt 100 ]; then
+      echo "dynafdb on $p did not start; log:" >&2
+      container exec "$c" tail -20 "/tmp/dynafdb-mrec-$p.log" >&2
+      exit 1
+    fi
+    sleep 0.2
+  done
+}
+
+case $cmd in
+  fdb-start) for n in 0 1 2; do solo "$n" start -engine "$engine"; done ;;
+  fdb-stop) for n in 0 1 2; do solo "$n" stop; done; container exec "$c" rm -rf "$fdir" ;;
+  env) echo "MREC_TEST_CLUSTERS=$fdir/r0/fdb.cluster,$fdir/r1/fdb.cluster,$fdir/r2/fdb.cluster" ;;
+  start)
+    EXTRA="$*"
+    for n in 0 1 2; do stop_one "$n"; done
+    (cd "$root" && scripts/dgo build -o "$bin" ./cmd/dynafdb)
+    container exec "$c" sh -c "test -f $secret || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $secret"
+    for n in 0 1 2; do container exec "$c" test -f "$fdir/r$n/fdb.cluster" || { echo "no cluster $fdir/r$n (scripts/dev-mrec fdb-start)" >&2; exit 1; }; done
+    for n in 0 1 2; do container exec "$c" sh -c "rm -f /tmp/dynafdb-mrec-$((base + n)).log"; start_one "$n"; done
+    echo "us-east-1 http://$(ip):$base  eu-west-1 http://$(ip):$((base + 1))  ap-northeast-1 http://$(ip):$((base + 2))"
+    ;;
+  start-one) EXTRA="${MREC_EXTRA:-}"; start_one "$1" ;;
+  kill) stop_one "$1" ;;
+  stop) for n in 0 1 2; do stop_one "$n"; done; echo stopped ;;
+  logs) exec container exec "$c" tail -f "/tmp/dynafdb-mrec-$((base + ${1:-0})).log" ;;
+  urls) echo "http://$(ip):$base http://$(ip):$((base + 1)) http://$(ip):$((base + 2))" ;;
+  *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2 ;;
+esac

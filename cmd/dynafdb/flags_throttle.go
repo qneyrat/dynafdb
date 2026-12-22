@@ -24,7 +24,7 @@ var (
 )
 
 func init() {
-	flag.Var(&throttleMode, "throttle", "RCU/WCU throttling of provisioned and on-demand tables: `on|off`")
+	flag.Var(&throttleMode, "throttle", "RCU/WCU throttling `mode` of provisioned and on-demand tables: on or off")
 	flag.DurationVar(&throttleBurst, "throttle-burst", throttleBurst, "unused capacity kept by each throttling bucket (DynamoDB: 300 s)")
 	flag.DurationVar(&throttleHeartbeat, "throttle-heartbeat", throttleHeartbeat, "period of the API pod heartbeat that shares throughput between pods")
 }

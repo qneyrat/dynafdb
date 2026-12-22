@@ -29,6 +29,12 @@
 //     same name rule, follows DynamoDB's leniencies and returns the
 //     SerializationException or ValidationException to send.
 //   - Timestamp, the date type of the protocol, and Ptr.
+//   - Global tables helpers (globaltables.go): the GlobalTableVersion
+//     values, the aws:rep:* attribute names of version 2017.11.29, the
+//     model's bounds on the replica and witness lists, Actions and Region on
+//     the "exactly one action" unions (ReplicationGroupUpdate, ReplicaUpdate,
+//     GlobalTableWitnessGroupUpdate) and GlobalTableARN. The wire structs are
+//     all generated; semantics are in docs/global-tables.md.
 //
 // Field names, JSON names, types and enumeration values come from the
 // aws-sdk-go-v2 models (service/dynamodb v1.76.2 and service/dynamodbstreams

@@ -24,6 +24,7 @@ import (
 //	('l', tableID, shard, vs, chunk)        journal record (chunked), vs = commit versionstamp
 //	('i', imageID) + raw                    image: an item space laid out like a table's (keys.ItemKey after the image prefix)
 //	('n', imageID, 'c'|'b')                 image item count and bytes (atomic adds)
+//	('r', targetTableID)                    restore in progress (restoreState, JSON): its job, for the failure path
 //
 // Nothing lives in the table's own key space: DeleteTable (one ClearRange
 // of the table prefix) leaves backups, the journal and PITR state alone.
@@ -54,6 +55,9 @@ func (l layout) logShard(tableID string, shard int) subspace.Subspace {
 	return l.sub.Sub("l", tableID, int64(shard))
 }
 func (l layout) logTable(tableID string) subspace.Subspace { return l.sub.Sub("l", tableID) }
+func (l layout) restoreKey(targetID string) fdb.Key {
+	return l.sub.Pack(tuple.Tuple{"r", targetID})
+}
 
 // imagePrefix is the raw prefix of an image: an item space laid out like a
 // table's after it (keys.ItemKey(imagePrefix, ...)).

@@ -16,6 +16,12 @@ import (
 // case with "ours" is compared with that response instead: where we answer
 // as the real service (ExtendDB suite's measurements), not as Local.
 func TestPartiQLOracle(t *testing.T) {
+	replayPartiQLOracle(t, newEnv(t, server.AuthNone).url)
+}
+
+// replayPartiQLOracle replays the goldens against the server at url.
+func replayPartiQLOracle(t *testing.T, url string) {
+	t.Helper()
 	raw, err := os.ReadFile("../partiql/testdata/oracle.json")
 	if err != nil {
 		t.Fatal(err)
@@ -38,15 +44,14 @@ func TestPartiQLOracle(t *testing.T) {
 	if err := json.Unmarshal(raw, &o); err != nil {
 		t.Fatal(err)
 	}
-	e := newEnv(t, server.AuthNone)
 	for _, s := range o.Setup {
-		if st, out := post(t, e.url, s.Op, s.Body); st != 200 {
+		if st, out := post(t, url, s.Op, s.Body); st != 200 {
 			t.Fatalf("%s: %d %v", s.Op, st, out)
 		}
 	}
 	compared := 0
 	for i, c := range o.Cases {
-		st, out := post(t, e.url, c.Op, c.Body)
+		st, out := post(t, url, c.Op, c.Body)
 		if c.Quirk != nil {
 			continue
 		}

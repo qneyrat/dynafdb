@@ -1,0 +1,108 @@
+#!/bin/sh
+# Throwaway one-process FoundationDB 7.4.8 cluster inside the dev container,
+# on its own port, data directory and cluster file: a second cluster for
+# tests of several cells (package placement, P6). It never touches the
+# shared cluster (/etc/foundationdb/fdb.cluster): fdbcli always gets -C
+# with this cluster's file and the process is stopped by pid file.
+#
+#   scripts/dev-fdb-solo start [-engine memory|ssd]   start (or restart, data wiped)
+#   scripts/dev-fdb-solo stop                         kill it, remove its directory
+#   scripts/dev-fdb-solo status                       up/down and availability
+#   scripts/dev-fdb-solo env                          print SOLO_CLUSTER_FILE=...
+#   scripts/dev-fdb-solo cli 'fdbcli commands'        fdbcli -C <cluster file> --exec
+#
+# SOLO_PORT (default 4700) is the fdbserver port; SOLO_DIR (default
+# /tmp/solo-fdb-<port>) holds the cluster file (fdb.cluster), data, logs
+# and pid. Several clusters can run at once with distinct ports and
+# directories. Memory is bounded: --memory 1GiB, --storage-memory 256MiB,
+# --cache-memory 64MiB (SOLO_MEMORY, SOLO_STORAGE_MEMORY, SOLO_CACHE
+# override them; SOLO_ARGS adds fdbserver arguments, such as ratekeeper
+# knobs that bound the queues of a heavily written ssd cluster:
+# SOLO_ARGS='--knob_target_bytes_per_storage_server=300000000 ...'); the
+# memory engine is the default (configure new single memory).
+#
+# On the host the script re-runs itself in the dynafdb-dev container (the
+# repository is mounted on /src); inside the container it acts directly.
+set -eu
+
+if command -v container >/dev/null 2>&1; then
+  exec container exec -i dynafdb-dev env SOLO_PORT="${SOLO_PORT:-4700}" SOLO_DIR="${SOLO_DIR:-}" \
+    SOLO_MEMORY="${SOLO_MEMORY:-1GiB}" SOLO_STORAGE_MEMORY="${SOLO_STORAGE_MEMORY:-256MiB}" SOLO_CACHE="${SOLO_CACHE:-64MiB}" SOLO_ARGS="${SOLO_ARGS:-}" \
+    /src/scripts/dev-fdb-solo "$@"
+fi
+
+P=${SOLO_PORT:-4700}
+D=${SOLO_DIR:-}
+[ -n "$D" ] || D=/tmp/solo-fdb-$P
+CF=$D/fdb.cluster
+
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+cli() { fdbcli -C "$CF" --timeout 20 --exec "$1"; }
+
+running() { [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; }
+
+stop_proc() {
+  if [ -f "$D/pid" ]; then
+    kill -9 "$(cat "$D/pid")" 2>/dev/null || true
+    rm -f "$D/pid"
+  fi
+}
+
+available() {
+  cli "status json" 2>/dev/null | python3 -c "
+import json,sys
+try:
+    s=json.load(sys.stdin)
+except Exception:
+    print(False); sys.exit(0)
+print(bool(s.get('client',{}).get('database_status',{}).get('available')))"
+}
+
+cmd=${1:-}
+[ -n "$cmd" ] && shift
+case $cmd in
+  start)
+    e=memory
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -engine) e=$2; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    case $e in memory|ssd) ;; *) usage ;; esac
+    stop_proc
+    rm -rf "$D"
+    mkdir -p "$D/data" "$D/log"
+    echo "solo$P:solo$(date +%s)@127.0.0.1:$P" >"$CF"
+    t0=$(date +%s)
+    # setsid: the process outlives the container exec session that starts it.
+    setsid sh -c "echo \$\$ > '$D/pid'; exec fdbserver -p 127.0.0.1:$P -C '$CF' -d '$D/data' -L '$D/log' \
+      --memory ${SOLO_MEMORY:-1GiB} --storage-memory ${SOLO_STORAGE_MEMORY:-256MiB} --cache-memory ${SOLO_CACHE:-64MiB} --maxlogssize 50MiB ${SOLO_ARGS:-} \
+      --knob_disable_posix_kernel_aio 1" >"$D/log/out" 2>&1 </dev/null &
+    cli "configure new single $e" >/dev/null
+    i=0
+    until [ "$(available)" = True ]; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then echo "dev-fdb-solo: not available after 60 s" >&2; exit 1; fi
+      sleep 1
+    done
+    echo "dev-fdb-solo: started on 127.0.0.1:$P (engine $e) in $(($(date +%s) - t0)) s; SOLO_CLUSTER_FILE=$CF"
+    ;;
+  stop)
+    stop_proc
+    rm -rf "$D"
+    echo "dev-fdb-solo: stopped, $D removed"
+    ;;
+  status)
+    if running; then echo "up pid $(cat "$D/pid") available=$(available)"; else echo down; fi
+    ;;
+  env)
+    echo "SOLO_CLUSTER_FILE=$CF"
+    ;;
+  cli)
+    [ $# -eq 1 ] || usage
+    cli "$1"
+    ;;
+  *) usage ;;
+esac

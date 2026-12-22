@@ -117,7 +117,17 @@
 // these operations; amounts follow Query, GetItem and the transactions; not
 // verified). ExecuteTransaction tokens share the txn directory with
 // TransactWriteItems (one namespace). The interceptor's Call.Tables() reads
-// table names from body members, so it does not see the tables named in
-// statements: the throttling pre-check and per-table request metrics miss
-// PartiQL requests (consumed capacity is recorded per table).
+// the tables named in the statements (partiql.StatementRef, a parse
+// without analysis), so per-table request metrics and the throttling
+// pre-check see PartiQL requests: ExecuteStatement is admitted as the read
+// or write of its table (or GSI), ExecuteTransaction as a transaction,
+// and BatchExecuteStatement asks the capacity.Gate of the context for each
+// statement before running it (a refused one gets the statement Error
+// ProvisionedThroughputExceeded or ThrottlingError, TableName set; not
+// verified against the service).
+//
+// Tests: exec_test.go (FoundationDB only: transaction staging, the batch
+// read/write count, ORDER BY), internal/server's TestPartiQLOracle
+// (goldens of DynamoDB Local in internal/partiql/testdata) and
+// TestThrottlePartiQLHTTP.
 package exec

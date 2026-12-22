@@ -141,7 +141,7 @@ Symptômes : `cells list` ou `jobs list` montre un job `FAILED`, ou `PENDING` qu
 1. `dynafdbctl -cell <c> jobs show <id>` : la colonne `ERROR` donne la dernière erreur de chaque tâche. Un job passe `FAILED` après 5 pas en erreur sur une même tâche.
 2. `PENDING` sans progrès : vérifier qu'au moins un worker tourne (`worker.replicas`) et que son journal ne montre pas `jobs: task ... err`. Une tâche dont le worker est mort repart après l'expiration du bail (10 s).
 3. Corriger la cause (table absente, bug, ressource), puis `dynafdbctl -cell <c> jobs retry <id>` : le job repasse `PENDING`, chaque tâche reprend après son dernier pas validé (rien n'est rejoué), les compteurs d'échecs repartent de zéro.
-4. Pour arrêter un job : `dynafdbctl -cell <c> jobs abort [-reason r] <id>`. Il passe `ABORTED` ; un pas en cours sur un worker entre en conflit et ne valide rien. Abandonner un backfill laisse son GSI en `CREATING` ou son TTL en `ENABLING` : voir les deux runbooks suivants. Les jobs finis (`DONE`, `FAILED`, `ABORTED`) sont effacés après 24 h.
+4. Pour arrêter un job : `dynafdbctl -cell <c> jobs abort [-reason r] <id>`. Il passe `ABORTED` ; un pas en cours sur un worker entre en conflit et ne valide rien. Abandonner un backfill laisse son GSI en `CREATING` ou son TTL en `ENABLING` : voir les deux runbooks suivants. Un job de backup ou de restauration (`backup.copy`, `backup.undo`, `backup.restore`, `backup.pitr-replay`, `backup.pitr-compact`) `FAILED` ou `ABORTED` n'attend pas : la maintenance suivante (1 min) passe le backup `DELETED`, supprime la table cible et lève l'épingle PITR (D21) ; un `jobs retry` n'a d'effet qu'avant ce passage. Les jobs finis (`DONE`, `FAILED`, `ABORTED`) sont effacés après 24 h.
 
 ### GSI bloqué en CREATING
 
@@ -185,3 +185,45 @@ Symptômes : écritures de plus en plus lentes puis refusées, `status details` 
 2. Ajouter des processus storage (`fdb.processCounts.storage`) : le data distributor redistribue les données, ce qui demande du temps et un peu de place. Ou agrandir les volumes si la classe de stockage le permet (`fdb.storage.volumeSize`, suivant le support de l'opérateur).
 3. Libérer : `DeleteTable` efface une table d'un `ClearRange` ; FDB rend l'espace en arrière-plan, pas tout de suite. Les streams gardent 24 h d'enregistrements (job `streams.purge`, chaque minute) : un job de purge `FAILED` fait grossir la table, à relancer (`jobs retry`).
 4. Les logs aussi ont des disques : une file de log qui ne se vide pas (un storage server en panne) remplit leur volume.
+
+## Cellules, migration, multi-région (P6)
+
+Vérifié seulement dans le conteneur de dev (un Mac, boucle locale, aucune vraie latence WAN, jamais sur Kubernetes) : ces runbooks décrivent ce que le code fait et ce qu'on a vu marcher en labo, pas une exploitation éprouvée. Détails : `internal/placement/doc.go`, `internal/migrate/doc.go`, `internal/globaltables/doc.go`, `internal/mrec/doc.go`, [multi-region.md](multi-region.md), [global-tables.md](global-tables.md) ; décisions D16 à D19 et D22.
+
+### Déployer plusieurs cellules
+
+- Un processus sert toutes les cellules : `dynafdb -cells a=/fdb/a.cluster,b=/fdb/b.cluster -placement-root placement` (annuaire dans le cluster de la première cellule, sauf `-placement-cluster-file`). Tous les pods d'un déploiement reçoivent la même liste. Sans `-cells`, le processus sert une cellule comme avant ; ne jamais mélanger les deux modes sur les mêmes cellules (un processus sans `-cells` contourne la garde de création).
+- Ajouter une cellule : l'ajouter à `-cells` sur tous les pods et les redémarrer ; elle s'enregistre dans l'annuaire au démarrage et `-placement-policy least-loaded` (défaut) y envoie les nouveaux comptes. Les tables existantes ne bougent pas toutes seules : les déplacer une par une (plus bas).
+- Où est une table : `dynafdbctl -cluster-file <annuaire> -placement-root placement placement list [-cell c]` ; tables par cellule : `placement cells`. Forcer la cellule d'une table avant sa création : `placement pin <table> <cellule>` ; celle d'un compte : `placement home <groupe> <cellule>`.
+- Une cellule dont le cluster tombe ne rend pas le pod non prêt (`/readyz` ne lit que l'annuaire) : ses tables répondent 503 après le budget de retry, les autres cellules servent. Métriques : séries `cell="<nom>"`, compteurs du routeur `dynafdb_placement_*`.
+- Une transaction sur des tables de deux cellules est refusée (`ValidationException` « Transaction request cannot include tables placed in different cells: … », D16) : garder `-placement-colocate account` et ne pas séparer les tables d'un compte qui fait des transactions entre elles.
+
+### Déplacer une table
+
+```sh
+dynafdbctl -cluster-file <annuaire> -placement-root placement tables migrate -wait <table> <cellule>
+dynafdbctl ... tables status [-json] [<table>]   # étape, tours, items, fence
+dynafdbctl ... tables abort <table>              # avant la publication seulement
+```
+
+- Il faut au moins un pod `-roles worker` avec `-cells` : c'est lui qui fait le travail (bail de 15 s, repris par un autre pod si le sien meurt).
+- Refus (FAILED, rien n'a changé) : table pas `ACTIVE`, index en création ou suppression, TTL en transition, backup à la demande en cours de création, restauration PITR ou export qui lit son historique, réplica de global table, déplacement déjà en cours, table déjà dans la cible. Attendre la fin de l'opération en cours et redemander.
+- Pendant le fence (quelques dizaines de ms à quelques centaines mesurées), les requêtes attendent dans le routeur ; au-delà du budget de retry (`-fdb-retry-budget`), 503. Exceptions connues : une instruction de `BatchExecuteStatement` sur la table reçoit `ResourceNotFoundException` et `ListTables` l'omet pendant cette fenêtre.
+- La copie va à la vitesse du runner de la cible, sans limite de débit : sur un même cluster, elle ralentit les requêtes de la table (p50 de 4 à 39 ms mesuré pour 1 Go). La lancer en heures creuses ; vérifier la marge mémoire du cluster cible (un cluster d'un processus à `--memory 2GiB` est mort en recevant 1 Go).
+- Ce qui ne suit pas la table : les backups à la demande (restent lisibles et restaurables dans l'ancienne cellule), l'historique PITR (repart de zéro dans la cible), les buckets de throttling. La source garde ses données `-migrate-cleanup-grace` (1 min) puis le job `migrate.cleanup` les efface.
+- Bloqué en COPYING ou CATCHUP : `dynafdbctl -cell <cible> jobs list` (jobs `migrate.copy`, `migrate.catchup`), runbook « Job bloqué » ; ou `tables abort`.
+
+### MRSC : cluster FDB multi-région
+
+- Topologie (D17) : deux régions de données, chacune avec un satellite synchrone de classe `transaction`, coordinateurs dans trois lieux (le troisième est le témoin). Chaque pod est lancé avec le `-fdb-datacenter-id` de sa région et `-fdb-retry-budget` plus long qu'une bascule (60 s en labo). Région active : `fdbcli --exec 'status json'`, `cluster.active_primary_dc` ; retard de l'autre région : `cluster.datacenter_lag`.
+- Perte du DC actif, satellite vivant : bascule automatique, rien à faire (labo : écritures et lectures fortes reprises en 5 à 6 s, parfois 29 s, 0 écriture acquittée perdue).
+- Retour de l'ancien DC : la rebascule est automatique si sa priorité est la plus haute. Elle est restée bloquée 3 fois sur 10 en labo (log router figé, `NoPrimaryPeekLocationForLR` dans les traces FDB) : redémarrer le processus qui porte le log router de ce DC l'a débloquée. Cause non comprise (FDB 7.4.8).
+- Perte de toute la région active (DC et satellite), ou du DC actif sans satellite : pas de bascule automatique. Reprise manuelle `fdbcli --exec 'force_recovery_with_data_loss <dcid>'` vers l'autre région : les écritures que celle-ci n'avait pas reçues sont perdues (RPO > 0, non chiffré avec un vrai WAN).
+- Ne jamais activer `causal_read_risky` ni `use_grv_cache` sur ces pods.
+
+### MREC : réplication entre régions
+
+- Chaque région est un déploiement à part (`-region`, `-peer-regions r=url,...`, même `-region-secret-file` partout ; horloges NTP). Il faut des pods worker dans chaque région : ce sont eux qui expédient.
+- Retard : `dynafdb_replication_pending_records{destination}` et `dynafdb_replication_pending_age_seconds{destination}` dans la région qui expédie, `dynafdb_replication_latency_seconds{source,destination}` dans celle qui reçoit, échecs `dynafdb_replication_ship_errors_total`.
+- Région injoignable : sa boîte d'envoi grossit dans les autres régions, sans limite ni sortie automatique du groupe ; elle rattrape seule à son retour (labo : convergence en moins d'une seconde après 20 s de coupure). Au-delà de `-mrec-tombstone-horizon` (24 h) de coupure, une suppression pas encore expédiée peut être ramassée et l'item ressusciter chez la région en retard. Piste, non vérifiée : retirer le réplica (`UpdateTable` `ReplicaUpdates` `Delete`) avant cet horizon et le recréer à son retour (nouvelle copie) ; attention, un réplica retiré alors qu'il n'avait expédié ses versions qu'à une partie des régions laisse ces régions différentes sur les clés concernées jusqu'à la prochaine écriture (pas d'anti-entropie, `internal/mrec/doc.go`).
+- Non synchronisés entre régions : GSI, capacité, réglage TTL (à faire dans chaque région) ; attributs `aws:rep:*` des tables 2017 absents.

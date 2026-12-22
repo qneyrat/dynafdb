@@ -11,6 +11,8 @@
 //	dynafdbctl index check [-repair] [-json] <table> <index>
 //	dynafdbctl ttl reset [-disable] <table>
 //	dynafdbctl cells list
+//	dynafdbctl [-placement-root r] placement cells|list|pin|home   (placement.go)
+//	dynafdbctl [-placement-root r] tables migrate|status|abort      (tables.go)
 //
 // Runbooks using these commands: docs/ops.md.
 package main
@@ -60,6 +62,22 @@ commands:
                             unblock a TTL stuck in ENABLING: restart the
                             backfill, or turn TTL off with -disable
   cells list                cells of the cluster, tables and jobs
+  placement cells           cells of a multi-cell deployment (dynafdb -cells):
+                            tables bound, co-location groups (-cluster-file:
+                            the cluster of the placement directory)
+  placement list [-cell c] [-limit n]
+                            table placements: cell, state, epoch, group
+  placement pin <table> <cell>
+                            place a table not created yet in a cell (tests)
+  placement home <group> [<cell>]
+                            set (or clear) a co-location group's home cell
+  tables migrate [-wait] <table> <cell>
+                            move a table to another cell (dynafdb -cells;
+                            -cluster-file: the placement directory's)
+  tables status [-json] [<table>]
+                            moves: state, rounds, items, fence window
+  tables abort [-wait=true] <table>
+                            roll a move back (any step before the switch)
 
 flags:`)
 	flag.PrintDefaults()
@@ -70,6 +88,7 @@ func main() {
 	cell := flag.String("cell", fdbx.DefaultCell, "cell")
 	region := flag.String("region", "us-east-1", "region in ARNs")
 	account := flag.String("account", "000000000000", "account ID of new keys")
+	placementRoot := flag.String("placement-root", "placement", "root [\"dynafdb\", root] of the placement directory (placement commands)")
 	flag.Usage = usage
 	flag.Parse()
 	if flag.NArg() == 0 {
@@ -78,6 +97,16 @@ func main() {
 	}
 	ctx := context.Background()
 	args := flag.Args()
+	if args[0] == "placement" { // placement.go
+		check(fdbx.SelectAPIVersion())
+		checkAdmin(placementCmd(ctx, *clusterFile, *placementRoot, args[1:], os.Stdout))
+		return
+	}
+	if args[0] == "tables" { // tables.go: moves between cells
+		check(fdbx.SelectAPIVersion())
+		checkAdmin(tablesCmd(ctx, *clusterFile, *placementRoot, args[1:], os.Stdout))
+		return
+	}
 	switch args[0] {
 	case "cells", "jobs", "index", "ttl", "status":
 		// Read-mostly commands: refuse a cell that does not exist rather

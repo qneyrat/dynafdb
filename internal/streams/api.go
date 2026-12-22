@@ -114,6 +114,7 @@ func (s *Service) ListStreams(ctx context.Context, in *api.ListStreamsInput) (*a
 			return empty, nil
 		}
 	}
+	probe := startElsewhere(ctx) // nil but with several cells (placement.go)
 	entries, err := fdbx.Read(ctx, s.db, func(tr fdb.ReadTransaction) ([]entry, error) {
 		var out []entry
 		// add appends the streams of a table, oldest first, after the
@@ -150,9 +151,21 @@ func (s *Service) ListStreams(ctx context.Context, in *api.ListStreamsInput) (*a
 				ss = append(ss, st.Streams...)
 			}
 			found := !skipping
+			if skipping && probe != nil {
+				found = true // the start stream may be in another cell (placement.go)
+			}
 			for i, x := range ss {
 				if len(out) > limit {
 					break
+				}
+				if skipping && probe != nil {
+					if x.Label == startLabel {
+						probe.found.Store(true)
+					}
+					if x.Label <= startLabel {
+						continue
+					}
+					skipping = false
 				}
 				if skipping {
 					if x.Label == startLabel {
@@ -300,9 +313,9 @@ func (s *Service) DescribeStream(ctx context.Context, in *api.DescribeStreamInpu
 		for i := 0; i < g.Shards; i++ {
 			sh := api.Shard{ShardId: api.Ptr(ShardID(g, i))}
 			if b[0] != nil {
-				sh.SequenceNumberRange = &api.SequenceNumberRange{StartingSequenceNumber: api.Ptr(FormatSeq(*b[0]))}
+				sh.SequenceNumberRange = &api.SequenceNumberRange{StartingSequenceNumber: api.Ptr(FormatSeq(g.expose(*b[0])))}
 				if g.Closed && b[1] != nil {
-					sh.SequenceNumberRange.EndingSequenceNumber = api.Ptr(FormatSeq(*b[1]))
+					sh.SequenceNumberRange.EndingSequenceNumber = api.Ptr(FormatSeq(g.expose(*b[1])))
 				}
 			}
 			if parent != nil {
@@ -444,13 +457,27 @@ func (s *Service) GetShardIterator(ctx context.Context, in *api.GetShardIterator
 				return position{}, err
 			}
 			p.VS, p.After = latestVS(rv), true
+			if g.Closed {
+				// After the end of a closed shard: no record. (The same as
+				// the read version in one cell; a generation copied from
+				// another cluster by a move holds that cluster's
+				// versionstamps, unrelated to this read version.)
+				b, err := s.store.readBounds(tr, r.t.ID)
+				if err != nil {
+					return position{}, err
+				}
+				if end := b[g.Num][1]; end != nil {
+					p.VS = *end
+				}
+			}
 		default:
 			b, err := s.store.readBounds(tr, r.t.ID)
 			if err != nil {
 				return position{}, err
 			}
 			gb := b[g.Num]
-			if (gb[0] != nil && bytes.Compare(seq[:], gb[0][:]) < 0) || (g.Closed && gb[1] != nil && bytes.Compare(seq[:], gb[1][:]) > 0) {
+			seq, ok := g.stored(seq)
+			if !ok || (gb[0] != nil && bytes.Compare(seq[:], gb[0][:]) < 0) || (g.Closed && gb[1] != nil && bytes.Compare(seq[:], gb[1][:]) > 0) {
 				return position{}, validation(MsgSeqNotInShard)
 			}
 			p.VS, p.After = seq, typ == IterAfter
@@ -505,7 +532,10 @@ func (s *Service) GetRecords(ctx context.Context, in *api.GetRecordsInput) (*api
 	}
 	arn, p, ok := decodeIterator(key, *in.ShardIterator)
 	if !ok {
-		return nil, validation(MsgInvalidShardIterator)
+		// Issued by the cell a moved table came from (migrate.go)?
+		if arn, p, ok = s.decodeForeign(ctx, *in.ShardIterator); !ok {
+			return nil, validation(MsgInvalidShardIterator)
+		}
 	}
 	limit := MaxRecordsLimit
 	if in.Limit != nil {
@@ -554,7 +584,7 @@ func (s *Service) GetRecords(ctx context.Context, in *api.GetRecordsInput) (*api
 		}
 		out := page{records: make([]api.Record, 0, len(recs))}
 		for i, rec := range recs {
-			out.records = append(out.records, rec.render(r.t.ID, region, r.stream.ViewType, last[i]))
+			out.records = append(out.records, rec.render(r.t.ID, region, r.stream.ViewType, g.expose(last[i])))
 		}
 		if g.Closed && exhausted {
 			return out, nil

@@ -37,6 +37,11 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 	if err := CheckTableName(in.TableName); err != nil {
 		return nil, err
 	}
+	if c.updateHook != nil { // globaltables.go
+		if out, handled, err := c.updateHook(ctx, in); handled {
+			return out, err
+		}
+	}
 	if in.BillingMode != nil {
 		if _, err := parseBillingMode(in.BillingMode); err != nil {
 			return nil, err

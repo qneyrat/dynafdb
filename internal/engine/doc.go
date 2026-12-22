@@ -65,17 +65,24 @@
 //
 // # Idempotency (decision D11)
 //
-// Write uses fdbx.RunIdempotent unless the write is idempotent
-// (WriteOp.Idempotent: an unconditional Put or Delete returning nothing).
-// The marker is keys.MarkerKey(T, markerID), markerID a UUID chosen once
-// per Write before the retry loop; it stores the response
+// Write always uses fdbx.RunIdempotent, also for the writes that
+// WriteOp.Idempotent calls idempotent (an unconditional Put or Delete
+// returning nothing): replayed after commit_unknown_result, such a write
+// can land after another client's write and undo it (decision D20, found
+// by test/linearizability). BatchWriteItem's groups (writeGroup) have one
+// marker each, in the space of the group's first table. The marker is
+// keys.MarkerKey(T, markerID), markerID = MarkerID(now): "t", the Unix
+// milliseconds in 16 hexadecimal digits, "-", a UUID, chosen once per
+// Write before the retry loop; it stores the response
 // (ConsumedCapacity as JSON, Attributes in the item codec) after
 // fdbx.MarkerValue's 8-byte timestamp, in several FDB values when the
 // response carries a large item. After commit_unknown_result the
 // stored response is returned and the write is not applied twice.
 // MarkerGCHandler (job KindMarkerGC, scheduled every MarkerGCEvery by the
-// items feature) clears the markers older than MarkerTTL (10 min), a batch
-// per step, table after table.
+// items feature) clears, table after table, the time-ordered markers older
+// than MarkerTTL (10 min) with one ClearRange, then scans the others
+// (UUID IDs of the control plane and TTL, which sort before) a batch per
+// step and clears those whose stored time is older.
 //
 // # Extension point: mutation hooks
 //
@@ -102,7 +109,9 @@
 // record.
 // A hook may also implement ItemValidator to reject the new item before
 // any read (PutItem) or right after the update is applied (UpdateItem):
-// secondary index key types and sizes (types.MsgIndexKey*).
+// secondary index key types and sizes (types.MsgIndexKey*), and
+// Prefetcher to start reads of its own in parallel with Check's read of
+// the item (prefetch.go; package mrec: the replication stamp).
 //
 // # Read path
 //
@@ -290,4 +299,10 @@
 //   - A missing table is "Cannot do operations on a non-existent table"
 //     (DynamoDB Local); the real service says "Requested resource not
 //     found" (catalog.MsgTableNotFound is the single place to change).
+//
+// # Several cells (package placement)
+//
+// WithValidateOnly (placement.go) makes BatchWriteItem and BatchGetItem
+// return an empty output once the request is validated: a batch split
+// between cells is validated in every cell before any share runs.
 package engine

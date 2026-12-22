@@ -31,7 +31,9 @@
 // # Admission
 //
 // The server's interceptor (internal/server/throttle.go, InterceptAdmit)
-// calls Admit before the handler: a request is refused while one of the
+// calls Admit before the handler (AdmitStatement for ExecuteStatement,
+// AdmitStatements for ExecuteTransaction, from the statements' tables):
+// a request is refused while one of the
 // buckets it uses is at or below zero. An admitted request reserves its
 // minimum cost (1 write unit, 0.5 read unit) on its main bucket; After,
 // Settle debits what it really consumed (server.Call.Capacity, recorded by

@@ -18,9 +18,6 @@ import (
 // requested." (observed for CreateBackup, DescribeContinuousBackups,
 // ExportTableToPointInTime, DescribeGlobalTable, DescribeEndpoints...).
 var plannedOwner = map[string]string{
-	"CreateGlobalTable": "global tables (P6)", "DescribeGlobalTable": "global tables (P6)", "DescribeGlobalTableSettings": "global tables (P6)",
-	"ListGlobalTables": "global tables (P6)", "UpdateGlobalTable": "global tables (P6)", "UpdateGlobalTableSettings": "global tables (P6)",
-	"DescribeTableReplicaAutoScaling": "global tables (P6)", "UpdateTableReplicaAutoScaling": "global tables (P6)",
 	"DescribeKinesisStreamingDestination": "out of scope", "EnableKinesisStreamingDestination": "out of scope",
 	"DisableKinesisStreamingDestination": "out of scope", "UpdateKinesisStreamingDestination": "out of scope",
 	"DescribeContributorInsights": "out of scope", "ListContributorInsights": "out of scope", "UpdateContributorInsights": "out of scope",

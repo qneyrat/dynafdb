@@ -190,11 +190,16 @@
 //     service shows 0 until its six-hourly refresh.
 //   - ListBackups pages by creation time, then ID; SYSTEM and AWS_BACKUP
 //     list nothing (there are none).
-//   - No failure path yet: a backup or restore job that ends FAILED or
-//     ABORTED (dynafdbctl jobs abort) leaves the backup CREATING with its
-//     capture (the journal keeps old images), or the target CREATING
-//     (refused by DeleteTable) and the backup in use; dynafdbctl jobs
-//     retry resumes it.
+//   - Failure path (failure.go, decision D21): a backup or restore job
+//     that ends FAILED or ABORTED (dynafdbctl jobs abort), or is deleted,
+//     is found by the next maintenance pass: the backup ends DELETED
+//     (Error "backup failed: ...", unlisted, its capture ended), the
+//     restore's target is dropped and the backup or PITR pin released, a
+//     failed compaction is ended as if done; dynafdbctl jobs retry before
+//     that pass still resumes the job, after it does nothing. Not covered:
+//     the PITR base copy (backup.pitr-base), and backups or restores
+//     started before this change (no job recorded). The real service's
+//     behavior on a failed restore is not documented (not verified).
 //   - The cut (and a compaction's) scans at least 2 * CutMargin of journal
 //     per shard in one transaction (5 s limit): very hot tables need a
 //     smaller margin.
@@ -205,4 +210,17 @@
 //   - Journal cost: a PITR table writes each change twice (item, then
 //     record with the new image); during an on-demand backup the record
 //     carries the old image too. Measured in docs/00-decisions.md (Q4).
+//
+// # Moving a table between cells (package migrate)
+//
+// migrate.go: TapTx turns the journal on for a move (Ext.Moves, new
+// images only) and holds it with a capture start key, so that the
+// maintenance job neither clears it nor drops it once the table has left
+// the cell's catalog, and pins the PITR history (no compaction, no drop
+// while fenced: an abort puts the table back with its history); ReadJournal and ApplyChangesTx replay it into the
+// target, PutItemsTx writes the copy, MoveStateTx tells what forbids a
+// move (a backup being created, a pinned cut, a compaction),
+// EnablePITRTx enables PITR again in the target (its history restarts
+// there), ForgetTableTx drops what a moved table left. Backups stay in
+// the cell they were taken in.
 package backup

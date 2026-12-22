@@ -92,11 +92,16 @@ func (s *Service) Register(reg *jobs.Registry) {
 }
 
 func (s *Service) enqueue(tr fdb.Transaction, kind string, params any, ranges [][2][]byte) error {
-	if s.cat.Jobs == nil {
-		return fmt.Errorf("backup: no job queue (catalog.Jobs)")
-	}
-	_, err := s.cat.Jobs.EnqueueTx(tr, kind, params, ranges)
+	_, err := s.enqueueID(tr, kind, params, ranges)
 	return err
+}
+
+// enqueueID is enqueue returning the job's ID.
+func (s *Service) enqueueID(tr fdb.Transaction, kind string, params any, ranges [][2][]byte) (string, error) {
+	if s.cat.Jobs == nil {
+		return "", fmt.Errorf("backup: no job queue (catalog.Jobs)")
+	}
+	return s.cat.Jobs.EnqueueTx(tr, kind, params, ranges)
 }
 
 // tableSegments are the copy ranges of a table's item space.
@@ -191,8 +196,17 @@ func (s *Service) backupCopyDone(_ context.Context, tr fdb.Transaction, j *jobs.
 	if err != nil {
 		return err
 	}
+	b, err := s.readBackup(tr, p.Backup)
+	if err != nil {
+		return err
+	}
 	setVersionstamp(tr, s.l.captureEndKey(p.Backup))
-	return s.enqueue(tr, KindBackupUndo, p, shardRanges())
+	id, err := s.enqueueID(tr, KindBackupUndo, p, shardRanges())
+	if err != nil || b == nil || b.Status != StatusCreating {
+		return err
+	}
+	b.Job = id
+	return s.writeBackup(tr, b)
 }
 
 // backupUndoStep puts back, newest first, the old image of every journal
@@ -275,7 +289,7 @@ func (s *Service) backupUndoDone(_ context.Context, tr fdb.Transaction, j *jobs.
 		if err != nil {
 			return err
 		}
-		b.Status, b.Items, b.Size = StatusAvailable, items, size
+		b.Status, b.Items, b.Size, b.Job = StatusAvailable, items, size, ""
 		if err := s.writeBackup(tr, b); err != nil {
 			return err
 		}
@@ -410,7 +424,11 @@ func (s *Service) restoreDone(_ context.Context, tr fdb.Transaction, j *jobs.Job
 		return err
 	}
 	if p.Cut != nil {
-		return s.enqueue(tr, KindReplay, p, shardRanges())
+		id, err := s.enqueueID(tr, KindReplay, p, shardRanges())
+		if err != nil {
+			return err
+		}
+		return s.trackRestore(tr, p, id)
 	}
 	return s.finishRestore(tr, p)
 }
@@ -496,6 +514,7 @@ func (s *Service) replayDone(_ context.Context, tr fdb.Transaction, j *jobs.Job)
 // finishRestore makes the target ACTIVE and releases the backup or the
 // PITR pin (and drops a temporary image).
 func (s *Service) finishRestore(tr fdb.Transaction, p restoreParams) error {
+	tr.Clear(s.l.restoreKey(p.TargetID))
 	if p.Backup != "" {
 		b, err := s.readBackup(tr, p.Backup)
 		if err != nil {
@@ -600,8 +619,16 @@ func (s *Service) compactDone(_ context.Context, tr fdb.Transaction, j *jobs.Job
 	if err != nil || st == nil || !st.Compacting || st.CompactVS != p.Cut {
 		return err
 	}
-	st.Compacting, st.BaseMs = false, st.CompactMs
-	tr.Set(s.l.baseEndKey(p.TableID), p.Cut[:])
+	return s.endCompaction(tr, st)
+}
+
+// endCompaction ends st's compaction (done, or its job failed: a partial
+// compaction is consistent, see failure.go): the base holds every change
+// before CompactVS once the remaining journal is replayed, which becomes
+// the earliest point; the restores that waited start.
+func (s *Service) endCompaction(tr fdb.Transaction, st *PITR) error {
+	st.Compacting, st.BaseMs, st.CompactJob = false, st.CompactMs, ""
+	tr.Set(s.l.baseEndKey(st.TableID), st.CompactVS[:])
 	waiting := st.Waiting
 	st.Waiting = nil
 	if err := s.writePITR(tr, st); err != nil {
@@ -626,7 +653,11 @@ func (s *Service) startPITRRestore(tr fdb.Transaction, p restoreParams) error {
 	if err != nil {
 		return err
 	}
-	return s.enqueue(tr, KindRestore, p, ranges)
+	id, err := s.enqueueID(tr, KindRestore, p, ranges)
+	if err != nil {
+		return err
+	}
+	return s.trackRestore(tr, p, id)
 }
 
 func (s *Service) imageSegments(image string) ([][2][]byte, error) {

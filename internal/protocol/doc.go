@@ -117,4 +117,7 @@
 // (ExpressionAttributeValues entries included), JSON type errors a
 // SerializationException, even when an invalid attribute value comes first
 // in the body.
+//
+// Handler and WithRequest (dispatch.go) let a front serving several
+// Servers (package placement) call a registered handler directly.
 package protocol

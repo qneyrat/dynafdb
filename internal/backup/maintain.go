@@ -11,8 +11,10 @@ import (
 	"github.com/qneyrat/dynafdb/internal/jobs"
 )
 
-// maintainCursor is the progress of a maintenance run: phase "p" walks the
-// PITR states, phase "l" the tables that have a journal.
+// maintainCursor is the progress of a maintenance run: phase "f" walks the
+// backups being created and phase "r" the restores in progress (their
+// failure path, failure.go), phase "p" the PITR states, phase "l" the
+// tables that have a journal.
 type maintainCursor struct {
 	Phase string `json:"phase"`
 	After string `json:"after,omitempty"`
@@ -22,6 +24,8 @@ const maintainBatch = 8
 
 // maintainStep handles a few tables per step:
 //
+//   - backups, restores and compactions whose job failed, was aborted or
+//     deleted: ended (failure.go);
 //   - PITR state of a dropped table, or disabled: base, journal and state
 //     removed once no restore reads them;
 //   - enabled, base ready, no restore reading it, and the base older than
@@ -30,7 +34,7 @@ const maintainBatch = 8
 //   - a journal without PITR and without capture (an on-demand backup that
 //     ended): cleared.
 func (s *Service) maintainStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
-	c := maintainCursor{Phase: "p"}
+	c := maintainCursor{Phase: "f"}
 	if task.State != nil {
 		if err := json.Unmarshal(task.State, &c); err != nil {
 			return jobs.Step{}, err
@@ -39,6 +43,10 @@ func (s *Service) maintainStep(_ context.Context, tr fdb.Transaction, task *jobs
 	var next string
 	var err error
 	switch c.Phase {
+	case "f":
+		next, err = s.maintainBackups(tr, c.After)
+	case "r":
+		next, err = s.maintainRestores(tr, c.After)
 	case "p":
 		next, err = s.maintainPITR(tr, c.After)
 	case "l":
@@ -48,10 +56,11 @@ func (s *Service) maintainStep(_ context.Context, tr fdb.Transaction, task *jobs
 		return jobs.Step{}, err
 	}
 	if next == "" {
-		if c.Phase == "l" {
+		following := map[string]string{"f": "r", "r": "p", "p": "l"}[c.Phase]
+		if following == "" {
 			return jobs.Step{Done: true}, nil
 		}
-		c = maintainCursor{Phase: "l"}
+		c = maintainCursor{Phase: following}
 	} else {
 		c.After = next
 	}
@@ -98,6 +107,11 @@ func (s *Service) maintainPITR(tr fdb.Transaction, after string) (string, error)
 			return "", err
 		}
 		if st == nil {
+			continue
+		}
+		if ended, err := s.maybeFailCompaction(tr, st); err != nil {
+			return "", err
+		} else if ended {
 			continue
 		}
 		t, err := s.cat.Lookup(tr, st.TableName)
@@ -153,11 +167,12 @@ func (s *Service) maybeCompact(tr fdb.Transaction, t *catalog.Table, st *PITR) e
 	if err != nil || !ok || !vsLess(be, cut) {
 		return err // nothing to fold beyond the base's end
 	}
-	st.Compacting, st.CompactVS, st.CompactMs = true, cut, tMs
-	if err := s.writePITR(tr, st); err != nil {
+	id, err := s.enqueueID(tr, KindCompact, compactParams{TableID: t.ID, Base: st.Base, Cut: cut}, shardRanges())
+	if err != nil {
 		return err
 	}
-	return s.enqueue(tr, KindCompact, compactParams{TableID: t.ID, Base: st.Base, Cut: cut}, shardRanges())
+	st.Compacting, st.CompactVS, st.CompactMs, st.CompactJob = true, cut, tMs, id
+	return s.writePITR(tr, st)
 }
 
 func (s *Service) maintainJournals(tr fdb.Transaction, after string) (string, error) {

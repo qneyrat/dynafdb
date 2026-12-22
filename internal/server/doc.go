@@ -61,8 +61,9 @@
 //   - builds a Call: operation, service, request ID, principal, remote
 //     address, raw request, start time and request size; Call.Tables()
 //     (sorted, unique: TableName, RequestItems keys, TransactItems
-//     members, table of ResourceArn or StreamArn) and Call.Index() are
-//     read leniently from the body on first use;
+//     members, table of ResourceArn or StreamArn, table of each PartiQL
+//     statement) and Call.Index() are read leniently from the body on
+//     first use;
 //   - puts a capacity.Recorder in the context (Call.Capacity): the engine
 //     and package txn record there what each operation really consumed,
 //     read or write units per table and index, whether or not the client
@@ -120,4 +121,19 @@
 // JSON string (protocol.RegisterStringBool: SSESpecification.Enabled).
 // conf_misc_test.go holds the answers found by the external suites outside
 // PartiQL (transactions, expression sizes, table ARNs, stream forms).
+//
+// # Several cells (package placement)
+//
+// Dispatch (dispatch.go) runs a handler, interceptors included, without
+// the HTTP layer, for a router that authenticated the request already;
+// NewAuthenticator builds the authenticator of an auth mode for it.
+//
+// # Global tables (package globaltables)
+//
+// globaltables.go registers the eight global tables operations in every
+// mode. Without Config.GlobalTables (the default) they answer
+// UnknownOperationException before the body is read, as unimplemented.go
+// did; with it, the cell is attached to the region group (catalog hooks,
+// jobs, handlers) and an interceptor (InterceptGlobalTables) refuses what
+// a STRONG table does not support before the handler runs.
 package server

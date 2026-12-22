@@ -64,6 +64,9 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 			return nil, protocol.NewResourceInUseException(MsgTableExists)
 		}
 		nt := t.Clone()
+		if err := c.guardCreate(tr, nt); err != nil { // placement.go
+			return nil, err
+		}
 		dir, err := c.tables.Create(tr, []string{nt.ID}, nil)
 		if err != nil {
 			return nil, fmt.Errorf("catalog: allocate prefix: %w", err)
@@ -189,6 +192,9 @@ func (c *Catalog) DeleteTable(ctx context.Context, in *api.DeleteTableInput) (*a
 		}
 		if cur.DeletionProtection {
 			return nil, validation(MsgDeletionProtected)
+		}
+		if err := c.onDelete(tr, cur); err != nil { // globaltables.go
+			return nil, err
 		}
 		t := cur.Clone()
 		t.Status = StatusDeleting

@@ -141,4 +141,8 @@
 // testdata/gen_oracle.py records 171 requests on DynamoDB Local
 // (testdata/oracle.json), replayed through a whole server by
 // internal/server/partiql_oracle_test.go.
+//
+// StatementRef (refs.go) parses a statement only to name its table, index
+// and kind, for the server's interceptors (Call.Tables, throttling); it
+// never fails a request (a statement that does not parse names nothing).
 package partiql

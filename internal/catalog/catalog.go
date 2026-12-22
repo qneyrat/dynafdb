@@ -63,6 +63,9 @@ type Catalog struct {
 	streamHooks   StreamHooks
 	describeHooks []DescribeHook // restore.go
 	dropGuard     DropGuard      // restore.go
+	createGuard   CreateGuard    // placement.go
+	updateHook    UpdateHook     // globaltables.go
+	deleteHook    DeleteHook     // globaltables.go
 
 	mu    sync.Mutex
 	cache cacheState

@@ -13,6 +13,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/export"
+	"github.com/qneyrat/dynafdb/internal/globaltables"
 	"github.com/qneyrat/dynafdb/internal/jobs"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/sigv4"
@@ -61,6 +62,10 @@ type Config struct {
 	// Export configures S3 exports and imports (export.go, package
 	// export); zero values take the package defaults.
 	Export export.Config
+	// GlobalTables attaches this server's cell to a region group
+	// (globaltables.go, package globaltables); nil is the default mode,
+	// where the global tables surface answers as DynamoDB Local.
+	GlobalTables *globaltables.Binding
 }
 
 // Server wires the DynamoDB API to the engine. It is an http.Handler.

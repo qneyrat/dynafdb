@@ -41,6 +41,11 @@ type Backup struct {
 	// ID): DeleteBackup and another restore are refused meanwhile.
 	Restoring []TableRef `json:"restoring,omitempty"`
 	Error     string     `json:"error,omitempty"`
+	// Job is the job building a CREATING backup (the copy, then the undo):
+	// when it ends FAILED or ABORTED, or is deleted, the maintenance job
+	// marks the backup DELETED (failure.go). Empty for backups created
+	// before it was recorded.
+	Job string `json:"job,omitempty"`
 }
 
 // TableRef names a table by name and ID.
@@ -85,6 +90,9 @@ type PITR struct {
 	Compacting bool              `json:"compacting,omitempty"`
 	CompactVS  keys.Versionstamp `json:"compactVS"`
 	CompactMs  int64             `json:"compactMs,omitempty"`
+	// CompactJob is the compaction's job (failure.go ends a compaction
+	// whose job failed).
+	CompactJob string `json:"compactJob,omitempty"`
 	// Pins are the cut points of restores reading the base and the
 	// journal: no compaction while any is set.
 	Pins map[string]keys.Versionstamp `json:"pins,omitempty"`
@@ -103,6 +111,9 @@ type Ext struct {
 	// Captures are the on-demand backups being taken: the journal is on and
 	// records old images too.
 	Captures []string `json:"captures,omitempty"`
+	// Moves are the moves of the table to another cell in progress
+	// (package migrate): the journal is on, new images only (migrate.go).
+	Moves []string `json:"moves,omitempty"`
 }
 
 // ExtName is the key of Ext in catalog.Table.Ext.
@@ -114,7 +125,7 @@ func readExt(t *catalog.Table) (Ext, error) {
 	return e, err
 }
 
-func (e Ext) logging() bool   { return e.PITR || len(e.Captures) > 0 }
+func (e Ext) logging() bool   { return e.PITR || len(e.Captures) > 0 || len(e.Moves) > 0 }
 func (e Ext) oldImages() bool { return len(e.Captures) > 0 }
 
 // ---- Restore state kept in the target's descriptor, Ext["backup.restore"].

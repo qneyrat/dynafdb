@@ -59,6 +59,9 @@
 //	T 's' gen shard versionstamp(12) chunk       TagStream  stream records
 //	T 'm' requestID(B)                           TagMarker  idempotency markers
 //	T 'k' token(S)                               TagToken   ClientRequestToken
+//	T 'v' h32(pk) pk [sk]                        TagVersion     replication stamp (MREC, mrec.go)
+//	T 'z' ms h32(pk) pk [sk]                     TagTombstone   tombstones by deletion time (MREC)
+//	T 'r' ...                                    TagReplication outbox, links (package mrec)
 //
 // lsi, gsi, bucket, expiry, gen, shard and chunk are AppendUint; h32 is
 // AppendHash32 of Hash32 over the encoded partition key.

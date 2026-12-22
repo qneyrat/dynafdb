@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -444,42 +445,86 @@ func (l *Limiter) Admit(ctx context.Context, op string, tables []string, index s
 		if writeOps[op] {
 			kind = capacity.Write
 		}
-		st := l.state(ctx, tables[0])
-		if st == nil {
-			return nil, nil
-		}
-		now := l.cfg.Now()
-		st.mu.Lock()
-		defer st.mu.Unlock()
-		rs := st.checked(kind, index)
-		if len(rs) == 0 {
-			return nil, nil
-		}
-		if r := st.check(rs, now); r != nil {
-			l.Refused.Add(1)
-			return nil, st.refusal(r).err()
-		}
-		t := &Ticket{l: l, ctx: ctx}
-		t.reserve(st, rs[0], minUnits(kind), now)
-		l.Admitted.Add(1)
-		return t, nil
-	case op == "BatchGetItem" || op == "BatchWriteItem":
+		return l.admitOne(ctx, kind, tables[0], index)
+	case op == "BatchGetItem" || op == "BatchWriteItem" || op == "BatchExecuteStatement":
 		return &Ticket{l: l, ctx: ctx}, nil
 	case op == "TransactGetItems" || op == "TransactWriteItems":
 		kind := capacity.Read
 		if op == "TransactWriteItems" {
 			kind = capacity.Write
 		}
-		return l.admitTransaction(ctx, kind, tables, body)
+		var in struct {
+			TransactItems []map[string]struct{ TableName string }
+		}
+		_ = json.Unmarshal(body, &in)
+		items := make([]string, len(in.TransactItems))
+		for i, it := range in.TransactItems {
+			for _, m := range it {
+				items[i] = tableName(m.TableName)
+			}
+		}
+		return l.admitTransaction(ctx, kind, tables, items)
 	}
 	return nil, nil
 }
 
+// AdmitStatement is Admit for ExecuteStatement: a read (SELECT, on index
+// when it reads a GSI) or a write of table, refused as GetItem, Query or
+// PutItem would be.
+func (l *Limiter) AdmitStatement(ctx context.Context, write bool, table, index string) (*Ticket, error) {
+	kind := capacity.Read
+	if write {
+		kind = capacity.Write
+	}
+	return l.admitOne(ctx, kind, table, index)
+}
+
+// AdmitStatements is Admit for ExecuteTransaction: items holds the table of
+// each statement in order ("" for one that names none); a refusal is
+// TransactionCanceledException with one reason per statement, as for
+// TransactWriteItems.
+func (l *Limiter) AdmitStatements(ctx context.Context, write bool, items []string) (*Ticket, error) {
+	kind := capacity.Read
+	if write {
+		kind = capacity.Write
+	}
+	var tables []string
+	for _, t := range items {
+		if t != "" && !slices.Contains(tables, t) {
+			tables = append(tables, t)
+		}
+	}
+	return l.admitTransaction(ctx, kind, tables, items)
+}
+
+// admitOne admits a request on one table (and index).
+func (l *Limiter) admitOne(ctx context.Context, kind capacity.Kind, table, index string) (*Ticket, error) {
+	st := l.state(ctx, table)
+	if st == nil {
+		return nil, nil
+	}
+	now := l.cfg.Now()
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	rs := st.checked(kind, index)
+	if len(rs) == 0 {
+		return nil, nil
+	}
+	if r := st.check(rs, now); r != nil {
+		l.Refused.Add(1)
+		return nil, st.refusal(r).err()
+	}
+	t := &Ticket{l: l, ctx: ctx}
+	t.reserve(st, rs[0], minUnits(kind), now)
+	l.Admitted.Add(1)
+	return t, nil
+}
+
 // admitTransaction refuses a transaction when one of its tables is out of
 // capacity: TransactionCanceledException, with ProvisionedThroughputExceeded
-// (or ThrottlingError for on-demand limits) for the items of the refused
-// tables and None for the others.
-func (l *Limiter) admitTransaction(ctx context.Context, kind capacity.Kind, tables []string, body []byte) (*Ticket, error) {
+// (or ThrottlingError for on-demand limits) for the items (items: the table
+// of each, in order) of the refused tables and None for the others.
+func (l *Limiter) admitTransaction(ctx context.Context, kind capacity.Kind, tables, items []string) (*Ticket, error) {
 	now := l.cfg.Now()
 	refused := map[string]refusal{}
 	type ok struct {
@@ -503,17 +548,11 @@ func (l *Limiter) admitTransaction(ctx context.Context, kind capacity.Kind, tabl
 	}
 	if len(refused) > 0 {
 		l.Refused.Add(1)
-		var in struct {
-			TransactItems []map[string]struct{ TableName string }
-		}
-		_ = json.Unmarshal(body, &in)
-		reasons := make([]protocol.CancellationReason, 0, len(in.TransactItems))
-		for _, it := range in.TransactItems {
+		reasons := make([]protocol.CancellationReason, 0, len(items))
+		for _, name := range items {
 			code := protocol.CancellationReason{Code: "None"}
-			for _, m := range it {
-				if r, ok := refused[tableName(m.TableName)]; ok {
-					code = r.cancelReason()
-				}
+			if r, ok := refused[name]; ok {
+				code = r.cancelReason()
 			}
 			reasons = append(reasons, code)
 		}

@@ -220,8 +220,21 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 		c := in.Statements[i].ConsistentRead
 		return c != nil && *c
 	}
+	gate := capacity.GateFrom(ctx) // throttling, as for BatchGetItem and BatchWriteItem
 	for i, en := range ents {
 		r := &out.Responses[i]
+		if en.err == nil && gate != nil {
+			kind, units := capacity.Read, 0.5
+			if consistent(i) {
+				units = 1
+			}
+			if !en.read {
+				kind, units = capacity.Write, 1
+			}
+			if n, err := gate.Admit(en.c.t.Name, kind, []float64{units}); n == 0 && err != nil {
+				en.err, en.named = err, true // ProvisionedThroughputExceeded or ThrottlingError (not verified)
+			}
+		}
 		if en.err != nil {
 			r.Error = statementError(en.err)
 			if en.named {
