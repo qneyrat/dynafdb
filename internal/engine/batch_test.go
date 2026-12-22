@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -221,5 +222,63 @@ func TestBatchWriteContended(t *testing.T) {
 	}
 	if n := len(out.UnprocessedItems["bwcont"]); n != 2 {
 		t.Fatalf("unprocessed: %+v", out.UnprocessedItems)
+	}
+}
+
+// A group that committed, then got commit_unknown_result with its retry
+// budget spent, is processed: its marker is read back, its capacity is
+// charged, and it never comes back in UnprocessedItems (the client would
+// resend it after the writes made since and undo them). It used to be
+// answered unprocessed.
+func TestBatchWriteUnknownCommitted(t *testing.T) {
+	ctx := context.Background()
+	e, cat := newEngine(t)
+	createTable(t, cat, "bwunk", false)
+	f := &fdbx.Faults{}
+	e.DB.SetFaults(f)
+	defer e.DB.SetFaults(nil)
+	// The first attempt of each group still runs; a retry does not.
+	spent := fdbx.WithRetryDeadline(ctx, time.Now())
+
+	f.UnknownNext(1)
+	out, err := e.BatchWriteItem(spent, &api.BatchWriteItemInput{
+		RequestItems:           map[string][]api.WriteRequest{"bwunk": {{PutRequest: &api.PutRequest{Item: types.Item{"pk": types.S("one"), "v": types.S("A")}}}}},
+		ReturnConsumedCapacity: api.Ptr(api.ReturnConsumedCapacityTotal)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.InjectedUnknown.Load() != 1 || f.Commits.Load() != 1 {
+		t.Fatalf("unknown %d, commits %d", f.InjectedUnknown.Load(), f.Commits.Load())
+	}
+	if len(out.UnprocessedItems) != 0 {
+		t.Fatalf("unprocessed %v", out.UnprocessedItems)
+	}
+	if len(out.ConsumedCapacity) != 1 || *out.ConsumedCapacity[0].CapacityUnits != 1 {
+		t.Fatalf("capacity %+v", out.ConsumedCapacity)
+	}
+
+	// Several groups (5, 5 and 2 items of 390 KB): only the first one gets
+	// the unknown result, every one is processed.
+	var reqs []api.WriteRequest
+	for i := 0; i < 12; i++ {
+		reqs = append(reqs, bigPut(fmt.Sprintf("k%02d", i), 390000))
+	}
+	f.UnknownNext(1)
+	out, err = e.BatchWriteItem(spent, &api.BatchWriteItemInput{RequestItems: map[string][]api.WriteRequest{"bwunk": reqs},
+		ReturnConsumedCapacity: api.Ptr(api.ReturnConsumedCapacityTotal)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.InjectedUnknown.Load() != 2 || f.Commits.Load() != 4 {
+		t.Fatalf("unknown %d, commits %d", f.InjectedUnknown.Load(), f.Commits.Load())
+	}
+	if len(out.UnprocessedItems) != 0 {
+		t.Fatalf("unprocessed %d", len(out.UnprocessedItems["bwunk"]))
+	}
+	if len(out.ConsumedCapacity) != 1 || *out.ConsumedCapacity[0].CapacityUnits != 12*381 {
+		t.Fatalf("capacity %+v", out.ConsumedCapacity)
+	}
+	if n := count(t, e, "bwunk"); n != 13 {
+		t.Fatalf("%d items", n)
 	}
 }

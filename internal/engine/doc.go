@@ -202,8 +202,14 @@
 // fails while another committed leaves its requests in UnprocessedItems;
 // when none committed the error is returned, except contention (a spent
 // fdbx retry budget, conflicts, timeouts, a read version too old): those
-// requests are unprocessed too, never a 500. Puts and deletes are idempotent: no
-// marker.
+// requests are unprocessed too, never a 500. Each group has its marker
+// (decision D20): when a group's loop fails with anything but a client
+// error, BatchWriteItem reads the marker (groupCommitted, a read-only
+// transaction). If it is there, the group committed before the loop gave
+// up (commit_unknown_result, then a spent retry budget): it counts as
+// processed, with the stored capacity, and never goes to UnprocessedItems,
+// whose resend by the client would undo the writes made since. If the
+// marker cannot be read, the request fails with the group's error.
 //
 // Throttling (admit.go): when the context carries a capacity.Gate (the
 // server's throttling), both batch operations ask it, after validation and

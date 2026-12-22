@@ -257,7 +257,8 @@ type batchWrite struct {
 // transactions as their size needs (batchTxBytes of items each). A
 // transaction that fails while another one committed leaves its requests in
 // UnprocessedItems, and so does a transaction that gave up on contention
-// even when none committed (contended).
+// even when none committed (contended). A transaction whose loop failed
+// after it did commit (its marker is there) is processed.
 func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput) (*api.BatchWriteItemOutput, error) {
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchWriteEmpty)
@@ -351,20 +352,46 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		failed    []batchWrite
 		firstErr  error
 		protoErr  error
+		fatalErr  error // a group of unknown outcome (marker unreadable)
 		groupFrom = 0
 		groupSize = 0
 	)
 	var run func(ws []batchWrite)
 	run = func(ws []batchWrite) {
-		consumed, err := e.writeGroup(ctx, origin, now, ws)
+		if len(ws) == 0 { // every write gated (throttling)
+			return
+		}
+		m := groupMarker(ws)
+		consumed, err := fdbx.RunIdempotent(ctx, e.DB, m, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
+			return e.writeGroup(ctx, origin, now, tr, ws)
+		})
 		if err != nil && len(ws) > 1 && fdbx.IsCode(err, fdbx.CodeTransactionTooLarge) {
 			h := len(ws) / 2
 			run(ws[:h])
 			run(ws[h:])
 			return
 		}
+		_, client := protocol.AsError(err)
+		if err != nil && !client {
+			// The loop may have given up after a commit that did happen
+			// (commit_unknown_result, then a spent retry budget): the
+			// group's marker tells. Such a group is processed, never
+			// unprocessed: the client's resend would apply it again, after
+			// the writes made since (an acknowledged write lost). When the
+			// marker cannot be read, the outcome stays unknown and the
+			// request fails, as a single-item write does.
+			c, committed, rerr := groupCommitted(ctx, e.DB, m)
+			switch {
+			case rerr != nil:
+				if fatalErr == nil {
+					fatalErr = err
+				}
+			case committed:
+				consumed, err = c, nil
+			}
+		}
 		if err != nil {
-			if _, ok := protocol.AsError(err); ok && protoErr == nil {
+			if client && protoErr == nil {
 				protoErr = err
 			}
 			if firstErr == nil && !contended(err) {
@@ -384,6 +411,9 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 			if protoErr != nil {
 				return nil, protoErr
 			}
+			if fatalErr != nil {
+				return nil, fatalErr
+			}
 			groupFrom, groupSize = i, 0
 		}
 		groupSize += w.size
@@ -391,6 +421,9 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	run(writes[groupFrom:])
 	if protoErr != nil {
 		return nil, protoErr
+	}
+	if fatalErr != nil {
+		return nil, fatalErr
 	}
 	if done == 0 && firstErr != nil {
 		return nil, firstErr
@@ -410,24 +443,20 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 // requests go to UnprocessedItems, also when no other group committed,
 // rather than failing the request (found by test/differential's load test:
 // 16 clients writing batches of 8 hot items). A group whose retry budget
-// ran out after a commit that did happen (commit_unknown_result then
-// conflicts) is reported unprocessed too: the client's resend applies it
-// again, after writes made since, as any client retry after a timeout
-// would (decision D20 only covers the server's own replays).
+// ran out after a commit that did happen (commit_unknown_result, then a
+// spent budget) is not one of them: BatchWriteItem finds its marker
+// (groupCommitted) and counts it as processed.
 func contended(err error) bool {
 	var re *fdbx.RetryError
 	return errors.As(err, &re) || fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
 }
 
-// writeGroup applies writes in one transaction (unconditional puts and
-// deletes returning nothing), with an idempotency marker in the space of
-// the first write's table: replayed after commit_unknown_result, the group
-// would undo the writes committed since (decision D20).
-func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, ws []batchWrite) ([]capacity.Consumed, error) {
-	if len(ws) == 0 { // every write gated (throttling)
-		return nil, nil
-	}
-	m := fdbx.Marker[[]capacity.Consumed]{
+// groupMarker is the idempotency marker of one group of BatchWriteItem
+// (fdbx.RunIdempotent), in the space of the first write's table: replayed
+// after commit_unknown_result, the group would undo the writes committed
+// since (decision D20). It stores the consumed capacity of each write.
+func groupMarker(ws []batchWrite) fdbx.Marker[[]capacity.Consumed] {
+	return fdbx.Marker[[]capacity.Consumed]{
 		Key:    keys.MarkerKey(ws[0].op.Table.Prefix, []byte(MarkerID(time.Now()))),
 		Encode: func(c []capacity.Consumed) ([]byte, error) { return json.Marshal(c) },
 		Decode: func(b []byte) ([]capacity.Consumed, error) {
@@ -435,25 +464,47 @@ func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, w
 			return c, json.Unmarshal(b, &c)
 		},
 	}
-	return fdbx.RunIdempotent(ctx, e.DB, m, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
-		tx := NewTx(tr, origin, now)
-		res := make([]capacity.Consumed, len(ws))
-		for i, w := range ws {
-			ch, err := e.Check(ctx, tx, w.op)
-			if err != nil {
-				return nil, err
-			}
-			if ch.Failed {
-				return nil, errors.New("engine: unconditional batch write failed its condition")
-			}
-			r, err := e.Apply(ctx, tx, ch)
-			if err != nil {
-				return nil, err
-			}
-			res[i] = r.Consumed
-		}
-		return res, nil
+}
+
+// groupCommitted reads the marker of a group whose transaction loop
+// failed: ok when it is there, that is when one attempt of the group
+// committed (the loop gave up after commit_unknown_result), with the
+// stored consumed capacity. The read does not commit, so it costs nothing
+// under contention.
+func groupCommitted(ctx context.Context, d *fdbx.DB, m fdbx.Marker[[]capacity.Consumed]) ([]capacity.Consumed, bool, error) {
+	v, err := fdbx.Read(ctx, d, func(tr fdb.ReadTransaction) ([]byte, error) {
+		return fdbx.ReadMarker(tr, m.Key)
 	})
+	if err != nil || v == nil {
+		return nil, false, err
+	}
+	c, err := m.Decode(fdbx.MarkerPayload(v))
+	if err != nil {
+		return nil, false, fmt.Errorf("engine: decode batch marker: %w", err)
+	}
+	return c, true, nil
+}
+
+// writeGroup applies writes in tr (unconditional puts and deletes
+// returning nothing), one attempt of a group's transaction loop.
+func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, tr fdb.Transaction, ws []batchWrite) ([]capacity.Consumed, error) {
+	tx := NewTx(tr, origin, now)
+	res := make([]capacity.Consumed, len(ws))
+	for i, w := range ws {
+		ch, err := e.Check(ctx, tx, w.op)
+		if err != nil {
+			return nil, err
+		}
+		if ch.Failed {
+			return nil, errors.New("engine: unconditional batch write failed its condition")
+		}
+		r, err := e.Apply(ctx, tx, ch)
+		if err != nil {
+			return nil, err
+		}
+		res[i] = r.Consumed
+	}
+	return res, nil
 }
 
 // resolveBatchNames accepts table ARNs as RequestItems keys
