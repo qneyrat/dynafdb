@@ -97,6 +97,9 @@ type opts struct {
 	ttl     time.Duration // TTL sweep period
 	// backfillItems is the page size of a backfill (default 256).
 	backfillItems int
+	// createTimeout fails a replica creation whose region does not answer
+	// (globaltables.Config.CreateTimeout, default 10 min).
+	createTimeout time.Duration
 }
 
 // clusterFor returns the cluster file of region i: MREC_TEST_CLUSTERS
@@ -151,7 +154,7 @@ func newGroup(t *testing.T, o opts, names ...string) *group {
 				TombstoneHorizon: o.horizon, GCEvery: o.gcEvery, Audit: true, CallTimeout: 5 * time.Second, BackfillItems: o.backfillItems}))
 		}
 		cfg := globaltables.Config{Region: n, Account: account, Peers: peers, Secret: secret, Logger: quiet(),
-			RefreshEvery: 200 * time.Millisecond, StepWait: 20 * time.Millisecond, Replicator: reps[0]}
+			RefreshEvery: 200 * time.Millisecond, StepWait: 20 * time.Millisecond, Replicator: reps[0], CreateTimeout: o.createTimeout}
 		svc, err := globaltables.New(cfg)
 		if err != nil {
 			t.Fatal(err)
