@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/qneyrat/dynafdb/internal/mrec"
 )
 
 // batchPut writes items k<from>..k<to-1> (attribute g for the GSI) by
@@ -186,6 +188,54 @@ func TestLocalWriteAfterRemote(t *testing.T) {
 	for _, v := range ref {
 		if fmt.Sprint(v.Item["w"].S) != "from-b" {
 			t.Fatalf("kept %v (%+v)", v.Item["w"], v.Stamp)
+		}
+	}
+}
+
+// TestLocalTransactWriteAfterRemote: as TestLocalWriteAfterRemote, the
+// overwrite being one write of a TransactWriteItems that also writes the
+// same key in another replicated table. Each write is stamped from its own
+// table's stored stamp (the prefetched stamp reads are kept per table), so
+// tab1/x gets a stamp above the one it overwrote.
+func TestLocalTransactWriteAfterRemote(t *testing.T) {
+	g := newGroup(t, opts{pods: 2}, regionNames[:2]...)
+	a, b := regionNames[0], regionNames[1]
+	g.regions[a].clock.set(10 * time.Second) // a is 10 s ahead
+	for _, tb := range []string{"tx1", "tx2"} {
+		g.createTable(a, tb, nil)
+		g.addReplicas(a, tb, b)
+	}
+	g.ok(a, "PutItem", map[string]any{"TableName": "tx1", "Item": put("x", map[string]any{"w": s("from-a")})})
+	eventually(t, 10*time.Second, "x in b", func() bool {
+		r := g.ok(b, "GetItem", map[string]any{"TableName": "tx1", "Key": map[string]any{"pk": s("x")}, "ConsistentRead": true})
+		return path(r.Body, "Item", "w", "S") == "from-a"
+	})
+	var before mrec.Stamp
+	for _, v := range g.dump(b, "tx1") {
+		before = v.Stamp
+	}
+	// The second process of b (its own clock, 10 s behind a) overwrites
+	// tx1/x and writes tx2/x (no stored stamp) in one transaction.
+	pb := g.regions[b].pods[1]
+	r, err := try(pb.url, "TransactWriteItems", map[string]any{"TransactItems": []any{
+		map[string]any{"Put": map[string]any{"TableName": "tx1", "Item": put("x", map[string]any{"w": s("from-b")})}},
+		map[string]any{"Put": map[string]any{"TableName": "tx2", "Item": put("x", map[string]any{"w": s("from-b")})}},
+	}})
+	if err != nil || r.Status != http.StatusOK {
+		t.Fatalf("transaction in b: %v %s", err, r.Raw)
+	}
+	for _, v := range g.dump(b, "tx1") {
+		if !before.Less(v.Stamp) {
+			t.Fatalf("overwrite stamped %+v, not above the overwritten %+v", v.Stamp, before)
+		}
+	}
+	for _, tb := range []string{"tx1", "tx2"} {
+		ref := g.converge(tb, 10*time.Second)
+		g.checkLWW(tb, ref)
+		for _, v := range ref {
+			if fmt.Sprint(v.Item["w"].S) != "from-b" {
+				t.Fatalf("%s: kept %v (%+v)", tb, v.Item["w"], v.Stamp)
+			}
 		}
 	}
 }

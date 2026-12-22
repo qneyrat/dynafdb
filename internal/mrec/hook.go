@@ -67,7 +67,9 @@ func scratchStamps(tx *engine.Tx) map[string]Stamp {
 }
 
 // prefetchKey is the Tx.Scratch key of the stamp reads started by
-// Prefetch (item suffix -> future).
+// Prefetch (version key -> future). The version key holds the table: one
+// transaction can write the same key in several tables, and each write
+// must read its own table's stamp.
 type prefetchKey struct{}
 
 // Prefetch implements engine.Prefetcher: the stamp of a replicated
@@ -85,14 +87,15 @@ func (h hook) Prefetch(tx *engine.Tx, t *catalog.Table, key types.Item) {
 		m = map[string]fdb.FutureByteSlice{}
 		tx.Scratch()[prefetchKey{}] = m
 	}
-	m[string(suffix)] = tx.Tr.Get(versionKey(t, suffix))
+	vk := versionKey(t, suffix)
+	m[string(vk)] = tx.Tr.Get(vk)
 }
 
-func prefetched(tx *engine.Tx, suffix []byte) (fdb.FutureByteSlice, bool) {
+func prefetched(tx *engine.Tx, vk fdb.Key) (fdb.FutureByteSlice, bool) {
 	m, _ := tx.Scratch()[prefetchKey{}].(map[string]fdb.FutureByteSlice)
-	f, ok := m[string(suffix)]
+	f, ok := m[string(vk)]
 	if ok {
-		delete(m, string(suffix)) // a second write of the key in tx reads again
+		delete(m, string(vk)) // a second write of the item in tx reads again
 	}
 	return f, ok
 }
@@ -138,7 +141,7 @@ func (h hook) OnMutation(ctx context.Context, m *engine.Mutation) error {
 			return nil
 		}
 	}
-	f, ok := prefetched(m.Tx, suffix)
+	f, ok := prefetched(m.Tx, vk)
 	if !ok {
 		f = tr.Get(vk)
 	}
