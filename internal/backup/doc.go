@@ -1,0 +1,208 @@
+// Package backup implements DynamoDB on-demand backups, point-in-time
+// recovery (PITR) and restores into a new table: CreateBackup,
+// DescribeBackup, ListBackups, DeleteBackup, RestoreTableFromBackup,
+// UpdateContinuousBackups, DescribeContinuousBackups and
+// RestoreTableToPointInTime (decision Q4, option b: a logical journal per
+// table, measured against fdbbackup/fdbrestore in docs/00-decisions.md).
+//
+// # Wiring
+//
+//	svc, _ := backup.New(ctx, engine, backup.Config{})
+//	engine.AddHook(svc.Hook())                 // the journal
+//	catalog.AddDescribeHook(svc.DescribeHook()) // RestoreSummary, SSEDescription
+//	svc.Register(registry)                      // jobs and the maintenance schedule
+//
+// internal/server/backup.go does this and registers the eight operations;
+// server.Config.Backup carries the Config (cmd/dynafdb/flags_backup.go).
+//
+// # Storage
+//
+// Everything lives in the cell's "backups" directory (layout.go), never in
+// the table's key space: DeleteTable (one ClearRange of the table prefix)
+// leaves backups, the journal and the PITR state alone, and a backup
+// outlives its table.
+//
+//   - Images (store.go): the items of a table at one point, laid out exactly
+//     like a table's item space (keys.ItemKey) after the image prefix, so
+//     engine.ScanItems reads them. A backup is an image, so is a PITR base.
+//     Store is the interface (idempotent puts and deletes by key, scan,
+//     stats, drop); FDBStore implements it, plus transactional variants
+//     (PutTx, DeleteTx, ScanTx) the jobs use so that a step's work and its
+//     progress commit together. An S3 store for export and import
+//     implements Store with deterministic object names.
+//   - The journal: one record per item change of a table whose journal is
+//     on, written by the mutation hook in the write's transaction, under
+//     ('l', tableID, shard, versionstamp, chunk) with SetVersionstampedKey.
+//     shard = Hash32(partition key) % 16: an item's records stay in commit
+//     order in one shard, replays run shard by shard, and there is no single
+//     hot range. A record holds the key, the new item (none for a delete),
+//     the request time, and the old item while an on-demand backup of the
+//     table is being taken. User versions come from a counter in
+//     Tx.Scratch, not Tx.NextRecordIndex (stream sequence numbers stay as
+//     they were).
+//   - The journal is on when the descriptor says so (Table.Ext["backup"]:
+//     PITR, Captures). Every write reads the descriptor with a read
+//     conflict, so a write racing with the change that turns it on retries
+//     and is journaled: the change's commit is an exact boundary.
+//
+// # On-demand backup: copy, then undo
+//
+// CreateBackup, in one transaction: backup metadata (CREATING), the
+// capture added to Ext (journal on, with old images), the capture start
+// versionstamp (SetVersionstampedValue), and the job KindBackupCopy (one
+// task per segment of the item space). The copy reads each range at its
+// own version (snapshot reads, StepItems items per step): a fuzzy copy.
+// Its last step records the capture end versionstamp and starts
+// KindBackupUndo: per shard, the journal records between start and end
+// are walked newest first and each one's old image put back into the
+// image (or the item removed). Per key, the last one applied is the old
+// image of the first change after the start: the item as it was at the
+// CreateBackup commit, whatever version the copy read it at. The backup is
+// then AVAILABLE, exactly the table at that commit (no later write), and
+// the capture ends. BackupCreationDateTime is the request time.
+//
+// A table deleted while its backup is copied keeps its data: the catalog's
+// drop guard (DropGuard, catalog.SetDropGuard) leaves it DELETING
+// (invisible to the data plane, its name taken) while its descriptor has a
+// capture, and the end of the last capture drops it. The backup completes
+// with the table as it was at the request, as on DynamoDB, where a backup
+// is not lost when its table is deleted.
+//
+// # Point-in-time recovery: base, journal, cut
+//
+// UpdateContinuousBackups(enabled) turns the journal on (Ext.PITR), writes
+// the PITR state and starts KindBaseCopy: the base image, a fuzzy copy
+// made after the journal started. When the copy ends, its end
+// versionstamp is recorded and EarliestRestorableDateTime is that time
+// (not the enable time: before, nothing can be restored).
+// LatestRestorableDateTime is now - Config.LatestLag (5 minutes).
+//
+// A restore at time T is a version cut (cut.go): the smallest versionstamp
+// of a journal record created after T, over all shards (or the read
+// version at the request). The state restored is the table at one commit
+// version: a TransactWriteItems is restored whole or not at all. Record
+// times are request times, taken before the retry loop and on several
+// API processes: a bisection per shard finds a record created before
+// T - 2 * CutMargin, every record before it was created before T, and a
+// forward scan from there meets the first record created after T.
+// Config.CutMargin must exceed the FDB retry budget plus the clock skew.
+// The cut is never before the base's end.
+//
+// The restore copies the base into the target (KindRestore), then replays
+// the journal records before the cut, oldest first, shard by shard
+// (KindReplay): per key, the newest record before the cut wins. Replaying
+// full images is idempotent, so the fuzzy base (copied over versions after
+// the journal started) ends exact. The cut is pinned in the PITR state
+// while the restore reads the base and the journal.
+//
+// Retention: the maintenance job (KindMaintain, every MaintainEvery) starts
+// a compaction (KindCompact) when the base lags the start of the window
+// (now - RecoveryPeriodInDays) by more than CompactEvery and no restore is
+// pinned: the records before the window start's cut are applied to the
+// base and cleared, shard by shard, and EarliestRestorableDateTime moves
+// there (at the start of the compaction). A point-in-time restore asked
+// during a compaction waits for it (PITR.Waiting). The same job drops the
+// base, journal and state of a disabled PITR or a dropped table (once no
+// restore reads them) and clears the journal of tables without PITR whose
+// on-demand backups are done.
+//
+// MaterializeAt (read.go) builds a table's state at T into a new image in
+// this process (base copied, journal replayed), ReadTableAt iterates it,
+// ReadBackup iterates a backup: the entry points of
+// ExportTableToPointInTime.
+//
+// The same with jobs (materialize.go, used by package export): PrepareCut
+// computes the cut of a time (or the read version), PinTx pins it under a
+// name until UnpinTx, MaterializeTx builds the state at the cut into an
+// image (KindMaterializeBase per segment, then KindMaterializeLog per
+// shard) and ChangesTx builds, per key changed between two cuts, its last
+// change (DecodeChange); each enqueues a given job (Next) in the
+// transaction that ends it. FDBStore.GetTx reads one item of an image.
+//
+// # Restores
+//
+// RestoreTableFromBackup and RestoreTableToPointInTime build the target's
+// descriptor from the backup's (or the source's) and the overrides
+// (BillingModeOverride, ProvisionedThroughputOverride,
+// OnDemandThroughputOverride, Global/LocalSecondaryIndexOverride: each
+// entry must be one of the source's indexes, unchanged but for its
+// throughput; an empty list restores none, and the attribute definitions
+// only the kept indexes use go with them; SSESpecificationOverride is
+// accepted and shown in SSEDescription, nothing is encrypted, decision
+// D12), validate it with catalog.ValidateCreate and create it CREATING
+// (catalog.CreateTx) with Ext["backup.restore"]. DescribeTable then shows
+// RestoreSummary (SourceBackupArn, SourceTableArn, RestoreDateTime: the
+// backup's creation time or T, RestoreInProgress true); it is gone once
+// ACTIVE (measured by ExtendDB on DynamoDB). Data plane requests answer
+// ResourceNotFoundException meanwhile, DeleteTable and UpdateTable
+// ResourceInUseException. Every item goes through engine.Apply on a
+// hand-built Checked: the mutation hooks build the LSI and GSI entries and
+// the item counters; stream, TTL, PITR, tags, deletion protection and
+// table class are not restored, as DynamoDB does. The last step sets the
+// table ACTIVE.
+//
+// IDs (backup, target table) are chosen before the retry loop, so a
+// commit replayed after commit_unknown_result finds its own work (D11):
+// one backup, one target, one base (TestUnknownResult).
+//
+// # Messages
+//
+// DynamoDB Local implements none of these operations (it answers
+// UnknownOperationException, probed 2026-12-21). The texts and the order
+// of the checks follow the ExtendDB suite, which measured them on Amazon
+// DynamoDB (tests/test_continuous_backups.py,
+// tests/test_backup_restore_fidelity.py): constraint texts of
+// TableName, BackupName, TargetTableName (its own length text, UTF-16
+// units, before the constraints), index override names, BackupType,
+// Limit, RecoveryPeriodInDays and the PITR flag; "Invalid Backup ARN",
+// "Invalid Request: BackupArn is not valid", AccessDeniedException "Access
+// is denied" for another account; TableNotFoundException "Table not found:
+// <name>" (CreateBackup, continuous backups, a CREATING table too);
+// BackupNotFoundException "Backup not found: <arn as sent>";
+// TableInUseException "Table: <name> is already being restored from
+// backup: <arn>"; "Invalid Request: Must override ProvisionedThroughput if
+// BillingMode is overridden to PROVISIONED for index <name>"; DeleteBackup
+// answering the description with status DELETED. Not verified (exception
+// names from the API model, texts ours): TableAlreadyExistsException,
+// BackupInUseException, SourceTableNotFoundException,
+// PointInTimeRecoveryUnavailableException,
+// ContinuousBackupsUnavailableException, InvalidRestoreTimeException, the
+// ListBackups cursor texts beyond the measured parts, and the
+// RestoreTableToPointInTime source and time checks.
+//
+// ExtendDB's tests/test_backup_restore_fidelity.py (excluded from
+// test/conformance: Local fails it) run by hand against dynafdb on
+// 2026-12-22: 164 of 187 pass. Of the 22 failures, 11 are strict xfails
+// that pass (a ListBackups cursor with whitespace answered with the
+// service's text, which ExtendDB lacks), 9 check that a restored table
+// reports ItemCount 0 once ACTIVE (below), one a GSI ProvisionedThroughput
+// of 0 shown for an on-demand table and one an SSEDescription from
+// CreateTable (control plane, package catalog); the error is a vector
+// index test.
+//
+// # Known differences
+//
+//   - EarliestRestorableDateTime is the end of the base copy, not the
+//     enable time; DescribeContinuousBackups omits it before.
+//   - Disabling PITR or dropping the table drops its history; DynamoDB
+//     keeps a system backup of a dropped table with PITR for 35 days.
+//   - A restored table shows its live ItemCount and TableSizeBytes; the
+//     service shows 0 until its six-hourly refresh.
+//   - ListBackups pages by creation time, then ID; SYSTEM and AWS_BACKUP
+//     list nothing (there are none).
+//   - No failure path yet: a backup or restore job that ends FAILED or
+//     ABORTED (dynafdbctl jobs abort) leaves the backup CREATING with its
+//     capture (the journal keeps old images), or the target CREATING
+//     (refused by DeleteTable) and the backup in use; dynafdbctl jobs
+//     retry resumes it.
+//   - The cut (and a compaction's) scans at least 2 * CutMargin of journal
+//     per shard in one transaction (5 s limit): very hot tables need a
+//     smaller margin.
+//   - A record holds the new item and, during an on-demand backup, the old
+//     one: a TransactWriteItems near 4 MB on a table with a stream and a
+//     backup in progress may pass FoundationDB's 10 MB transaction limit
+//     (not tested).
+//   - Journal cost: a PITR table writes each change twice (item, then
+//     record with the new image); during an on-demand backup the record
+//     carries the old image too. Measured in docs/00-decisions.md (Q4).
+package backup

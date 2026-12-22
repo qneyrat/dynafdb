@@ -89,13 +89,33 @@
 //
 // # Statuses
 //
+// A table restored by package backup is created CREATING (CreateTx, from a
+// descriptor validated by ValidateCreate, the CreateTable rules) and set
+// ACTIVE by the restore job (MutateTx); meanwhile the data plane answers
+// ResourceNotFoundException, DeleteTable and UpdateTable
+// ResourceInUseException MsgTableBeingCreated (wording not verified).
+// Describe hooks (AddDescribeHook) let that package add RestoreSummary and
+// SSEDescription, and its drop guard (SetDropGuard) keeps a DELETING table
+// whose on-demand backup is still being copied: DropTx then leaves it
+// DELETING, and the backup package drops it at the end of the copy.
+//
 // A table is ACTIVE at creation, like DynamoDB Local. DeleteTable marks it
 // DELETING (and enqueues a KindDropTable job when Catalog.Jobs is set),
 // answers with the DELETING description, then drops it in a second
 // transaction: directory removal (one ClearRange of the whole prefix),
 // counters and descriptor. If the process dies in between, a worker
 // running DropTableHandler finishes it; the name stays taken until then.
-// Data plane operations treat a DELETING table as missing.
+// The drop transaction first calls StreamHooks.OnDrop (the streams package
+// keeps the table's streams readable for 24 hours). Data plane operations
+// treat a DELETING table as missing.
+//
+// A table ARN ("arn:<partition>:dynamodb:<region>:<account>:table/<name>")
+// is accepted in place of TableName by DescribeTable and, through
+// engine.TableForRequest, the single-table data plane operations and the
+// batches (ResolveTableName, tablearn.go; DynamoDB Local's rules). An
+// UpdateTable that changes the stream status refuses a capacity change
+// (MsgStreamAndCapacity, DynamoDB Local) and a GSI creation or deletion
+// (MsgStreamAndIndex, Amazon DynamoDB; stream_rules.go).
 //
 // StreamHooks (SetStreamHooks) let the streams package follow the stream
 // specification: OnChange runs in the CreateTable transaction of a table

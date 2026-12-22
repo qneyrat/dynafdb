@@ -230,7 +230,7 @@ func TestRegisterPanics(t *testing.T) {
 func TestErrorJSON(t *testing.T) {
 	e := NewTransactionCanceledException([]CancellationReason{{Code: "None"}, {Code: "ConditionalCheckFailed", Message: "The conditional request failed", Item: json.RawMessage(`{"pk":{"S":"a"}}`)}})
 	b, _ := json.Marshal(e)
-	want := `{"__type":"com.amazonaws.dynamodb.v20120810#TransactionCanceledException","Message":"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ConditionalCheckFailed]","CancellationReasons":[{"Code":"None"},{"Item":{"pk":{"S":"a"}},"Code":"ConditionalCheckFailed","Message":"The conditional request failed"}]}`
+	want := `{"__type":"com.amazonaws.dynamodb.v20120810#TransactionCanceledException","CancellationReasons":[{"Code":"None"},{"Code":"ConditionalCheckFailed","Item":{"pk":{"S":"a"}},"Message":"The conditional request failed"}],"Message":"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ConditionalCheckFailed]"}`
 	if string(b) != want {
 		t.Errorf("got  %s\nwant %s", b, want)
 	}

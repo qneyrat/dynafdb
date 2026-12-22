@@ -103,10 +103,27 @@ func ParseItem(data []byte) (Item, error) {
 type Values map[string]AV
 
 // UnmarshalJSON decodes and validates the entries. JSON null leaves a nil map.
-// On error *v is left unchanged.
+// On a serialization error *v is left unchanged. On a validation error of an
+// entry (the JSON itself is well formed), *v holds every entry name, each
+// with a zero AV: DynamoDB checks the placeholder keys of
+// ExpressionAttributeValues before their values in the single-item
+// operations ('ExpressionAttributeValues contains invalid key: Syntax
+// error; key: "b"' wins over an empty value of another entry, DynamoDB
+// Local; engine.PrecheckItem reads the names).
 func (v *Values) UnmarshalJSON(data []byte) error {
 	m, err := ParseValues(data)
 	if err != nil {
+		if te, ok := err.(*Error); ok && te.Code == CodeValidation {
+			p := parser{data: data}
+			p.ws()
+			if ents, perr := p.entries(0, standaloneNesting); perr == nil {
+				keys := make(Values, len(ents))
+				for _, e := range ents {
+					keys[e.name] = AV{}
+				}
+				*v = keys
+			}
+		}
 		return err
 	}
 	*v = m

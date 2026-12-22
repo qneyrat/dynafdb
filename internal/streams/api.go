@@ -57,14 +57,29 @@ func (s *Service) resolve(tr fdb.ReadTransaction, arn string) (resolved, error) 
 		return resolved{}, nil
 	}
 	t, err := s.cat.Lookup(tr, name)
-	if err != nil || t == nil || !t.Active() {
-		return resolved{}, err
-	}
-	st, err := s.cache.get(t)
 	if err != nil {
 		return resolved{}, err
 	}
-	return resolved{t: t, st: st, stream: st.Stream(label)}, nil
+	if t != nil && t.Active() {
+		st, err := s.cache.get(t)
+		if err != nil {
+			return resolved{}, err
+		}
+		if x := st.Stream(label); x != nil {
+			return resolved{t: t, st: st, stream: x}, nil
+		}
+	}
+	// A stream of a table dropped under this name (records.go).
+	tbs, err := s.deadStreams(tr, name)
+	if err != nil {
+		return resolved{}, err
+	}
+	for _, tb := range tbs {
+		if x := tb.State.Stream(label); x != nil {
+			return resolved{t: tb.table, st: tb.State, stream: x}, nil
+		}
+	}
+	return resolved{}, nil
 }
 
 // ---- ListStreams
@@ -88,6 +103,9 @@ func (s *Service) ListStreams(ctx context.Context, in *api.ListStreamsInput) (*a
 	empty := &api.ListStreamsOutput{Streams: []api.Stream{}}
 	startTable, startLabel := "", ""
 	if in.ExclusiveStartStreamArn != nil {
+		if err := s.checkARNShape(*in.ExclusiveStartStreamArn, false); err != nil {
+			return nil, err
+		}
 		var ok bool
 		if startTable, startLabel, ok = s.parseARN(*in.ExclusiveStartStreamArn); !ok {
 			return empty, nil
@@ -106,17 +124,33 @@ func (s *Service) ListStreams(ctx context.Context, in *api.ListStreamsInput) (*a
 			if err != nil {
 				return false, err
 			}
+			skipping := name == startTable && startLabel != ""
+			// The streams of tables dropped under this name (records.go)
+			// come first, and are listed only for a TableName: the
+			// cell-wide listing shows live tables' streams (the start
+			// stream is still looked for among the dropped ones, for a
+			// table dropped between two pages).
 			var ss []*Stream
+			dead := 0
+			if in.TableName != nil || skipping {
+				tbs, err := s.deadStreams(tr, name)
+				if err != nil {
+					return false, err
+				}
+				for _, tb := range tbs {
+					ss = append(ss, tb.State.Streams...)
+				}
+				dead = len(ss)
+			}
 			if t != nil && t.Active() {
 				st, err := s.cache.get(t)
 				if err != nil {
 					return false, err
 				}
-				ss = st.Streams
+				ss = append(ss, st.Streams...)
 			}
-			skipping := name == startTable && startLabel != ""
 			found := !skipping
-			for _, x := range ss {
+			for i, x := range ss {
 				if len(out) > limit {
 					break
 				}
@@ -124,6 +158,9 @@ func (s *Service) ListStreams(ctx context.Context, in *api.ListStreamsInput) (*a
 					if x.Label == startLabel {
 						skipping, found = false, true
 					}
+					continue
+				}
+				if i < dead && in.TableName == nil {
 					continue
 				}
 				out = append(out, entry{name, x.Label})
@@ -234,6 +271,9 @@ func (s *Service) DescribeStream(ctx context.Context, in *api.DescribeStreamInpu
 		filtered = true
 	}
 	arn := *in.StreamArn
+	if err := s.checkARNShape(arn, true); err != nil {
+		return nil, err
+	}
 	type res struct {
 		r resolved
 		b bounds
@@ -360,7 +400,7 @@ func (s *Service) GetShardIterator(ctx context.Context, in *api.GetShardIterator
 	}
 	var seq keys.Versionstamp
 	if in.SequenceNumber != nil {
-		if n := len(*in.SequenceNumber); n < 21 {
+		if n := seqLen(*in.SequenceNumber); n < 21 {
 			return nil, lengthErr(*in.SequenceNumber, "sequenceNumber", true, 21)
 		} else if n > 40 {
 			return nil, lengthErr(*in.SequenceNumber, "sequenceNumber", false, 40)
@@ -375,6 +415,9 @@ func (s *Service) GetShardIterator(ctx context.Context, in *api.GetShardIterator
 		return nil, err
 	}
 	arn := *in.StreamArn
+	if err := s.checkARNShape(arn, true); err != nil {
+		return nil, err
+	}
 	p, err := fdbx.Read(ctx, s.db, func(tr fdb.ReadTransaction) (position, error) {
 		r, err := s.resolve(tr, arn)
 		if err != nil {
@@ -505,7 +548,7 @@ func (s *Service) GetRecords(ctx context.Context, in *api.GetRecordsInput) (*api
 		if trimmedAt(p, trim) {
 			return page{}, trimmed()
 		}
-		recs, last, exhausted, err := s.readShard(tr, r.t, g.Num, p, limit)
+		recs, last, exhausted, err := s.readShard(tr, r.st.recPrefix(r.t), g.Num, p, limit)
 		if err != nil {
 			return page{}, err
 		}
@@ -537,12 +580,12 @@ func (s *Service) GetRecords(ctx context.Context, in *api.GetRecordsInput) (*api
 // readShard reads up to limit whole records (and about MaxRecordsBytes)
 // from a position. It returns the records, their versionstamps, and
 // whether the shard's range was read to its end.
-func (s *Service) readShard(tr fdb.ReadTransaction, t *catalog.Table, gen uint64, p position, limit int) ([]*Record, []keys.Versionstamp, bool, error) {
+func (s *Service) readShard(tr fdb.ReadTransaction, prefix []byte, gen uint64, p position, limit int) ([]*Record, []keys.Versionstamp, bool, error) {
 	var begin, end []byte
 	if p.After {
-		begin, end = keys.StreamRangeAfter(t.Prefix, gen, uint64(p.Shard), p.VS)
+		begin, end = keys.StreamRangeAfter(prefix, gen, uint64(p.Shard), p.VS)
 	} else {
-		begin, end = keys.StreamRangeAt(t.Prefix, gen, uint64(p.Shard), p.VS)
+		begin, end = keys.StreamRangeAt(prefix, gen, uint64(p.Shard), p.VS)
 	}
 	it := tr.GetRange(fdb.KeyRange{Begin: fdb.Key(begin), End: fdb.Key(end)}, fdb.RangeOptions{Mode: fdb.StreamingModeIterator}).Iterator()
 	var (
@@ -576,7 +619,7 @@ func (s *Service) readShard(tr fdb.ReadTransaction, t *catalog.Table, gen uint64
 		if err != nil {
 			return nil, nil, false, err
 		}
-		_, _, vs, chunk, err := keys.DecodeStreamKey(t.Prefix, kv.Key)
+		_, _, vs, chunk, err := keys.DecodeStreamKey(prefix, kv.Key)
 		if err != nil {
 			return nil, nil, false, err
 		}

@@ -25,10 +25,15 @@ func OriginFromContext(ctx context.Context, op string) Origin {
 	return o
 }
 
-// TableForRequest checks TableName and returns the active table (or the
+// TableForRequest checks TableName (a table name or a table ARN,
+// catalog.ResolveTableName) and returns the active table (or the
 // ValidationException / ResourceNotFoundException DynamoDB sends). It reads
 // the catalog through its cache in a short read transaction.
 func (e *Engine) TableForRequest(ctx context.Context, name *string) (*catalog.Table, error) {
+	name, err := catalog.ResolveTableName(name)
+	if err != nil {
+		return nil, err
+	}
 	if err := catalog.CheckTableName(name); err != nil {
 		return nil, err
 	}
@@ -180,9 +185,15 @@ func (e *Engine) condition(t *catalog.Table, ce *string, expected map[string]api
 	if err := env.Validate(); err != nil {
 		return nil, clientError(err)
 	}
+	if err := CheckValuesSize(env); err != nil {
+		return nil, err
+	}
 	cond, err := expr.ParseCondition(*ce, env)
 	if err != nil {
 		return nil, clientError(err)
+	}
+	if err := CheckResolvedSize(env, *ce, MsgConditionTooLarge); err != nil {
+		return nil, err
 	}
 	if err := env.CheckUnused(); err != nil {
 		return nil, clientError(err)
@@ -290,9 +301,15 @@ func (e *Engine) prepareUpdate(t *catalog.Table, in *api.UpdateItemInput, deferK
 	if err := env.Validate(); err != nil {
 		return nil, clientError(err)
 	}
+	if err := CheckValuesSize(env); err != nil {
+		return nil, err
+	}
 	if in.UpdateExpression != nil {
 		if op.Update, err = expr.ParseUpdate(*in.UpdateExpression, env); err != nil {
 			return nil, clientError(err)
+		}
+		if err := CheckResolvedSize(env, *in.UpdateExpression, MsgUpdateTooLarge); err != nil {
+			return nil, err
 		}
 		// The statement limit comes before the condition is parsed.
 		if op.Update.StatementSize() > types.MaxItemSize {
@@ -302,6 +319,9 @@ func (e *Engine) prepareUpdate(t *catalog.Table, in *api.UpdateItemInput, deferK
 	if in.ConditionExpression != nil {
 		if op.Cond, err = expr.ParseCondition(*in.ConditionExpression, env); err != nil {
 			return nil, clientError(err)
+		}
+		if err := CheckResolvedSize(env, *in.ConditionExpression, MsgConditionTooLarge); err != nil {
+			return nil, err
 		}
 	}
 	if err := env.CheckUnused(); err != nil {

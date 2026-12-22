@@ -99,7 +99,7 @@ Changement de version mineure (7.4 → 8.0) : incompatible, tous les processus r
 
 ## Sauvegarde
 
-Pas encore de sauvegarde par table : c'est P5 (question Q4 : `fdbrestore` sur une plage avec réécriture de préfixe, ou le bulk dump/load de la 8.0). En attendant, le seul filet est la sauvegarde du cluster FDB entier (`FoundationDBBackup` de l'opérateur, agents de backup vers un stockage objet), qui restaure toutes les cellules d'un coup à un instant donné. Non testé avec dynafdb.
+Les backups par table (CreateBackup, PITR) sont faits par dynafdb lui-même, dans FDB (décision D14, à confirmer ; `internal/backup`) : ils ne protègent pas d'une perte du cluster. Pour ça, le seul filet est la sauvegarde du cluster FDB entier (`FoundationDBBackup` de l'opérateur, agents de backup vers un stockage objet), qui restaure toutes les cellules d'un coup à un instant donné. Non testé avec dynafdb.
 
 ## Runbooks
 

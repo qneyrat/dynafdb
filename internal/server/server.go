@@ -9,8 +9,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/qneyrat/dynafdb/internal/backup"
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
+	"github.com/qneyrat/dynafdb/internal/export"
 	"github.com/qneyrat/dynafdb/internal/jobs"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/sigv4"
@@ -26,8 +28,9 @@ const (
 
 // Config configures a Server.
 type Config struct {
-	// Auth is AuthNone (development: every request is accepted) or
-	// AuthSigV4 (access keys from the catalog, dynafdbctl keys create).
+	// Auth is AuthNone (development: every request is accepted),
+	// AuthSigned (a signature is required, any key accepted, auth_signed.go)
+	// or AuthSigV4 (access keys from the catalog, dynafdbctl keys create).
 	Auth string
 	// SigningRegion, when set, is the only region accepted in signatures;
 	// empty accepts any region (as DynamoDB Local does).
@@ -52,6 +55,12 @@ type Config struct {
 	// Throttle enables RCU/WCU throttling (throttle.go, package throttle);
 	// nil disables it (the default: DynamoDB Local does not throttle).
 	Throttle *throttle.Config
+	// Backup configures backups and point-in-time recovery (backup.go,
+	// package backup); zero values take the package defaults.
+	Backup backup.Config
+	// Export configures S3 exports and imports (export.go, package
+	// export); zero values take the package defaults.
+	Export export.Config
 }
 
 // Server wires the DynamoDB API to the engine. It is an http.Handler.
@@ -64,6 +73,8 @@ type Server struct {
 	Jobs *jobs.Registry
 
 	registered map[string]bool
+	backup     *backup.Service // backup.go
+	export     *export.Service // export.go
 
 	icMu         sync.Mutex
 	interceptors atomic.Pointer[[]Interceptor]
@@ -121,6 +132,8 @@ func New(cfg Config, cat *catalog.Catalog, eng *engine.Engine) (*Server, error) 
 	pc := protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics}
 	switch cfg.Auth {
 	case "", AuthNone:
+	case AuthSigned:
+		pc.Auth = signedAnyKey{}
 	case AuthSigV4:
 		store := cfg.Credentials
 		if store == nil {

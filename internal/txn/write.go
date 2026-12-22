@@ -3,6 +3,7 @@ package txn
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -38,9 +39,12 @@ type action struct {
 	op *engine.WriteOp
 	// reason, when set, is the message of a ValidationError cancellation
 	// reason known before any read: a key attribute of the wrong scalar
-	// type (op is nil), or an update of a key attribute (op then only
+	// type or too large (op is nil), or an update of a key attribute (op then only
 	// checks the item's condition, which DynamoDB evaluates first).
 	reason string
+	// dup makes a failed condition a DuplicateItem reason (a PartiQL
+	// INSERT of ExecuteTransaction, partiql.go).
+	dup bool
 }
 
 // keyUpdateCheck builds the op of an Update that sets a key attribute: a
@@ -91,7 +95,8 @@ func newAction(i int, it api.TransactWriteItem) (*action, error) {
 }
 
 // parseExpressions checks the expressions of an action without its table
-// (syntax, placeholders, unused placeholders): DynamoDB reports these
+// (placeholder maps, the size of the values, syntax, the resolved size of
+// each expression, unused placeholders): DynamoDB reports these
 // before missing members, sizes, tables and keys. The engine parses them
 // again, with the table, in prepare.
 func (a *action) parseExpressions() error {
@@ -102,14 +107,23 @@ func (a *action) parseExpressions() error {
 	if err := env.Validate(); err != nil {
 		return exprError(err)
 	}
+	if err := engine.CheckValuesSize(env); err != nil {
+		return err
+	}
 	if a.update != nil {
 		if _, err := expr.ParseUpdate(*a.update, env); err != nil {
 			return exprError(err)
+		}
+		if err := engine.CheckResolvedSize(env, *a.update, engine.MsgUpdateTooLarge); err != nil {
+			return err
 		}
 	}
 	if a.cond != nil {
 		if _, err := expr.ParseCondition(*a.cond, env); err != nil {
 			return exprError(err)
+		}
+		if err := engine.CheckResolvedSize(env, *a.cond, engine.MsgConditionTooLarge); err != nil {
+			return err
 		}
 	}
 	return exprError(env.CheckUnused())
@@ -207,7 +221,7 @@ func itemID(t *catalog.Table, key types.Item) (string, error) {
 // fails, the token record is read (checkToken) and a mismatch wins. A
 // request that passes every check reads the token in its write
 // transaction anyway (runWrite), so the success path costs no extra read.
-func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsInput, hash []byte) ([]*action, error) {
+func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsInput, hash []byte, faults []MemberFault) ([]*action, error) {
 	items := in.TransactItems
 	switch {
 	case items == nil:
@@ -220,29 +234,40 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 	if in.ClientRequestToken != nil && utf8.RuneCountInString(*in.ClientRequestToken) > MaxTokenLength {
 		return nil, tokenTooLong(*in.ClientRequestToken)
 	}
+	// One action at a time: its shape, its expressions, then the 400 KB of
+	// a Put (DynamoDB Local: a syntax error of the first action wins over a
+	// second action with no operation and over a null TableName in any
+	// action; an oversized Put wins over the next action's expressions,
+	// ExtendDB suite, tests/test_transact_validation_order.py).
 	acts := make([]*action, len(items))
 	for i, it := range items {
 		a, err := newAction(i, it)
 		if err != nil {
 			return nil, err
 		}
+		var f MemberFault
+		if i < len(faults) {
+			f = faults[i]
+		}
+		if f.Values != nil && (a.cond != nil || a.update != nil) {
+			return nil, f.Values
+		}
+		if err := a.parseExpressions(); err != nil {
+			return nil, err
+		}
+		if f.Data != nil {
+			return nil, f.Data
+		}
+		if a.kind == engine.WritePut {
+			if err := types.ValidateItemSize(a.item); err != nil {
+				return nil, validation(types.MsgItemTooLarge)
+			}
+		}
 		acts[i] = a
 	}
 	for _, a := range acts {
 		if a.tableName == nil {
 			return nil, nullMember(a.i, a.member, "tableName")
-		}
-	}
-	for _, a := range acts {
-		if err := a.parseExpressions(); err != nil {
-			return nil, err
-		}
-	}
-	for _, a := range acts {
-		if a.kind == engine.WritePut {
-			if err := types.ValidateItemSize(a.item); err != nil {
-				return nil, validation(types.MsgItemTooLarge)
-			}
 		}
 	}
 	size := 0
@@ -277,6 +302,11 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 	for _, a := range acts {
 		t, ok := tables[*a.tableName]
 		if !ok {
+			if strings.HasPrefix(*a.tableName, "arn:") {
+				// DynamoDB Local looks a table ARN up as a name here (the
+				// single-item operations accept it): not found.
+				return catalog.NotFound()
+			}
 			var err error
 			if t, err = x.Engine.TableForRequest(ctx, a.tableName); err != nil {
 				return err
@@ -294,8 +324,12 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 			kerr = types.ValidateKey(a.key, t.KeySchema)
 		}
 		var te *types.Error
-		if errors.As(kerr, &te) && te.Reason == types.ReasonKeyTypeMismatch {
-			a.reason = types.MsgKeyTypeMismatch
+		if errors.As(kerr, &te) && (te.Reason == types.ReasonKeyTypeMismatch || te.Reason == types.ReasonKeyTooLarge) {
+			// A key attribute of the wrong type or too large is a
+			// ValidationError reason: the other actions are still checked,
+			// and the item takes no part in the duplicate check (DynamoDB
+			// Local).
+			a.reason = te.Message
 			continue
 		}
 		op, err := x.prepare(a)
@@ -388,15 +422,27 @@ var errRerun = errors.New("txn: rerun")
 // transaction. hash identifies the request content for ClientRequestToken
 // (RequestHash of the raw body); nil computes it from in.
 func (x *Executor) TransactWriteItems(ctx context.Context, in *api.TransactWriteItemsInput, hash []byte) (*api.TransactWriteItemsOutput, error) {
+	return x.TransactWriteItemsFaults(ctx, in, hash, nil, nil)
+}
+
+// TransactWriteItemsFaults is TransactWriteItems for a body whose decoding
+// failed on invalid attribute values (decodeErr, a ValidationException):
+// in is the rest of the decoded body and faults the errors of each entry
+// (MemberFaults). Each fault is reported at its entry's turn; decodeErr
+// is returned if no check reports anything before the items are read.
+func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.TransactWriteItemsInput, hash []byte, faults []MemberFault, decodeErr error) (*api.TransactWriteItemsOutput, error) {
 	var err error
 	if hash == nil {
 		if hash, err = HashInput(in); err != nil {
 			return nil, err
 		}
 	}
-	acts, err := x.prepareWrite(ctx, in, hash)
+	acts, err := x.prepareWrite(ctx, in, hash, faults)
 	if err != nil {
 		return nil, err
+	}
+	if decodeErr != nil {
+		return nil, decodeErr
 	}
 	token := ""
 	if in.ClientRequestToken != nil {
@@ -481,7 +527,7 @@ func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, h
 						// The request succeeded, so its keys fitted: a
 						// table recreated since with another key schema.
 						// DynamoDB Local then answers the key error.
-						if a.reason == types.MsgKeyTypeMismatch {
+						if a.op == nil && (a.reason == types.MsgKeyTypeMismatch || a.reason == types.MsgKeyTooLarge) {
 							return nil, validation(a.reason)
 						}
 					}
@@ -567,6 +613,9 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 			r := protocol.CancellationReason{Code: CodeConditionalCheckFailed, Message: MsgConditionFailed}
 			if a.kind == engine.WriteCheck {
 				r.Message = MsgCheckFailed
+			}
+			if a.dup {
+				r = protocol.CancellationReason{Code: CodeDuplicateItem, Message: MsgDuplicateItemExists}
 			}
 			if a.op.ReturnOldOnFailure && ch.Old.Item != nil {
 				r.Item = ch.Old.Item
@@ -662,11 +711,17 @@ func readSizes(tr fdb.ReadTransaction, acts []*action) ([]int, error) {
 }
 
 // writeOutput builds the response: ConsumedCapacity per table in the
-// requested mode, ItemCollectionMetrics for tables with local secondary
+// requested mode, oldest table first, ItemCollectionMetrics for tables with local secondary
 // indexes when SIZE is requested.
 func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, o *outcome) *api.TransactWriteItemsOutput {
 	out := &api.TransactWriteItemsOutput{}
-	for _, c := range o.Consumed {
+	created := make(map[string]time.Time, len(acts))
+	for _, a := range acts {
+		created[a.t.Name] = a.t.CreatedAt
+	}
+	cs := append([]capacity.Consumed(nil), o.Consumed...)
+	oldestFirst(cs, created)
+	for _, c := range cs {
 		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}

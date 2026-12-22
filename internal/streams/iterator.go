@@ -57,9 +57,19 @@ func iteratorMAC(key []byte, arn string, payload []byte) []byte {
 // decodeIterator checks and decodes an iterator; ok is false for anything
 // this cell did not issue.
 func decodeIterator(key []byte, it string) (arn string, p position, ok bool) {
-	parts := strings.SplitN(it, "|", 3)
-	if len(parts) != 3 || parts[1] != "1" {
+	// "<arn>|<version>|<base64>", where DynamoDB also accepts trailing '|'
+	// (an iterator padded with '|' up to 2048 characters still reads) and
+	// the version written with leading zeros or '+' ("001", "+1"):
+	// measured by the ExtendDB suite, tests/test_streams_sequence_number_form.py;
+	// DynamoDB Local reads both.
+	parts := strings.Split(it, "|")
+	if len(parts) < 3 || !isVersionOne(parts[1]) {
 		return "", p, false
+	}
+	for _, extra := range parts[3:] {
+		if extra != "" {
+			return "", p, false
+		}
 	}
 	raw, err := base64.StdEncoding.DecodeString(parts[2])
 	if err != nil || len(raw) < 1+16 {
@@ -97,4 +107,12 @@ func decodeIterator(key []byte, it string) (arn string, p position, ok bool) {
 	copy(p.VS[:], b[1:])
 	p.IssuedMs = int64(binary.BigEndian.Uint64(b[1+keys.VersionstampLen:]))
 	return parts[0], p, true
+}
+
+// isVersionOne reports whether v is the iterator version 1: decimal digits
+// with leading zeros and at most one leading '+'.
+func isVersionOne(v string) bool {
+	v = strings.TrimPrefix(v, "+")
+	v = strings.TrimLeft(v, "0")
+	return v == "1"
 }

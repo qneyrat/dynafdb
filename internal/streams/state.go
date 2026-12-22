@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/keys"
@@ -32,6 +34,22 @@ type State struct {
 	NextGen uint64 `json:"nextGen"`
 	// Streams, oldest first. Only the last one may be enabled.
 	Streams []*Stream `json:"streams,omitempty"`
+	// Records is the key prefix of the table's stream records: a
+	// directory of the cell's "stream-records" directory, named by the
+	// table ID (RecordsOf), outside the table's key space, so that the
+	// records outlive DeleteTable (records.go). nil for a state created
+	// before it existed: the records are then in the table's prefix.
+	Records   []byte `json:"records,omitempty"`
+	RecordsOf string `json:"recordsOf,omitempty"`
+}
+
+// recPrefix returns the prefix the record keys of t start with
+// (keys.StreamKey's tablePrefix).
+func (st *State) recPrefix(t *catalog.Table) []byte {
+	if st.Records != nil && st.RecordsOf == t.ID {
+		return st.Records
+	}
+	return t.Prefix
 }
 
 // Stream is one stream of the table (one StreamArn, one label).
@@ -240,24 +258,58 @@ func FormatSeq(vs keys.Versionstamp) string {
 	return s
 }
 
-// ParseSeq reads a sequence number (any number of leading zeros).
+// ParseSeq reads a sequence number: decimal digits with any number of
+// leading zeros and at most one leading '+'. A digit may be any Unicode
+// decimal digit (category Nd) below U+10000, as Amazon DynamoDB accepts
+// (Arabic-Indic, Devanagari, fullwidth; measured by the ExtendDB suite,
+// tests/test_streams_sequence_number_form.py, not verified; DynamoDB Local
+// accepts '+'); superscripts, circled digits and digits outside the Basic
+// Multilingual Plane are refused.
 func ParseSeq(s string) (keys.Versionstamp, bool) {
 	var vs keys.Versionstamp
+	s = strings.TrimPrefix(s, "+")
 	if s == "" {
 		return vs, false
 	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
+	ascii := make([]byte, 0, len(s))
+	for _, r := range s {
+		d, ok := digitValue(r)
+		if !ok {
 			return vs, false
 		}
+		ascii = append(ascii, '0'+d)
 	}
-	n, ok := new(big.Int).SetString(s, 10)
+	n, ok := new(big.Int).SetString(string(ascii), 10)
 	if !ok || n.Cmp(maxVS) >= 0 {
 		return vs, false
 	}
 	n.FillBytes(vs[:])
 	return vs, true
 }
+
+// digitValue is the value of a decimal digit of the Basic Multilingual
+// Plane. Unicode puts every Nd digit in a run of whole sets of ten starting
+// at a zero, so the value is the distance to the start of the run, modulo
+// ten.
+func digitValue(r rune) (byte, bool) {
+	if r >= '0' && r <= '9' {
+		return byte(r - '0'), true
+	}
+	if r >= 0x10000 || !unicode.IsDigit(r) {
+		return 0, false
+	}
+	first := r
+	for first > 0 && unicode.IsDigit(first-1) {
+		first--
+	}
+	return byte((r - first) % 10), true
+}
+
+// seqLen is the length of a SequenceNumber as DynamoDB counts it:
+// characters, not bytes nor UTF-16 code units (21 digits of U+1D7CE get
+// the form refusal, not the length one: ExtendDB suite,
+// tests/test_streams_sequence_number_form.py).
+func seqLen(s string) int { return utf8.RuneCountInString(s) }
 
 // clone returns a deep copy of st (descriptor states are shared).
 func (st *State) clone() *State {

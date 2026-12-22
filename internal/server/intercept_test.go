@@ -221,9 +221,9 @@ func TestInterceptorSeesEveryCall(t *testing.T) {
 	}
 
 	// An operation without a handler goes through the interceptors too.
-	st, _ = ddbPost(t, e.url, "CreateBackup", `{"TableName":"seam_a","BackupName":"b"}`)
-	if c = e.rec.last(t); st != 400 || c.op != "CreateBackup" || c.errType != "UnknownOperationException" {
-		t.Fatalf("CreateBackup %d %+v", st, c)
+	st, _ = ddbPost(t, e.url, "DescribeContributorInsights", `{"TableName":"seam_a"}`)
+	if c = e.rec.last(t); st != 400 || c.op != "DescribeContributorInsights" || c.errType != "UnknownOperationException" {
+		t.Fatalf("DescribeContributorInsights %d %+v", st, c)
 	}
 
 	// Order: Before by Order, After reversed.

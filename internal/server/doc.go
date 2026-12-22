@@ -18,7 +18,10 @@
 //	indexes.go      OrderIndexes   LSI/GSI hook, GSI backfill and drop  (package index)
 //	ttl.go          OrderTTL       UpdateTimeToLive, DescribeTimeToLive, TTL hook, sweep (package ttl)
 //	streams.go      OrderStreams   ListStreams, DescribeStream, GetShardIterator, GetRecords
+//	backup.go       OrderBackup    CreateBackup, DescribeBackup, ListBackups, DeleteBackup, RestoreTableFromBackup,
+//	                               Update/DescribeContinuousBackups, RestoreTableToPointInTime, journal hook (package backup)
 //	throttle.go     OrderThrottle  RCU/WCU throttling interceptor when Config.Throttle is set (package throttle)
+//	partiql.go      OrderPartiQL   ExecuteStatement, BatchExecuteStatement, ExecuteTransaction (packages partiql, partiql/exec)
 //
 // A feature file looks like:
 //
@@ -40,7 +43,8 @@
 // by unimplemented.go: 400 UnknownOperationException "An unknown operation
 // was requested.", as DynamoDB Local does for what it lacks. That file is
 // the single list of missing operations; a new handler takes precedence
-// without editing it.
+// at once, and its operation must then be removed from that list
+// (TestUnimplementedList).
 //
 // # Decoding and validation order
 //
@@ -103,9 +107,17 @@
 //
 // # Authentication
 //
-// Config.Auth is "none" (development) or "sigv4": signatures are verified
-// by package sigv4 against the access keys stored in the catalog
-// (catalog.CredentialStore, cached 10 s; created with dynafdbctl keys
-// create). Config.SigningRegion restricts the accepted region; empty
-// accepts any.
+// Config.Auth is "none" (development), "signed" or "sigv4": with sigv4,
+// signatures are verified by package sigv4 against the access keys stored
+// in the catalog (catalog.CredentialStore, cached 10 s; created with
+// dynafdbctl keys create). Config.SigningRegion restricts the accepted
+// region; empty accepts any. "signed" (AuthSigned, auth_signed.go) behaves
+// like DynamoDB Local: a request without an Authorization header gets
+// MissingAuthenticationTokenException, any key and signature are accepted;
+// test/conformance needs it for the rows that send unsigned requests.
+//
+// stringbool.go registers the boolean members DynamoDB also reads from a
+// JSON string (protocol.RegisterStringBool: SSESpecification.Enabled).
+// conf_misc_test.go holds the answers found by the external suites outside
+// PartiQL (transactions, expression sizes, table ARNs, stream forms).
 package server

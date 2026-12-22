@@ -450,13 +450,16 @@ func (c *checker) cond(n *pnode) (Condition, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := c.distinct("BETWEEN", ops); err != nil {
-			return nil, err
-		}
+		// The operand types before the repeated first operand (DynamoDB
+		// Local; ExtendDB suite, tests/test_condition_distinct_operand.py:
+		// "a BETWEEN a AND :t" with a BOOL :t is a type error).
 		for _, o := range ops {
 			if err := c.scalarOperand("BETWEEN", o); err != nil {
 				return nil, err
 			}
+		}
+		if err := c.distinct("BETWEEN", ops); err != nil {
+			return nil, err
 		}
 		lo, lok := ops[1].(*ValueOperand)
 		hi, hok := ops[2].(*ValueOperand)

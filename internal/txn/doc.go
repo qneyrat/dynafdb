@@ -6,19 +6,26 @@
 // Up to 100 actions (Put, Update, Delete, ConditionCheck) on one or more
 // tables, applied in a single FoundationDB transaction:
 //
-//  1. Static validation, in DynamoDB Local's order (testdata/oracle_txn.json):
+//  1. Static validation, in DynamoDB Local's order (testdata/oracle_txn.json,
+//     internal/server/conf_misc_test.go):
 //     the list (null, empty, more than 100), ClientRequestToken (36
-//     characters at most), one action per entry, TableName of every
-//     entry, the expressions of every entry (syntax, placeholders, unused
-//     placeholders: they win over everything below), the 400 KB size
-//     of each Put, the 4 MB payload (MaxPayload: item of a Put or key of
+//     characters at most), then entry by entry: one action, its
+//     expressions (their attribute values, placeholder maps, attribute names of at most 65,535
+//     bytes, ExpressionAttributeValues of at most 2 MiB, syntax, each
+//     expression of at most 1 MiB with its placeholders resolved, unused
+//     placeholders), the values of its Item or Key and the 400 KB size
+//     of a Put; then the TableName of
+//     every entry, the 4 MB payload (MaxPayload: item of a Put or key of
 //     the others, plus expressions, substituted names and values), a
 //     ClientRequestToken bound to another request
 //     (IdempotentParameterMismatchException, checkToken), the other
 //     required members (Item, Key, ConditionCheck's ConditionExpression,
 //     an Update's UpdateExpression when values are given), then entry by
 //     entry: table name and existence,
-//     ReturnValuesOnConditionCheckFailure, the engine's Prepare*
+//     ReturnValuesOnConditionCheckFailure, the key (a key attribute of the
+//     wrong type or over 2048 / 1024 bytes is a ValidationError
+//     cancellation reason, and its entry skips the duplicate check), the
+//     engine's Prepare*
 //     (a ConditionCheck is a PrepareDelete turned into engine.WriteCheck)
 //     and the "multiple operations on one item" check (table ID and
 //     encoded key, so N 1 and 1.0 are the same item).
@@ -28,10 +35,12 @@
 //     hooks for indexes, TTL and streams, all with the same engine.Tx so
 //     stream records of one transaction get distinct record indexes).
 //     The consumed capacity is doubled per item (capacity.Transactional)
-//     and summed per table in the order tables are first written.
+//     and summed per table; the entries are listed oldest table first
+//     (creation time), as Amazon DynamoDB does for both operations
+//     (ExtendDB suite, tests/test_transact_capacity_order.py).
 //
 // Cancellation: when a condition is false, a key attribute has the wrong
-// scalar type, an Update sets a key attribute (after the item's own
+// scalar type or is too large, an Update sets a key attribute (after the item's own
 // condition), a secondary index key of the new item has the wrong type or
 // is too large (the index hook's ItemValidator; an empty one stays a
 // ValidationException) or an Update grows an item past 400 KB, nothing is applied
@@ -92,6 +101,15 @@
 // The periodic job KindTokenGC (GCHandler, every TokenGCEvery) clears the
 // tokens and markers committed more than TokenTTL ago.
 //
+// # PartiQL ExecuteTransaction (partiql.go)
+//
+// RunPrepared runs write members prepared by package partiql/exec
+// (engine.WriteOp, or a ValidationError reason known in advance, with its
+// table for a token replay) through
+// the same runWrite loop, token and marker records and cancellation
+// reasons; an INSERT's failed condition is a DuplicateItem reason ("Duplicate
+// primary key exists in table").
+//
 // # TransactGetItems
 //
 // Up to 100 Get on one or more tables, read in one read-only transaction
@@ -103,6 +121,13 @@
 // true)) per item on its whole size, a missing item 1, summed per table.
 // The response may not exceed 4 MB: DynamoDB Local counts the projected
 // item sizes plus 4 bytes per Get ("Payload in response is too large.N").
+//
+// A table ARN in TableName is not resolved here (ResourceNotFoundException,
+// as DynamoDB Local answers; the single-item operations accept it). The
+// attribute values are validated entry by entry, as DynamoDB Local does
+// (faults.go, MemberFaults): an entry's ExpressionAttributeValues before
+// its expressions are parsed, its Item or Key after them; the values of an
+// entry without expressions are not validated.
 //
 // # Differences with DynamoDB Local (the quirk entries of
 // testdata/oracle_txn.json)

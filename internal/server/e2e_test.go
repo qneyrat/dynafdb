@@ -248,7 +248,7 @@ func TestE2ETagsAndUnimplemented(t *testing.T) {
 	if err != nil || *lim.TableMaxReadCapacityUnits != 40000 {
 		t.Fatalf("limits %v", err)
 	}
-	_, err = c.CreateBackup(ctx, &dynamodb.CreateBackupInput{TableName: aws.String("e2e-tags"), BackupName: aws.String("b")})
+	_, err = c.DescribeContributorInsights(ctx, &dynamodb.DescribeContributorInsightsInput{TableName: aws.String("e2e-tags")})
 	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "UnknownOperationException" {
 		t.Fatalf("unimplemented: %v", err)
 	}

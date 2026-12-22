@@ -10,9 +10,10 @@ import (
 	"github.com/qneyrat/dynafdb/internal/txn"
 )
 
-// TransactWriteItems and TransactGetItems (package txn). Both decode with
-// Typed's rules: DynamoDB validates attribute values before anything else
-// (protocol/testdata/local_av_precedence.json). TransactWriteItems also
+// TransactWriteItems and TransactGetItems (package txn). TransactGetItems
+// decodes with Typed's rules: DynamoDB validates attribute values before
+// anything else (protocol/testdata/local_av_precedence.json);
+// TransactWriteItems validates them entry by entry (txn.MemberFaults). TransactWriteItems also
 // hashes the raw body for ClientRequestToken (txn.RequestHash).
 func init() {
 	RegisterFeature(Feature{Name: "transact", Order: OrderTransact, Setup: func(s *Server) error {
@@ -25,7 +26,20 @@ func init() {
 		s.Handle("TransactWriteItems", func(ctx context.Context, req *protocol.Request) (any, error) {
 			in := new(api.TransactWriteItemsInput)
 			if err := protocol.Unmarshal(req.Body, in); err != nil {
-				return nil, err
+				// An invalid attribute value is reported at its entry's
+				// turn (txn.MemberFaults).
+				if !protocol.IsError(err, "ValidationException") {
+					return nil, err
+				}
+				faults, ok := txn.MemberFaults(req.Body)
+				if !ok {
+					return nil, err
+				}
+				hash, herr := txn.RequestHash(req.Body)
+				if herr != nil {
+					return nil, err
+				}
+				return x.TransactWriteItemsFaults(ctx, in, hash, faults, err)
 			}
 			hash, err := txn.RequestHash(req.Body)
 			if err != nil {

@@ -101,6 +101,16 @@
 //   - Local answers 500 InternalFailure to an empty or whitespace-only body
 //     (after authentication); Unmarshal decodes an empty body as {}.
 //
+// Found by the external suites (test/conformance):
+//
+//   - A member registered with RegisterStringBool (stringbool.go) is read
+//     from a JSON string as Java's Boolean.parseBoolean reads it ("TRUE"
+//     true, "no" false): SSESpecification.Enabled, measured on Amazon
+//     DynamoDB by the ExtendDB suite (Local accepts any string there).
+//   - Error bodies: __type, the extra members (Item, CancellationReasons,
+//     ...), then the message; a cancellation reason is Code, Item, Message
+//     (Amazon DynamoDB, ExtendDB suite, tests/test_error_message_key.py).
+//
 // testdata/local_seam.json holds request bodies sent to Local and decoded
 // here with Unmarshal into the api input structs, with the real types.AV:
 // invalid attribute values give the same ValidationException and message

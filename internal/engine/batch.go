@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -59,6 +60,11 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchGetEmpty)
 	}
+	items, err := resolveBatchNames(in.RequestItems)
+	if err != nil {
+		return nil, err
+	}
+	in = &api.BatchGetItemInput{RequestItems: items, ReturnConsumedCapacity: in.ReturnConsumedCapacity}
 	// DynamoDB Local checks every table's name, key list and duplicate keys
 	// (as given) first, then the number of keys, the tables' existence, and
 	// each table's keys against its schema and its projection.
@@ -252,6 +258,11 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchWriteEmpty)
 	}
+	items, err := resolveBatchNames(in.RequestItems)
+	if err != nil {
+		return nil, err
+	}
+	in = &api.BatchWriteItemInput{RequestItems: items, ReturnConsumedCapacity: in.ReturnConsumedCapacity, ReturnItemCollectionMetrics: in.ReturnItemCollectionMetrics}
 	n := 0
 	for _, l := range in.RequestItems {
 		n += len(l)
@@ -421,4 +432,34 @@ func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, w
 		}
 		return res, nil
 	})
+}
+
+// resolveBatchNames accepts table ARNs as RequestItems keys
+// (catalog.ResolveTableName): the request then goes on, and is answered,
+// under the bare table names, as DynamoDB Local does ("Responses" keyed by
+// the name). When an ARN and the bare name of one table are both given,
+// the keys are kept as sent (the ARN then fails the name check).
+func resolveBatchNames[V any](m map[string]V) (map[string]V, error) {
+	arn := false
+	for k := range m {
+		if strings.HasPrefix(k, "arn:") {
+			arn = true
+			break
+		}
+	}
+	if !arn {
+		return m, nil
+	}
+	out := make(map[string]V, len(m))
+	for k, v := range m {
+		name, err := catalog.ResolveTableName(&k)
+		if err != nil {
+			return nil, err
+		}
+		if _, dup := out[*name]; dup {
+			return m, nil
+		}
+		out[*name] = v
+	}
+	return out, nil
 }

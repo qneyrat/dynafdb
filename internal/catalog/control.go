@@ -88,9 +88,14 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 
 // DescribeTable describes an existing table (in any status).
 func (c *Catalog) DescribeTable(ctx context.Context, in *api.DescribeTableInput) (*api.DescribeTableOutput, error) {
-	if err := CheckTableName(in.TableName); err != nil {
+	name, err := ResolveTableName(in.TableName) // a table ARN is accepted, as by DynamoDB Local
+	if err != nil {
 		return nil, err
 	}
+	if err := CheckTableName(name); err != nil {
+		return nil, err
+	}
+	in = &api.DescribeTableInput{TableName: name}
 	type res struct {
 		t           *Table
 		items, size int64
@@ -179,6 +184,9 @@ func (c *Catalog) DeleteTable(ctx context.Context, in *api.DeleteTableInput) (*a
 			}
 			return nil, protocol.NewResourceInUseException("Attempt to change a resource which is still in use: Table is being deleted: " + name)
 		}
+		if cur.Status == StatusCreating { // a restore target (package backup)
+			return nil, protocol.NewResourceInUseException(MsgTableBeingCreated(name))
+		}
 		if cur.DeletionProtection {
 			return nil, validation(MsgDeletionProtected)
 		}
@@ -225,6 +233,12 @@ func (c *Catalog) DropTx(tr fdb.Transaction, name, id string) error {
 	}
 	if cur == nil || cur.ID != id || cur.Status != StatusDeleting {
 		return nil
+	}
+	if c.dropGuard != nil && c.dropGuard(cur) {
+		return nil // kept DELETING; the guard's owner drops it later (restore.go)
+	}
+	if err := c.onStreamDrop(tr, cur); err != nil {
+		return err
 	}
 	if _, err := c.tables.Remove(tr, []string{id}); err != nil {
 		return fmt.Errorf("catalog: remove prefix: %w", err)
@@ -319,6 +333,9 @@ func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
 	}
 	if t.TableClass != "" {
 		d.TableClassSummary = &api.TableClassSummary{TableClass: api.Ptr(api.TableClass(t.TableClass))}
+	}
+	for _, h := range c.describeHooks {
+		h(t, d)
 	}
 	return d
 }

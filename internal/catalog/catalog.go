@@ -59,8 +59,10 @@ type Catalog struct {
 	// crash between the two transactions is finished by a worker).
 	Jobs JobEnqueuer
 
-	indexHooks  IndexHooks
-	streamHooks StreamHooks
+	indexHooks    IndexHooks
+	streamHooks   StreamHooks
+	describeHooks []DescribeHook // restore.go
+	dropGuard     DropGuard      // restore.go
 
 	mu    sync.Mutex
 	cache cacheState

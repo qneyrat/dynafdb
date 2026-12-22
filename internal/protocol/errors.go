@@ -28,7 +28,7 @@ const (
 // Error is a DynamoDB error response:
 //
 //	HTTP <Status>
-//	{"__type": "<Type>", "message": "<Message>", <Extra...>}
+//	{"__type": "<Type>", <Extra...>, "message": "<Message>"}
 //
 // The message key is "Message" for the three shapes whose model member is
 // capitalised (TransactionCanceledException, TransactionInProgressException,
@@ -85,18 +85,17 @@ func (e *Error) MessageKey() string {
 	return "message"
 }
 
-// MarshalJSON encodes the error body: __type, then the message, then Extra
-// in key order.
+// MarshalJSON encodes the error body: __type, then Extra in key order, then
+// the message. Amazon DynamoDB writes {"__type", "Item", "message"} for a
+// ConditionalCheckFailedException and {"__type", "CancellationReasons",
+// "Message"} for a TransactionCanceledException (raw bodies measured by the
+// ExtendDB suite, tests/test_error_message_key.py, not verified). DynamoDB
+// Local writes the second the same way but {"__type", "Message", "Item"}
+// for the first (observed); we follow the real service for both.
 func (e *Error) MarshalJSON() ([]byte, error) {
 	var b bytes.Buffer
 	b.WriteString(`{"__type":`)
 	writeJSONString(&b, e.Type)
-	if e.Message != "" {
-		b.WriteByte(',')
-		writeJSONString(&b, e.MessageKey())
-		b.WriteByte(':')
-		writeJSONString(&b, e.Message)
-	}
 	keys := make([]string, 0, len(e.Extra))
 	for k := range e.Extra {
 		keys = append(keys, k)
@@ -111,6 +110,12 @@ func (e *Error) MarshalJSON() ([]byte, error) {
 		writeJSONString(&b, k)
 		b.WriteByte(':')
 		b.Write(v)
+	}
+	if e.Message != "" {
+		b.WriteByte(',')
+		writeJSONString(&b, e.MessageKey())
+		b.WriteByte(':')
+		writeJSONString(&b, e.Message)
 	}
 	b.WriteByte('}')
 	return b.Bytes(), nil
@@ -277,10 +282,14 @@ func NewRequestLimitExceeded(msg string) *Error {
 // CancellationReason is one entry of TransactionCanceledException's
 // CancellationReasons, in the order of the transaction's items. Code is
 // "None" for items that did not cause the cancellation.
+//
+// Members are encoded as Code, Item, Message: the order Amazon DynamoDB
+// writes (measured by the ExtendDB suite, not verified; DynamoDB Local
+// writes Item first).
 type CancellationReason struct {
+	Code string `json:"Code"`
 	// Item is the old item (DynamoDB JSON) when requested; nil omits it.
 	Item    any    `json:"Item,omitempty"`
-	Code    string `json:"Code"`
 	Message string `json:"Message,omitempty"`
 }
 

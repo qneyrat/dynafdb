@@ -74,6 +74,8 @@ func format(b *strings.Builder, x any) {
 		list(x.Func.String(), operandsAny(x.Args)...)
 	case *ArithOperand:
 		list(x.Op.String(), x.Left, x.Right)
+	case *CondOperand:
+		format(b, x.Cond)
 	case *AndCondition:
 		list("AND", x.Left, x.Right)
 	case *OrCondition:

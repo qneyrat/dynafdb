@@ -84,5 +84,14 @@ n'a pas ; il sort de la référence, pas forcément de la cible (décision D13).
   comportements DynamoDB que Scylla n'a pas), et `run.sh` remplace dans la
   copie de `tmp/` le contrôle de santé `assert response.ok` (GET / doit
   répondre 2xx) par « pas de 5xx », parce que Local répond 400 sur `/`.
+  Il ajoute aussi le PID (7 chiffres) aux noms de tables
+  `alternator_Test_<ms>` : uniques dans un processus pytest seulement, ils
+  se rencontraient entre fichiers lancés en parallèle (« Cannot create
+  preexisting table » sur `test_list_streams_paged_with_new_table`, qui crée
+  34 tables, aux deux tentatives, le 22/12/2026).
 - dynafdb tourne sans authentification : les tests qui envoient des requêtes
-  non signées ou mal signées ne disent rien de dynafdb.
+  non signées ou mal signées ne disent rien de dynafdb. Avec
+  `scripts/dev-serve <port> -auth signed`, une requête non signée est refusée
+  (`MissingAuthenticationTokenException`) et toute signature acceptée, comme
+  sur Local : les lignes non signées de `test_syntax_fault_message` passent
+  alors (7 tests de la référence).

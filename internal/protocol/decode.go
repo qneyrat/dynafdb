@@ -420,6 +420,12 @@ func (d *decoder) object(v reflect.Value) error {
 				}
 				continue
 			}
+			if stringBool(v.Type(), key) {
+				if err := d.lenientBool(v.FieldByIndex(idx)); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := d.value(v.FieldByIndex(idx)); err != nil {
 				return err
 			}

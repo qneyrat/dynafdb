@@ -123,6 +123,13 @@
 // keys.SortKeyRange(prefix, keys.SortOp(k.Sort.Op), v, v2) where v, v2 come from
 // SortKeyCondition.Bounds; KeyCondition.Match tests one item with the same order.
 //
+// # PartiQL (partiql.go)
+//
+// Package partiql builds its trees directly: CheckPathOverlap runs the
+// overlap tree on a list of paths, and CondOperand is a condition used as an
+// operand (PartiQL's "b = attribute_exists(a)"), a BOOL telling whether the
+// condition holds; the expression parsers never produce it.
+//
 // # Tests
 //
 // testdata/corpus.py sends about a thousand expressions to DynamoDB Local and stores the

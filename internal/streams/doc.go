@@ -44,7 +44,13 @@
 // record carries (DynamoDB Local's figures); userIdentity {Type: Service,
 // PrincipalId: dynamodb.amazonaws.com} for service writes
 // (engine.Origin.Service, TTL deletions). The record is stored under
-// keys.StreamKey(T, gen, shard, record index, chunk) with
+// keys.StreamKey(R, gen, shard, record index, chunk), R the table's
+// records directory (State.Records: a directory of the cell's
+// "stream-records" directory named by the table ID, allocated when the
+// table's first stream is enabled; records.go), outside the table's key
+// space so that records outlive DeleteTable (a state written before
+// records directories has no Records: its records stay in the table's
+// prefix), with
 // SetVersionstampedKey, cut into keys.ChunkSize chunks (two 400 KB images
 // fit); all chunks of a record share the record index
 // (engine.Tx.NextRecordIndex), so records of one transaction get distinct,
@@ -112,6 +118,16 @@
 //     returns its last records. TrimmedDataAccessException for a position
 //     before the trim point or a generation that expired.
 //
+// Forms DynamoDB accepts beyond the canonical ones (DynamoDB Local, and
+// the ExtendDB suite's measurements on Amazon DynamoDB,
+// tests/test_streams_sequence_number_form.py): a SequenceNumber with
+// leading zeros, one leading '+' and decimal digits of any script below
+// U+10000 (ParseSeq; its 21 to 40 characters counted as characters); an
+// iterator with trailing '|' and its version written "001" or "+1". A
+// StreamArn of 37 to 1024 characters that is not a stream ARN of this
+// partition, service and region is "Invalid StreamArn" (ValidationException,
+// the real service; Local answers ResourceNotFoundException; arnshape.go).
+//
 // Where DynamoDB Local answers 500 (missing or unknown ShardIteratorType,
 // a non-numeric or out of range SequenceNumber) we answer the model's
 // ValidationException ("1 validation error detected: Value ... at
@@ -126,7 +142,9 @@
 // point is recorded. Generations closed for more than the retention are
 // cleared whole and removed from the state, and so are streams disabled
 // for more than the retention. The last phase forgets the store entries of
-// dropped tables. The same step checks the split counters.
+// dropped tables, once their tombstone (if any) is older than the
+// retention, with their records directory. The same step checks the split
+// counters.
 //
 // OldestRecord(tr, table) returns the time of the oldest record still
 // stored (first key of every shard of every generation, snapshot reads
@@ -135,9 +153,16 @@
 //
 // # Known differences
 //
-//   - DeleteTable drops the stream records with the table's key space (one
-//     ClearRange); DynamoDB (and Local) keep the stream readable, DISABLED,
-//     for 24 hours.
+//   - DeleteTable keeps the streams readable, DISABLED, for the retention
+//     (records.go: tombstone written by catalog.StreamHooks.OnDrop,
+//     looked up by name and label, listed by ListStreams with a
+//     TableName before the streams of a table recreated under the same
+//     name), as DynamoDB Local does, except that the cell-wide ListStreams
+//     leaves them out (Local lists them); during that time records older than the retention are not
+//     trimmed shard by shard: everything goes at the end of the retention
+//     (purge job, orphan phase). A table whose state predates records
+//     directories (no State.Records) still loses its records with
+//     DeleteTable.
 //   - ApproximateCreationDateTime is minute-rounded like Local.
 //   - Record times come from each API process's clock; the purge bisection
 //     assumes they grow with the commit order (clock skew far below the

@@ -371,6 +371,7 @@ func (p *readParams) checkSelect() (selectMode, error) {
 func conditionNames(c expr.Condition) []string {
 	var out []string
 	seen := map[string]bool{}
+	var cond func(c expr.Condition)
 	var operand func(o expr.Operand)
 	operand = func(o expr.Operand) {
 		switch o := o.(type) {
@@ -386,9 +387,10 @@ func conditionNames(c expr.Condition) []string {
 		case *expr.ArithOperand:
 			operand(o.Left)
 			operand(o.Right)
+		case *expr.CondOperand:
+			cond(o.Cond)
 		}
 	}
-	var cond func(c expr.Condition)
 	cond = func(c expr.Condition) {
 		switch c := c.(type) {
 		case *expr.AndCondition:
@@ -810,8 +812,36 @@ func (e *Engine) PrecheckQuery(ctx context.Context, in *api.QueryInput) error {
 	if err != nil {
 		return err
 	}
-	_, _, _, err = queryHead(t, true, in)
-	return err
+	if _, _, _, err = queryHead(t, true, in); err != nil {
+		return err
+	}
+	// The invalid value may be in KeyConditions (the
+	// ExpressionAttributeValues all decoded): a FilterExpression beside
+	// KeyConditions is parsed first ("The expression can not be empty",
+	// an undefined value: DynamoDB Local; ExtendDB suite,
+	// tests/test_empty_expression.py).
+	if in.FilterExpression != nil && in.KeyConditionExpression == nil && in.KeyConditions != nil && valuesDecoded(in.ExpressionAttributeValues) {
+		env := newEnv(in.ExpressionAttributeNames, in.ExpressionAttributeValues)
+		if err := env.Validate(); err != nil {
+			return clientError(err)
+		}
+		if _, err := expr.ParseFilter(*in.FilterExpression, env); err != nil {
+			return clientError(err)
+		}
+	}
+	return nil
+}
+
+// valuesDecoded reports whether every ExpressionAttributeValues entry
+// decoded (an invalid entry leaves the names with zero values,
+// types.Values.UnmarshalJSON).
+func valuesDecoded(vs types.Values) bool {
+	for _, v := range vs {
+		if v.Kind == types.KindInvalid {
+			return false
+		}
+	}
+	return true
 }
 
 // readCapacity is ConsumedCapacity for Query and Scan: DynamoDB Local

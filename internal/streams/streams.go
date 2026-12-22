@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
+	"github.com/apple/foundationdb/bindings/go/src/fdb/directory"
 
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
@@ -56,6 +57,8 @@ type Service struct {
 	cfg   Config
 	store *store
 	cache stateCache
+	// recDir holds one directory of records per table (records.go).
+	recDir directory.DirectorySubspace
 }
 
 // New opens the streams service of the catalog's cell.
@@ -88,7 +91,11 @@ func New(ctx context.Context, cat *catalog.Catalog, cfg Config) (*Service, error
 	if err != nil {
 		return nil, err
 	}
-	return &Service{cat: cat, db: cat.DB(), cfg: cfg, store: st}, nil
+	recDir, err := cat.DB().Dir(ctx, "stream-records")
+	if err != nil {
+		return nil, err
+	}
+	return &Service{cat: cat, db: cat.DB(), cfg: cfg, store: st, recDir: recDir}, nil
 }
 
 // Config returns the effective configuration.
@@ -98,7 +105,7 @@ func (s *Service) Config() Config { return s.cfg }
 
 // CatalogHooks returns the hooks to install with Catalog.SetStreamHooks.
 func (s *Service) CatalogHooks() catalog.StreamHooks {
-	return catalog.StreamHooks{OnChange: s.onStreamChange}
+	return catalog.StreamHooks{OnChange: s.onStreamChange, OnDrop: s.onDrop}
 }
 
 const labelLayout = "2006-01-02T15:04:05.000"
@@ -122,6 +129,9 @@ func (s *Service) onStreamChange(tr fdb.Transaction, prev catalog.Stream, t *cat
 		t.Stream.Label = catalog.StreamLabel(created)
 		if cur := st.Current(); cur != nil { // not reachable through UpdateTable
 			s.closeStream(tr, t, cur, now)
+		}
+		if err := s.allocRecords(tr, t, st); err != nil {
+			return err
 		}
 		g := s.newGen(st, s.cfg.Shards, 0, now)
 		st.Streams = append(st.Streams, &Stream{Label: t.Stream.Label, ViewType: t.Stream.ViewType, Created: created, Gens: []*Gen{g}})
@@ -228,7 +238,7 @@ func (h hook) OnMutation(_ context.Context, m *engine.Mutation) error {
 	rec := newRecord(cur.ViewType, m.Key, m.Old, m.New, m.Tx.Origin.Service, m.Tx.Now)
 	idx := m.Tx.NextRecordIndex()
 	for i, c := range keys.SplitChunks(rec.encode()) {
-		key, off := keys.StreamKey(t.Prefix, g.Num, uint64(shard), idx, i)
+		key, off := keys.StreamKey(st.recPrefix(t), g.Num, uint64(shard), idx, i)
 		fdbx.SetVersionstampedKey(m.Tx.Tr, key, off, c)
 	}
 	if h.s.cfg.SplitThreshold > 0 {

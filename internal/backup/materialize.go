@@ -1,0 +1,336 @@
+package backup
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/apple/foundationdb/bindings/go/src/fdb"
+
+	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/engine"
+	"github.com/qneyrat/dynafdb/internal/fdbx"
+	"github.com/qneyrat/dynafdb/internal/jobs"
+	"github.com/qneyrat/dynafdb/internal/keys"
+	"github.com/qneyrat/dynafdb/internal/types"
+)
+
+// Materializations with jobs (ExportTableToPointInTime, package export).
+// MaterializeAt builds an image in the calling process; these build one
+// with jobs, so that a large table is copied by several workers and a
+// worker that dies is replaced:
+//
+//	c, _ := svc.PrepareCut(ctx, table, &at)  // window check and cut, outside the transaction
+//	fdbx.Run(..., func(tr) {
+//		svc.PinTx(tr, c, pin)                 // nothing compacts or drops the base meanwhile
+//		svc.MaterializeTx(tr, c, image, next) // base copy, then journal replay, then next
+//	})
+//	... next job: Store().ScanTx over Store().SegmentRange(image, i, n)
+//	svc.UnpinTx(tr, c.Table.ID, pin); Store().DropTx(tr, image) // when done or failed
+//
+// ChangesTx builds instead, per key changed between two cuts, its last
+// change (DecodeChange): incremental exports.
+
+// Job kinds of the materializations.
+const (
+	// KindMaterializeBase copies a PITR base into a new image, one task per
+	// segment (params: matParams).
+	KindMaterializeBase = "backup.materialize-base"
+	// KindMaterializeLog applies the journal records of one shard to an
+	// image, one task per shard: the newest record before the cut for a
+	// state, the last change between two cuts for changes (params:
+	// matParams).
+	KindMaterializeLog = "backup.materialize-log"
+)
+
+// Cut is a time of a table with point-in-time recovery resolved to a
+// commit versionstamp (cut.go): the state at the cut holds exactly the
+// writes committed before it.
+type Cut struct {
+	Table *catalog.Table
+	At    time.Time
+	VS    keys.Versionstamp
+	base  string
+}
+
+// WindowError is returned by PrepareCut for a time outside the restorable
+// window [Earliest, Latest].
+type WindowError struct{ At, Earliest, Latest time.Time }
+
+func (e *WindowError) Error() string {
+	return fmt.Sprintf("backup: time %s outside [%s, %s]", e.At.UTC().Format(time.RFC3339), e.Earliest.UTC().Format(time.RFC3339), e.Latest.UTC().Format(time.RFC3339))
+}
+
+// Next is the job a materialization enqueues, in the transaction that
+// ends it.
+type Next struct {
+	Kind   string          `json:"kind"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Ranges [][2][]byte     `json:"ranges,omitempty"`
+}
+
+type matParams struct {
+	TableID string             `json:"tableId"`
+	Base    string             `json:"base"`
+	Image   string             `json:"image"`
+	KS      types.KeySchema    `json:"ks"`
+	Cut     keys.Versionstamp  `json:"cut"`
+	From    *keys.Versionstamp `json:"from,omitempty"` // changes in [From, Cut)
+	Next    Next               `json:"next"`
+}
+
+// PrepareCut checks that table has point-in-time recovery with its base
+// ready and computes the cut of at, or of the read version when at is nil
+// (the current state; Cut.At is then now). A time after now or before
+// EarliestRestorableDateTime is a *WindowError. It runs its own
+// transactions; PinTx then checks in the caller's transaction that the
+// base did not move.
+func (s *Service) PrepareCut(ctx context.Context, table string, at *time.Time) (*Cut, error) {
+	type pre struct {
+		t       *catalog.Table
+		st      *PITR
+		limit   keys.Versionstamp
+		baseEnd keys.Versionstamp
+	}
+	p, err := fdbx.Read(ctx, s.db, func(tr fdb.ReadTransaction) (pre, error) {
+		t, err := s.cat.Lookup(tr, table)
+		if err != nil {
+			return pre{}, err
+		}
+		if t == nil || !t.Active() {
+			return pre{}, tableNotFound(table)
+		}
+		st, err := s.readPITR(tr, t.ID)
+		if err != nil {
+			return pre{}, err
+		}
+		if st == nil || !st.Enabled || !st.BaseReady {
+			return pre{}, pitrUnavailable(table)
+		}
+		rv, err := tr.GetReadVersion().Get()
+		if err != nil {
+			return pre{}, err
+		}
+		be, ok, err := readVersionstamp(tr, s.l.baseEndKey(t.ID))
+		if err == nil && !ok {
+			err = pitrUnavailable(table)
+		}
+		return pre{t: t, st: st, limit: versionVS(rv), baseEnd: be}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	c := &Cut{Table: p.t, VS: p.limit, At: now, base: p.st.Base}
+	if at != nil {
+		earliest, _ := s.earliest(p.st)
+		if at.Before(earliest) || at.After(now) {
+			return nil, &WindowError{At: *at, Earliest: earliest, Latest: now}
+		}
+		c.At = *at
+		if c.VS, err = s.cutAt(ctx, p.t.ID, *at, p.limit); err != nil {
+			return nil, err
+		}
+	}
+	if vsLess(c.VS, p.baseEnd) {
+		c.VS = p.baseEnd
+	}
+	return c, nil
+}
+
+// PinTx pins the cut c in tr under the name pin: no compaction runs and
+// neither the base nor the journal is dropped (PITR disabled, table
+// deleted) until UnpinTx. ErrCompacting means a compaction runs or ran
+// since PrepareCut: prepare the cut again later.
+func (s *Service) PinTx(tr fdb.Transaction, c *Cut, pin string) error {
+	st, err := s.readPITR(tr, c.Table.ID)
+	if err != nil {
+		return err
+	}
+	if st == nil || !st.Enabled || st.Base != c.base {
+		return pitrUnavailable(c.Table.Name)
+	}
+	if st.Compacting {
+		return ErrCompacting
+	}
+	if be, ok, err := readVersionstamp(tr, s.l.baseEndKey(c.Table.ID)); err != nil {
+		return err
+	} else if !ok || vsLess(c.VS, be) {
+		return ErrCompacting
+	}
+	if st.Pins == nil {
+		st.Pins = map[string]keys.Versionstamp{}
+	}
+	if cur, ok := st.Pins[pin]; ok && !vsLess(c.VS, cur) {
+		return nil
+	}
+	st.Pins[pin] = c.VS
+	return s.writePITR(tr, st)
+}
+
+// UnpinTx removes a pin set by PinTx.
+func (s *Service) UnpinTx(tr fdb.Transaction, tableID, pin string) error {
+	return s.unpin(tr, tableID, pin)
+}
+
+// MaterializeTx starts, in tr, the jobs that write the state of the table
+// at c into the new image (the base copied by segment, then the journal
+// before c replayed by shard), then enqueue next. c must be pinned
+// (PinTx) until the image is no longer read.
+func (s *Service) MaterializeTx(tr fdb.Transaction, c *Cut, image string, next Next) error {
+	p := matParams{TableID: c.Table.ID, Base: c.base, Image: image, KS: c.Table.KeySchema, Cut: c.VS, Next: next}
+	segs := make([][2][]byte, s.cfg.Segments)
+	for i := range segs {
+		b, e, err := s.store.SegmentRange(c.base, i, s.cfg.Segments)
+		if err != nil {
+			return err
+		}
+		segs[i] = [2][]byte{b, e}
+	}
+	return s.enqueue(tr, KindMaterializeBase, p, segs)
+}
+
+// ChangesTx starts, in tr, the job that writes into the new image, for
+// every item changed by a write committed in [from, to), the last such
+// change (DecodeChange), then enqueues next. Both cuts must be of the same
+// table and base, and from pinned until the image is no longer read.
+func (s *Service) ChangesTx(tr fdb.Transaction, from, to *Cut, image string, next Next) error {
+	if from.Table.ID != to.Table.ID || from.base != to.base {
+		return fmt.Errorf("backup: cuts of different tables or bases")
+	}
+	f := from.VS
+	p := matParams{TableID: to.Table.ID, Base: to.base, Image: image, KS: to.Table.KeySchema, Cut: to.VS, From: &f, Next: next}
+	return s.enqueue(tr, KindMaterializeLog, p, shardRanges())
+}
+
+// changeAttr holds a change in a change image: {"n": new item or NULL,
+// "t": record time in Unix milliseconds}, next to the key attributes.
+const changeAttr = "\x00dynafdb.change"
+
+func encodeChange(ks types.KeySchema, key, item types.Item, ms int64) types.Item {
+	out := keyOnly(ks, key)
+	ch := map[string]types.AV{"t": types.N(fmt.Sprint(ms))}
+	if item == nil {
+		ch["n"] = types.Null()
+	} else {
+		ch["n"] = types.M(item)
+	}
+	out[changeAttr] = types.M(ch)
+	return out
+}
+
+// DecodeChange reads an item of a change image (ChangesTx): the key, the
+// item after the last change (nil: deleted) and the time of that write in
+// Unix milliseconds.
+func DecodeChange(ks types.KeySchema, it types.Item) (key, item types.Item, ms int64, err error) {
+	ch, ok := it[changeAttr]
+	if !ok || ch.Kind != types.KindM {
+		return nil, nil, 0, fmt.Errorf("backup: not a change item")
+	}
+	if n, ok := ch.M["n"]; ok && n.Kind == types.KindM {
+		item = n.M
+	}
+	if t, ok := ch.M["t"]; ok {
+		_, _ = fmt.Sscan(t.N, &ms)
+	}
+	return keyOnly(ks, it), item, ms, nil
+}
+
+// GetTx reads the item with key from image in tr (nil when absent).
+func (s *FDBStore) GetTx(tr fdb.ReadTransaction, image string, ks types.KeySchema, key types.Item) (types.Item, error) {
+	st, err := engine.ReadItem(tr, s.view(image, ks), key)
+	return st.Item, err
+}
+
+func (s *Service) materializeBaseStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
+	p, err := decode[matParams](task.Job)
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	begin := task.Begin
+	if task.Cursor != nil {
+		begin = task.Cursor
+	}
+	next, err := s.copyRange(tr, s.store.view(p.Base, p.KS), begin, task.End, func(item types.Item, size int) error {
+		return s.store.PutTx(tr, p.Image, p.KS, item, size, true)
+	})
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	return jobs.Step{Cursor: next, Done: next == nil}, nil
+}
+
+func (s *Service) materializeBaseDone(_ context.Context, tr fdb.Transaction, j *jobs.Job) error {
+	p, err := decode[matParams](j)
+	if err != nil {
+		return err
+	}
+	return s.enqueue(tr, KindMaterializeLog, p, shardRanges())
+}
+
+func (s *Service) materializeLogStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
+	p, err := decode[matParams](task.Job)
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	sub := s.l.logShard(p.TableID, task.Index)
+	begin, _ := sub.FDBRangeKeys()
+	start := begin.FDBKey()
+	if p.From != nil {
+		start = vsKey(sub, *p.From)
+	}
+	if task.Cursor != nil {
+		start = task.Cursor
+	}
+	ents, more, err := readLog(tr.Snapshot(), sub, start, vsKey(sub, p.Cut), false, s.cfg.StepRecords, s.cfg.StepBytes)
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	last, err := lastPerKey(p.KS, ents, false)
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	for _, e := range last {
+		switch {
+		case p.From != nil:
+			ch := encodeChange(p.KS, e.Rec.Key, e.Rec.New, e.Rec.CreatedMs)
+			err = s.store.PutTx(tr, p.Image, p.KS, ch, types.ItemSize(ch), false)
+		case e.Rec.New == nil:
+			err = s.store.DeleteTx(tr, p.Image, p.KS, e.Rec.Key)
+		default:
+			err = s.store.PutTx(tr, p.Image, p.KS, e.Rec.New, types.ItemSize(e.Rec.New), false)
+		}
+		if err != nil {
+			return jobs.Step{}, err
+		}
+	}
+	if !more || len(ents) == 0 {
+		return jobs.Step{Done: true}, nil
+	}
+	return jobs.Step{Cursor: ents[len(ents)-1].End}, nil
+}
+
+func (s *Service) materializeLogDone(_ context.Context, tr fdb.Transaction, j *jobs.Job) error {
+	p, err := decode[matParams](j)
+	if err != nil {
+		return err
+	}
+	if p.Next.Kind == "" {
+		return nil
+	}
+	if s.cat.Jobs == nil {
+		return fmt.Errorf("backup: no job queue (catalog.Jobs)")
+	}
+	var params any
+	if len(p.Next.Params) > 0 {
+		params = p.Next.Params
+	}
+	_, err = s.cat.Jobs.EnqueueTx(tr, p.Next.Kind, params, p.Next.Ranges)
+	return err
+}
+
+func (s *Service) registerMaterialize(reg *jobs.Registry) {
+	reg.Register(KindMaterializeBase, jobs.Handler{Step: s.materializeBaseStep, OnComplete: s.materializeBaseDone})
+	reg.Register(KindMaterializeLog, jobs.Handler{Step: s.materializeLogStep, OnComplete: s.materializeLogDone})
+}

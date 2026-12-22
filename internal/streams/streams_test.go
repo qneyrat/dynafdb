@@ -512,40 +512,137 @@ func TestLargeRecords(t *testing.T) {
 
 // TestDeleteTable: deleting a table removes its streams (records die with
 // the table's key space); the purge job forgets their boundaries.
+// TestDeleteTable: the streams of a deleted table stay readable, DISABLED,
+// for the retention (DynamoDB Local, observed), also beside a table
+// recreated under the same name; then the purge job's orphan phase clears
+// the records, the store entries and the tombstone.
 func TestDeleteTable(t *testing.T) {
-	e := newServer(t, catalog.Config{}, streams.Config{Shards: 2})
+	clk := &clock{t: time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)}
+	e := newServer(t, catalog.Config{Now: clk.Now}, streams.Config{Shards: 2, Now: clk.Now, SplitThreshold: -1})
+	e.eng.Now = clk.Now
 	c := client{rawClient{t, e.url}}
+	ctx := context.Background()
 	arn := c.createTable("dropped", "KEYS_ONLY")
 	c.put("dropped", "a", nil)
-	c.ok("ddb", "DeleteTable", map[string]any{"TableName": "dropped"})
-	c.fails("streams", "DescribeStream", map[string]any{"StreamArn": arn}, "ResourceNotFoundException", "Requested resource not found: Stream: "+arn+" not found")
-	if l := c.ok("streams", "ListStreams", map[string]any{})["Streams"].([]any); len(l) != 0 {
-		t.Fatalf("streams: %v", l)
+	tb, err := e.cat.Get(ctx, "dropped")
+	if err != nil {
+		t.Fatal(err)
 	}
-	// The purge job's orphan phase clears the store entries.
+	st, err := streams.ReadState(tb)
+	if err != nil || st.Records == nil || st.RecordsOf != tb.ID {
+		t.Fatalf("records prefix %x of %q (%v)", st.Records, st.RecordsOf, err)
+	}
+	c.ok("ddb", "DeleteTable", map[string]any{"TableName": "dropped"})
+
+	read := func(arn string) []string {
+		var pks []string
+		for _, sh := range c.shards(arn, 100) {
+			recs, closed := c.readShard(arn, sh.ID, 100)
+			if !closed || sh.End == "" {
+				t.Fatalf("shard %s of a dropped table: closed %v, end %q", sh.ID, closed, sh.End)
+			}
+			for _, r := range recs {
+				pks = append(pks, getPath(r, "dynamodb.Keys.pk.S").(string))
+			}
+		}
+		return pks
+	}
+	d := c.ok("streams", "DescribeStream", map[string]any{"StreamArn": arn})
+	if s := getPath(d, "StreamDescription.StreamStatus"); s != "DISABLED" || getPath(d, "StreamDescription.TableName") != "dropped" {
+		t.Fatalf("DescribeStream after DeleteTable: %v", d)
+	}
+	if pks := read(arn); fmt.Sprint(pks) != "[a]" {
+		t.Fatalf("records after DeleteTable: %v", pks)
+	}
+	// Recreated under the same name: both streams, the old one first.
+	clk.Advance(time.Hour)
+	arn2 := c.createTable("dropped", "NEW_IMAGE")
+	c.put("dropped", "b", nil)
+	var labels []string
+	for _, x := range c.ok("streams", "ListStreams", map[string]any{"TableName": "dropped"})["Streams"].([]any) {
+		labels = append(labels, getPath(x, "StreamArn").(string))
+	}
+	if fmt.Sprint(labels) != fmt.Sprint([]string{arn2, arn}) {
+		t.Fatalf("ListStreams: %v, want %v", labels, []string{arn2, arn})
+	}
+	// The cell-wide listing shows live tables' streams only.
+	if l := c.ok("streams", "ListStreams", map[string]any{})["Streams"].([]any); len(l) != 1 || getPath(l[0], "StreamArn") != arn2 {
+		t.Fatalf("ListStreams of the cell: %v", l)
+	}
+	// A start stream of a dropped table (dropped between two pages).
+	if l := c.ok("streams", "ListStreams", map[string]any{"ExclusiveStartStreamArn": arn})["Streams"].([]any); len(l) != 1 || getPath(l[0], "StreamArn") != arn2 {
+		t.Fatalf("ListStreams after a dropped table's stream: %v", l)
+	}
+	if pks := read(arn); fmt.Sprint(pks) != "[a]" {
+		t.Fatalf("old stream after the table was recreated: %v", pks)
+	}
+	if d := c.ok("streams", "DescribeStream", map[string]any{"StreamArn": arn2}); getPath(d, "StreamDescription.StreamStatus") != "ENABLED" {
+		t.Fatalf("new stream: %v", d)
+	}
+
 	h, ok := e.reg.Lookup(streams.KindPurge)
 	if !ok {
 		t.Fatal("purge job not registered")
 	}
-	ctx := context.Background()
-	if _, err := fdbx.Run(ctx, e.db, func(tr fdb.Transaction) (struct{}, error) {
-		_, err := h.Step(ctx, tr, &jobsTask)
-		return struct{}{}, err
-	}); err != nil {
-		t.Fatal(err)
+	purge := func() {
+		if _, err := fdbx.Run(ctx, e.db, func(tr fdb.Transaction) (struct{}, error) {
+			_, err := h.Step(ctx, tr, &jobsTask)
+			return struct{}{}, err
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	dir, err := e.db.Dir(ctx, "streams")
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := fdbx.Read(ctx, e.db, func(tr fdb.ReadTransaction) (int, error) {
-		b, en := dir.Sub("b").FDBRangeKeys()
-		kvs, err := fdbx.ReadAll(tr, b.FDBKey(), en.FDBKey())
-		return len(kvs), err
-	})
-	if err != nil || n != 0 {
-		t.Fatalf("%d boundaries left (%v)", n, err)
+	count := func(b, en fdb.Key) int {
+		n, err := fdbx.Read(ctx, e.db, func(tr fdb.ReadTransaction) (int, error) {
+			kvs, err := fdbx.ReadAll(tr, b, en)
+			return len(kvs), err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
 	}
+	rr, err := fdb.PrefixRange(st.Records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rb, re := rr.Begin.FDBKey(), rr.End.FDBKey()
+	bb, be := dir.Sub("b", tb.ID).FDBRangeKeys()
+	purge() // within the retention: kept
+	if count(rb, re) == 0 || count(bb.FDBKey(), be.FDBKey()) == 0 {
+		t.Fatal("records or boundaries of the dropped table cleared within the retention")
+	}
+	clk.Advance(24 * time.Hour)
+	purge()
+	if n := count(rb, re); n != 0 {
+		t.Fatalf("%d records of the dropped table left after the retention", n)
+	}
+	if n := count(bb.FDBKey(), be.FDBKey()); n != 0 {
+		t.Fatalf("%d boundaries left after the retention", n)
+	}
+	c.fails("streams", "DescribeStream", map[string]any{"StreamArn": arn}, "ResourceNotFoundException", "Requested resource not found: Stream: "+arn+" not found")
+	if l := c.ok("streams", "ListStreams", map[string]any{"TableName": "dropped"})["Streams"].([]any); len(l) != 1 {
+		t.Fatalf("ListStreams after the retention: %v", l)
+	}
+	if pks := read2(c, arn2); fmt.Sprint(pks) != "[b]" {
+		t.Fatalf("live stream after the purge: %v", pks)
+	}
+}
+
+// read2 reads the records of an open stream.
+func read2(c client, arn string) []string {
+	var pks []string
+	for _, sh := range c.shards(arn, 100) {
+		recs, _ := c.readShard(arn, sh.ID, 100)
+		for _, r := range recs {
+			pks = append(pks, getPath(r, "dynamodb.Keys.pk.S").(string))
+		}
+	}
+	return pks
 }
 
 var jobsTask = jobs.Task{State: json.RawMessage(`{"orphans":true}`)}

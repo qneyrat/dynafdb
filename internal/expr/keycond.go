@@ -94,6 +94,11 @@ func firstNestedKey(cond Condition, isKey func(string) bool) (string, bool) {
 					return true
 				}
 			}
+		case *CondOperand:
+			if k, ok := firstNestedKey(o.Cond, isKey); ok {
+				found = k
+				return true
+			}
 		}
 		return false
 	}
@@ -275,6 +280,9 @@ func operandHasNestedKey(o Operand, isKey func(string) bool) bool {
 		}
 	case *ArithOperand:
 		return operandHasNestedKey(o.Left, isKey) || operandHasNestedKey(o.Right, isKey)
+	case *CondOperand:
+		_, ok := firstNestedKey(o.Cond, isKey)
+		return ok
 	}
 	return false
 }

@@ -46,7 +46,7 @@ func run() error {
 		region      = flag.String("region", "us-east-1", "region in ARNs")
 		account     = flag.String("account", "000000000000", "account ID in ARNs")
 		endpoint    = flag.String("endpoint", "", "address returned by DescribeEndpoints (default dynamodb.<region>.amazonaws.com)")
-		auth        = flag.String("auth", server.AuthNone, "authentication: none or sigv4 (keys from dynafdbctl keys create)")
+		auth        = flag.String("auth", server.AuthNone, "authentication: none, signed (a signature is required, any key accepted, as DynamoDB Local) or sigv4 (keys from dynafdbctl keys create)")
 		roles       = flag.String("roles", "api,worker", "comma-separated roles: api, worker")
 		workers     = flag.Int("worker-concurrency", 4, "tasks run at once by the worker role")
 		logLevel    = flag.String("log-level", "info", "debug, info, warn or error")
@@ -103,7 +103,7 @@ func run() error {
 		return err
 	}
 	srv, err := server.New(server.Config{Auth: *auth, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep, Throttle: throttleConfig(ctx, api),
-		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}}, cat, eng)
+		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}, Backup: backupConfig(), Export: exportConfig()}, cat, eng) // flags_backup.go, flags_export.go
 	if err != nil {
 		return err
 	}

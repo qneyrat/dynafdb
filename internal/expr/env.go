@@ -88,7 +88,7 @@ func (e *Env) CheckUnused() error {
 
 // Validate checks the placeholder maps themselves (before any expression is parsed):
 // non-empty when present, keys of at most MaxPlaceholderKey bytes, then of the form #[A-Za-z0-9_]+ and :[A-Za-z0-9_]+, and
-// non-empty attribute names. Attribute values must be validated by the caller.
+// attribute names neither empty nor longer than MaxAttributeName bytes. Attribute values must be validated by the caller.
 func (e *Env) Validate() error {
 	if err := e.ValidateKeys(); err != nil {
 		return err
@@ -97,9 +97,17 @@ func (e *Env) Validate() error {
 		if e.Names[k] == "" {
 			return errorf("ExpressionAttributeNames contains invalid value: Empty attribute name for key %s", k)
 		}
+		if len(e.Names[k]) > MaxAttributeName {
+			return errorf("ExpressionAttributeNames contains invalid value: Attribute name is too large, must be less than 65536 bytes for key %s", k)
+		}
 	}
 	return nil
 }
+
+// MaxAttributeName is the longest attribute name an ExpressionAttributeNames
+// value may hold, in bytes of UTF-8 (DynamoDB Local, every operation; the
+// ExtendDB suite measured the same limit on Amazon DynamoDB).
+const MaxAttributeName = 65535
 
 // ValidateKeys is the part of Validate that DynamoDB runs before it
 // validates attribute values: the maps are not empty, and their keys are
@@ -229,7 +237,8 @@ func javaOrder(keys []string) []string {
 
 // Size limits measured on Amazon DynamoDB by the ExtendDB suite
 // (tests/test_expression_size_limit.py); DynamoDB Local applies them to
-// Query and Scan with the same messages.
+// Query, Scan, PutItem, UpdateItem, DeleteItem and TransactWriteItems with
+// the same messages (engine/exprsize.go for the writes).
 const (
 	// MaxValuesSize bounds ExpressionAttributeValues sized as an item whose
 	// attribute names are the placeholders (ValuesSize).

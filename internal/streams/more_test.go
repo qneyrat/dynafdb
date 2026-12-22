@@ -246,8 +246,12 @@ func TestPurgeManyShards(t *testing.T) {
 	if took > 3*time.Second {
 		t.Fatalf("purge step took %v", took)
 	}
+	st, err := streams.ReadState(tb)
+	if err != nil {
+		t.Fatal(err)
+	}
 	n, err := fdbx.Read(ctx, e.db, func(tr fdb.ReadTransaction) (int, error) {
-		kvs, err := fdbx.ReadAll(tr, append(append([]byte(nil), tb.Prefix...), 's'), append(append([]byte(nil), tb.Prefix...), 't'))
+		kvs, err := fdbx.ReadAll(tr, append(append([]byte(nil), st.Records...), 's'), append(append([]byte(nil), st.Records...), 't'))
 		return len(kvs), err
 	})
 	if err != nil || n != items {

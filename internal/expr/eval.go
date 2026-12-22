@@ -164,6 +164,8 @@ func evalOperand(o Operand, item types.Item) (types.AV, bool) {
 		return resolve(item, o.Path)
 	case *ValueOperand:
 		return o.Value, true
+	case *CondOperand:
+		return types.Bool(Eval(o.Cond, item)), true
 	case *FuncOperand:
 		if o.Func != FuncSize {
 			return types.AV{}, false

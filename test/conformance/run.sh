@@ -58,6 +58,16 @@ fetch() {
   if grep -q '        assert response.ok$' "$f"; then
     sed -i.orig 's/^        assert response.ok$/        assert response.status_code < 500/' "$f"
   fi
+  # Table names are alternator_Test_<milliseconds>, unique within one
+  # pytest process only. The files run in parallel (JOBS) and a fast
+  # server lets two processes create a table in the same millisecond:
+  # "Cannot create preexisting table" (seen 22/12/2026 on
+  # test_list_streams_paged_with_new_table, which creates 34 tables). A
+  # fixed-width PID suffix makes them unique across processes.
+  f=$a/test/alternator/util.py
+  if grep -q '^    return test_table_prefix + str(current_ms)$' "$f"; then
+    sed -i.orig 's/^    return test_table_prefix + str(current_ms)$/    return test_table_prefix + str(current_ms) + "_%07d" % __import__("os").getpid()/' "$f"
+  fi
 }
 
 run() { # target url

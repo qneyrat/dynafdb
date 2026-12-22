@@ -275,7 +275,7 @@ Sortie : l'encodage des nombres trie exactement comme DynamoDB sur 1 M de cas g�
 
 Sortie : les suites cœur d'ExtendDB passent ; boto3, SDK Go et SDK JS font un CRUD + Query complet sans changement de code.
 
-État : boto3 et aws-sdk-go-v2 testés ; SDK JS non testé. Suites : 3 979 / 5 895 tests de référence passent (vérification P4 du 21/12/2026 ; 3 754 avant les clés de GSI multi-attributs). Sur les 1 916 échecs, 1 747 sont dans les fichiers `test_partiql_*` et 117 autres tombent sur une opération non implémentée (PartiQL surtout, P5) ; il en reste 52.
+État : boto3 et aws-sdk-go-v2 testés ; SDK JS non testé. Suites : 3 979 / 5 895 tests de référence passent (vérification P4 du 21/12/2026 ; 3 754 avant les clés de GSI multi-attributs), 5 895 / 5 895 à la vérification P5 du 22/12/2026. Sur les 1 916 échecs de P4, 1 747 sont dans les fichiers `test_partiql_*` et 117 autres tombent sur une opération non implémentée (PartiQL surtout, P5) ; il en reste 52.
 
 ### P2 — Index et transactions
 
@@ -295,7 +295,7 @@ Sortie : Porcupine ne trouve aucune violation sur 10 000 historiques avec pannes
 
 Sortie : un consommateur KCL tourne 24 h sous charge sans trou ni doublon hors rejeu normal ; la purge suit le rythme sur cette durée.
 
-État : lignage KCL testé en HTTP brut et boto3, pas de vrai KCL ni de test de 24 h. Écart : DeleteTable efface le stream tout de suite (DynamoDB le garde lisible 24 h).
+État : lignage KCL testé en HTTP brut et boto3, pas de vrai KCL ni de test de 24 h. Écart corrigé en P5 : après DeleteTable, le stream reste lisible 24 h, DISABLED, comme sur DynamoDB (enregistrements rangés hors de l'espace de la table) ; une table créée avant ce changement perd encore les siens au DeleteTable.
 
 ### P4 — Exploitation et charge
 
@@ -313,9 +313,15 @@ Sortie : courbe de passage à l'échelle publiée dans `docs/`, avec ses limites
 
 ### P5 — Données
 
-- [ ] L — Backup à la demande, PITR, restauration vers une nouvelle table (trancher Q4).
-- [ ] M — Export et import S3.
-- [ ] L — PartiQL.
+- [x] L — Backup à la demande, PITR, restauration vers une nouvelle table (Q4 tranchée par défaut par D14, à confirmer).
+- [x] M — Export et import S3.
+- [x] L — PartiQL.
+
+État (vérification du 22/12/2026) : tous les tests Go passent avec `-race` (trois passages de suite sur l'arbre final), `go mod tidy` ne change rien. Suites externes : 5 895 / 5 895 tests de référence passent (3 979 avant P5), aucune régression test par test, serveur `-auth signed -throttle=off` sur la cellule `p5verify` vidée de ses tables, référence Local du 21/12 réutilisée (mêmes suites figées) ; par suite : alternator 631/631, extenddb 4 618/4 618 (dont 1 756 dans `test_partiql_*`), extenddb-py 646/646. Les 1 916 gagnés : 1 747 dans `test_partiql_*`, 169 ailleurs (dont 50 dans `test_unordered_type_comparisons`, 15 `test_list_index_range`, 13 `test_transact_token_return_fields`, 12 `test_attribute_name_limit_on_update`, puis ordre des validations des transactions, numéros de séquence de stream, tailles d'expressions, `-auth signed` pour les 7 de `test_syntax_fault_message`). Aucune réponse 5xx, aucun budget de retry épuisé, aucune ligne ERROR pour environ 33 000 conflits FDB réessayés. `test/smoke.py` : aucun écart avec Local. Il ne reste dans `unimplemented.go` que 18 opérations (global tables, P6 ; Kinesis, Contributor Insights, resource policies, hors périmètre).
+
+Ce qui n'est vérifié que chez nous : DynamoDB Local n'implémente ni les backups, ni PITR, ni l'export et l'import (`UnknownOperationException`, revérifié le 22/12/2026), et le vrai service n'est pas accessible. Leurs messages viennent des mesures de la suite ExtendDB sur le vrai service ou du modèle d'API et de la doc AWS (non vérifiés, détail dans `internal/backup/doc.go` et `internal/export/doc.go`). Preuves : les tests Go (coupe transactionnelle, restaurations exactes sous écritures concurrentes, S3 en mémoire), `test/backup/scenario.py` et `test/export/scenario.py` (S3 versitygw, pas AWS S3 ; tables comparées à une table de Local), la suite ExtendDB `test_backup_restore_fidelity` lancée à la main : 164 / 187 (écarts expliqués dans `internal/backup/doc.go`). PartiQL : les 1 756 tests de référence passent ; des 2 750 tests `test_partiql_*` que Local ne passe pas, 468 ne passent pas non plus chez nous : ils décrivent des comportements du vrai service que nous ne reproduisons pas (ordre de visite et pagination, chevauchements de conditions sur la clé de tri, conversion des Parameters, raisons détaillées).
+
+Limites connues : coût d'une restauration PITR mesuré seulement jusqu'à 1 Go de base et 100 Mo de réécritures (38 à 45 s ; mesures de l'agent backup dans [00-decisions.md](00-decisions.md), non refaites à cette vérification), alors qu'elle rejoue jusqu'à `RecoveryPeriodInDays` d'images complètes ; calcul de la coupe (au moins 2 × CutMargin de journal par shard en une transaction de 5 s) non testé sur une table très chaude ; un TransactWriteItems proche de 4 Mo sur une table avec stream et backup en cours peut dépasser les 10 Mo d'une transaction FDB (non testé) ; pas de chemin d'échec pour un job de backup ou de restauration (FAILED ou ABORTED laisse le backup ou la table cible CREATING, `dynafdbctl jobs retry` reprend) ; pas de backup système de 35 jours après DeleteTable d'une table PITR ; export : FilterSpecification refusée ; PartiQL : `Call.Tables()` ne voit pas les tables des instructions (pas de pré-contrôle de throttling ni de métriques par table avant exécution), une page de 10 lectures par clé peut renvoyer environ 10 Mo.
 
 ### P6 — Cellules et multi-région
 

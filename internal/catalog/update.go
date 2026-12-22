@@ -61,6 +61,9 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 		if cur == nil || cur.Status == StatusDeleting || cur.ID != t0.ID {
 			return res{}, NotFound()
 		}
+		if cur.Status == StatusCreating { // a restore target (package backup)
+			return res{}, protocol.NewResourceInUseException(MsgTableBeingCreated(cur.Name))
+		}
 		items, size, err := c.Stats(tr, cur)
 		if err != nil {
 			return res{}, err
@@ -83,6 +86,9 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 func (c *Catalog) applyUpdate(tr fdb.Transaction, t *Table, in *api.UpdateTableInput) error {
 	changed := false
 	now := c.cfg.Now()
+	// A capacity change beside a stream change (checked once the stream
+	// change itself is valid).
+	capacityChange := in.ProvisionedThroughput != nil || in.BillingMode != nil && string(*in.BillingMode) != t.Billing.Mode
 
 	// Capacity.
 	mode := t.Billing.Mode
@@ -131,6 +137,8 @@ func (c *Catalog) applyUpdate(tr fdb.Transaction, t *Table, in *api.UpdateTableI
 			return validation(MsgStreamAlreadyEnabled)
 		case !s.Enabled && !t.Stream.Enabled:
 			return validation(MsgStreamNotEnabled)
+		case capacityChange:
+			return validation(MsgStreamAndCapacity)
 		case s.Enabled:
 			t.Stream = Stream{Enabled: true, ViewType: s.ViewType, Label: StreamLabel(now)}
 		default:
@@ -159,6 +167,15 @@ func (c *Catalog) applyUpdate(tr fdb.Transaction, t *Table, in *api.UpdateTableI
 	if len(in.GlobalSecondaryIndexUpdates) > 0 {
 		if err := c.applyGSIUpdates(tr, t, in); err != nil {
 			return err
+		}
+		if in.StreamSpecification != nil {
+			for _, u := range in.GlobalSecondaryIndexUpdates {
+				if u.Create != nil || u.Delete != nil {
+					// After the index checks: the whole update is refused
+					// (the transaction is not committed).
+					return validation(MsgStreamAndIndex)
+				}
+			}
 		}
 		changed = true
 	}

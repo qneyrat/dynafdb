@@ -29,7 +29,7 @@ func OldestRecord(tr fdb.ReadTransaction, t *catalog.Table) (oldest time.Time, o
 	for _, s := range st.Streams {
 		for _, g := range s.Gens {
 			for i := range g.Shards {
-				b, e := keys.StreamShardRange(t.Prefix, g.Num, uint64(i))
+				b, e := keys.StreamShardRange(st.recPrefix(t), g.Num, uint64(i))
 				shards = append(shards, shard{b, e, snap.GetRange(fdb.KeyRange{Begin: fdb.Key(b), End: fdb.Key(e)}, fdb.RangeOptions{Limit: 1})})
 			}
 		}
@@ -44,14 +44,14 @@ func OldestRecord(tr fdb.ReadTransaction, t *catalog.Table) (oldest time.Time, o
 			continue
 		}
 		var ms int64
-		if _, _, _, chunk, derr := keys.DecodeStreamKey(t.Prefix, kvs[0].Key); derr == nil && chunk == 0 {
+		if _, _, _, chunk, derr := keys.DecodeStreamKey(st.recPrefix(t), kvs[0].Key); derr == nil && chunk == 0 {
 			if ms, err = recordTime(kvs[0].Value); err != nil {
 				continue
 			}
 		} else {
 			// A trimmed shard may start on a later chunk: find the first
 			// whole record.
-			r, err := firstRecord(snap, t, sh.begin, sh.end)
+			r, err := firstRecord(snap, st.recPrefix(t), sh.begin, sh.end)
 			if err != nil {
 				return time.Time{}, false, err
 			}

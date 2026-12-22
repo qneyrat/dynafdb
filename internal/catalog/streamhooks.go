@@ -12,6 +12,11 @@ type StreamHooks struct {
 	// saved, whose Stream is already updated. It may change t (the stream
 	// label, Ext) and write in tr; an error aborts the operation.
 	OnChange func(tr fdb.Transaction, prev Stream, t *Table) error
+	// OnDrop runs in the transaction that drops a table (DropTx: after
+	// DeleteTable, or from the catalog.drop-table job), before its key
+	// space and descriptor are cleared; t is the DELETING descriptor.
+	// The streams package keeps the table's streams readable there.
+	OnDrop func(tr fdb.Transaction, t *Table) error
 }
 
 // SetStreamHooks installs the stream hooks (call before serving).
@@ -22,4 +27,11 @@ func (c *Catalog) onStreamChange(tr fdb.Transaction, prev Stream, t *Table) erro
 		return nil
 	}
 	return c.streamHooks.OnChange(tr, prev, t)
+}
+
+func (c *Catalog) onStreamDrop(tr fdb.Transaction, t *Table) error {
+	if c.streamHooks.OnDrop == nil {
+		return nil
+	}
+	return c.streamHooks.OnDrop(tr, t)
 }

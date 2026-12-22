@@ -200,6 +200,17 @@
 // read); the others go to UnprocessedItems or UnprocessedKeys, and the
 // first refusal is returned when no table admits anything.
 //
+// # PartiQL (partiql.go)
+//
+// Package partiql/exec builds conditions and updates as trees: ReadRange
+// reads one page of a key read or a scan (table or index, Limit, 1 MB,
+// resume key, LSI reach-back with Fetch) through readSpec; PointReads reads
+// keys in one snapshot; CheckTrees runs on a WriteOp whose trees were not
+// parsed the checks PrepareUpdate makes after parsing (statement size,
+// nested key paths, KeyUpdateErr); CheckFilterProjected, CheckStartKey and
+// CheckReadKeyPaths export the index filter, ExclusiveStartKey and nested
+// key path checks of reads.
+//
 // # Legacy parameters
 //
 // Expected with ConditionalOperator, AttributeUpdates and AttributesToGet
@@ -245,6 +256,18 @@
 // in order through the engine. engine_test.go covers chunking (400 KB
 // items, shrinking, deletion), idempotency under injected
 // commit_unknown_result, concurrent ADDs, hooks and ScanItems.
+//
+// # Limits and forms found by the external suites (test/conformance)
+//
+//   - Expression sizes of PutItem, UpdateItem and DeleteItem (exprsize.go,
+//     also used by package txn): ExpressionAttributeValues at most 2 MiB
+//     sized as an item, each expression at most 1 MiB with its
+//     placeholders resolved, in DynamoDB Local's order.
+//   - TableForRequest accepts a table ARN (catalog.ResolveTableName), and
+//     so do BatchGetItem and BatchWriteItem as RequestItems keys
+//     (answered under the bare name, as Local does).
+//   - Query: a FilterExpression beside KeyConditions is parsed before the
+//     KeyConditions values are validated (PrecheckQuery).
 //
 // # Differences with DynamoDB Local
 //

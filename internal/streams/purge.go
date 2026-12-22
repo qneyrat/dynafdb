@@ -65,7 +65,10 @@ func (s *Service) PurgeHandler() jobs.Handler {
 					return jobs.Step{}, err
 				}
 				if name == "" {
-					s.store.clearTable(tr, id)
+					// Kept for the retention after DeleteTable (records.go).
+					if err := s.dropOrphan(tr, id); err != nil {
+						return jobs.Step{}, err
+					}
 				}
 			}
 			if len(ids) < 50 {
@@ -119,6 +122,7 @@ func (s *Service) PurgeTable(tr fdb.Transaction, name string) error {
 	}
 	now := s.cfg.Now()
 	cutoff := now.Add(-s.cfg.Retention)
+	prefix := st.recPrefix(t)
 	expired := map[uint64]bool{}
 	type shardRef struct {
 		gen   uint64
@@ -128,7 +132,7 @@ func (s *Service) PurgeTable(tr fdb.Transaction, name string) error {
 	for _, stream := range st.Streams {
 		for _, g := range stream.Gens {
 			if g.Closed && g.ClosedAt.Before(cutoff) {
-				b, e := keys.StreamGenRange(t.Prefix, g.Num)
+				b, e := keys.StreamGenRange(prefix, g.Num)
 				tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(b), End: fdb.Key(e)})
 				s.store.clearGen(tr, t.ID, g.Num)
 				expired[g.Num] = true
@@ -153,7 +157,7 @@ func (s *Service) PurgeTable(tr fdb.Transaction, name string) error {
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			if err := s.purgeShard(tr, t, ref.gen, ref.shard, cutoff.UnixMilli()); err != nil {
+			if err := s.purgeShard(tr, t.ID, prefix, ref.gen, ref.shard, cutoff.UnixMilli()); err != nil {
 				mu.Lock()
 				if first == nil {
 					first = err
@@ -226,14 +230,14 @@ func (s *Service) PurgeTable(tr fdb.Transaction, name string) error {
 }
 
 // purgeShard clears the records of a shard older than cutoffMs.
-func (s *Service) purgeShard(tr fdb.Transaction, t *catalog.Table, gen uint64, shard int, cutoffMs int64) error {
+func (s *Service) purgeShard(tr fdb.Transaction, tableID string, prefix []byte, gen uint64, shard int, cutoffMs int64) error {
 	snap := tr.Snapshot()
-	begin, end := keys.StreamShardRange(t.Prefix, gen, uint64(shard))
-	first, err := firstRecord(snap, t, begin, end)
+	begin, end := keys.StreamShardRange(prefix, gen, uint64(shard))
+	first, err := firstRecord(snap, prefix, begin, end)
 	if err != nil || first == nil || first.ms >= cutoffMs {
 		return err
 	}
-	last, err := lastRecord(snap, t, begin, end)
+	last, err := lastRecord(snap, prefix, begin, end)
 	if err != nil || last == nil {
 		return err
 	}
@@ -253,7 +257,7 @@ func (s *Service) purgeShard(tr fdb.Transaction, t *catalog.Table, gen uint64, s
 		mid := new(big.Int)
 		for new(big.Int).Sub(hi, lo).Cmp(one) > 0 {
 			mid.Add(lo, hi).Rsh(mid, 1)
-			r, err := firstRecord(snap, t, keys.StreamRecordPrefix(t.Prefix, gen, uint64(shard), intVS(mid)), end)
+			r, err := firstRecord(snap, prefix, keys.StreamRecordPrefix(prefix, gen, uint64(shard), intVS(mid)), end)
 			if err != nil {
 				return err
 			}
@@ -263,23 +267,23 @@ func (s *Service) purgeShard(tr fdb.Transaction, t *catalog.Table, gen uint64, s
 				hi.Set(mid)
 			}
 		}
-		r, err := firstRecord(snap, t, keys.StreamRecordPrefix(t.Prefix, gen, uint64(shard), intVS(hi)), end)
+		r, err := firstRecord(snap, prefix, keys.StreamRecordPrefix(prefix, gen, uint64(shard), intVS(hi)), end)
 		if err != nil || r == nil {
 			return err
 		}
 		cut = r.vs
 	}
-	cutKey := keys.StreamRecordPrefix(t.Prefix, gen, uint64(shard), cut)
+	cutKey := keys.StreamRecordPrefix(prefix, gen, uint64(shard), cut)
 	if bytes.Compare(cutKey, begin) <= 0 {
 		return nil
 	}
 	tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(begin), End: fdb.Key(cutKey)})
-	old, err := s.store.readTrim(snap, t.ID, gen, shard)
+	old, err := s.store.readTrim(snap, tableID, gen, shard)
 	if err != nil {
 		return err
 	}
 	if bytes.Compare(cut[:], old[:]) > 0 {
-		tr.Set(s.store.trimKey(t.ID, gen, shard), cut[:])
+		tr.Set(s.store.trimKey(tableID, gen, shard), cut[:])
 	}
 	return nil
 }
@@ -291,13 +295,13 @@ type recordRef struct {
 
 // firstRecord returns the first record whose first chunk is in [begin,
 // end).
-func firstRecord(tr fdb.ReadTransaction, t *catalog.Table, begin, end []byte) (*recordRef, error) {
+func firstRecord(tr fdb.ReadTransaction, prefix []byte, begin, end []byte) (*recordRef, error) {
 	for {
 		kvs, err := tr.GetRange(fdb.KeyRange{Begin: fdb.Key(begin), End: fdb.Key(end)}, fdb.RangeOptions{Limit: 1}).GetSliceWithError()
 		if err != nil || len(kvs) == 0 {
 			return nil, err
 		}
-		_, _, vs, chunk, err := keys.DecodeStreamKey(t.Prefix, kvs[0].Key)
+		_, _, vs, chunk, err := keys.DecodeStreamKey(prefix, kvs[0].Key)
 		if err != nil {
 			return nil, err
 		}
@@ -314,16 +318,16 @@ func firstRecord(tr fdb.ReadTransaction, t *catalog.Table, begin, end []byte) (*
 }
 
 // lastRecord returns the last record of [begin, end).
-func lastRecord(tr fdb.ReadTransaction, t *catalog.Table, begin, end []byte) (*recordRef, error) {
+func lastRecord(tr fdb.ReadTransaction, prefix []byte, begin, end []byte) (*recordRef, error) {
 	kvs, err := tr.GetRange(fdb.KeyRange{Begin: fdb.Key(begin), End: fdb.Key(end)}, fdb.RangeOptions{Limit: 1, Reverse: true}).GetSliceWithError()
 	if err != nil || len(kvs) == 0 {
 		return nil, err
 	}
-	gen, shard, vs, _, err := keys.DecodeStreamKey(t.Prefix, kvs[0].Key)
+	gen, shard, vs, _, err := keys.DecodeStreamKey(prefix, kvs[0].Key)
 	if err != nil {
 		return nil, err
 	}
-	return firstRecord(tr, t, keys.StreamRecordPrefix(t.Prefix, gen, shard, vs), end)
+	return firstRecord(tr, prefix, keys.StreamRecordPrefix(prefix, gen, shard, vs), end)
 }
 
 func vsInt(vs keys.Versionstamp) *big.Int { return new(big.Int).SetBytes(vs[:]) }

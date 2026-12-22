@@ -2,6 +2,7 @@ package txn
 
 import (
 	"context"
+	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -155,6 +156,11 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 	if size > MaxPayload {
 		return nil, validationf(MsgResponseTooLarge, size)
 	}
+	created := make(map[string]time.Time, len(consumed))
+	for _, a := range acts {
+		created[a.t.Name] = a.t.CreatedAt
+	}
+	oldestFirst(consumed, created)
 	for _, c := range consumed {
 		capacity.Record(ctx, capacity.Read, c)
 		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
