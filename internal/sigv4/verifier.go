@@ -246,6 +246,13 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, body []byte) (Pr
 	if principal.AccessKeyID == "" {
 		principal.AccessKeyID = akid
 	}
+	// X-Amz-Target selects the operation: left out of the signature, it
+	// could be swapped (GetItem to DeleteItem) on a captured request. The
+	// real service does not refuse it before the key lookup (golden files);
+	// what it does after is not observable without real credentials.
+	if len(r.Header.Values("X-Amz-Target")) > 0 && !contains(auth.SignedHeaders, "x-amz-target") {
+		return Principal{}, newErr(CodeInvalidSignature, MsgTargetNotSigned)
+	}
 
 	canonical := CanonicalRequest(r, auth.SignedHeaders, hexSHA256(body))
 	toSign := StringToSign(dateStr, sDate+"/"+sRegion+"/"+sService+"/"+Terminator, canonical)

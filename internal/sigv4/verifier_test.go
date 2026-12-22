@@ -460,3 +460,50 @@ func BenchmarkVerify(b *testing.B) {
 		}
 	}
 }
+
+// TestUnsignedTarget: an X-Amz-Target left out of SignedHeaders is refused
+// after the key lookup (the real service gets to the lookup with it, see the
+// golden files), so that a captured request cannot be replayed as another
+// operation. A request without X-Amz-Target needs nothing more than host.
+func TestUnsignedTarget(t *testing.T) {
+	at := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	body := []byte(`{"TableName":"t1","Key":{"pk":{"S":"a"}}}`)
+	sign := func(target, akid string, signed []string) *http.Request {
+		req, _ := http.NewRequest(http.MethodPost, "http://localhost:8000/", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/x-amz-json-1.0")
+		if target != "" {
+			req.Header.Set("X-Amz-Target", target)
+		}
+		amz := at.Format(amzDateLayout)
+		req.Header.Set("X-Amz-Date", amz)
+		scope := at.Format("20060102") + "/us-east-1/dynamodb/" + Terminator
+		sig := hex.EncodeToString(hmacSHA256(SigningKey(testSecret, at.Format("20060102"), "us-east-1", "dynamodb"),
+			StringToSign(amz, scope, CanonicalRequest(req, signed, hexSHA256(body)))))
+		req.Header.Set("Authorization", Algorithm+" Credential="+akid+"/"+scope+", SignedHeaders="+strings.Join(signed, ";")+", Signature="+sig)
+		return req
+	}
+	v := &Verifier{Store: testStore(), Now: func() time.Time { return at }}
+	ctx := context.Background()
+
+	_, err := v.Verify(ctx, sign("DynamoDB_20120810.GetItem", testAK, []string{"host", "x-amz-date"}), body)
+	var e *Error
+	if !errors.As(err, &e) || e.Code != CodeInvalidSignature || e.Message != MsgTargetNotSigned {
+		t.Errorf("unsigned target: %v, want %s %q", err, CodeInvalidSignature, MsgTargetNotSigned)
+	}
+	// Unknown key first, as on the real endpoint.
+	if _, err := v.Verify(ctx, sign("DynamoDB_20120810.GetItem", "AKIDOTHER", []string{"host", "x-amz-date"}), body); !isCode(err, CodeUnrecognizedClient) {
+		t.Errorf("unsigned target, unknown key: %v, want %s", err, CodeUnrecognizedClient)
+	}
+	if _, err := v.Verify(ctx, sign("DynamoDB_20120810.GetItem", testAK, []string{"host", "x-amz-date", "x-amz-target"}), body); err != nil {
+		t.Errorf("signed target rejected: %v", err)
+	}
+	// Content-Type need not be signed, nor X-Amz-Target when absent.
+	if _, err := v.Verify(ctx, sign("", testAK, []string{"host", "x-amz-date"}), body); err != nil {
+		t.Errorf("no target, host and date signed: %v", err)
+	}
+	r := sign("DynamoDB_20120810.GetItem", testAK, []string{"host", "x-amz-date", "x-amz-target"})
+	r.Header.Set("X-Amz-Target", "DynamoDB_20120810.DeleteItem")
+	if _, err := v.Verify(ctx, r, body); !isCode(err, CodeInvalidSignature) || !strings.Contains(err.Error(), MsgSignatureMismatch) {
+		t.Errorf("signed target swapped: %v, want signature mismatch", err)
+	}
+}

@@ -71,7 +71,21 @@
 //     InvalidSignatureException.
 //  10. Unknown access key (including an empty one): UnrecognizedClientException
 //     "The security token included in the request is invalid."
-//  11. Signature mismatch: InvalidSignatureException "The request signature
+//  11. An X-Amz-Target header that is not in SignedHeaders:
+//     InvalidSignatureException "'X-Amz-Target' must be a 'SignedHeader' in
+//     the AWS Authorization." The target selects the operation, so a
+//     captured request signed without it could be replayed as another
+//     operation (GetItem turned into DeleteItem). This is dynafdb's own rule
+//     and message: the real service does not refuse such a request before
+//     the key lookup (the golden cases that get that far send an unsigned
+//     X-Amz-Target and get step 10), and what it does after could not be
+//     observed.
+//     aws-sdk-go-v2 signs every header but a few such as User-Agent, and
+//     botocore signs X-Amz-Target too (testdata/botocore_signed.json). No other
+//     header is required: X-Amz-Date (or Date) is in the string to sign
+//     whatever SignedHeaders says, the body hash always is, and
+//     Content-Type only picks the response media type.
+//  12. Signature mismatch: InvalidSignatureException "The request signature
 //     we calculated does not match the signature you provided. Check your
 //     AWS Secret Access Key and signing method. Consult the service
 //     documentation for details." This last message could not be observed

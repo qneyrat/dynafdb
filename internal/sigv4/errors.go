@@ -30,6 +30,10 @@ const (
 	MsgUnrecognizedClient              = "The security token included in the request is invalid."
 	MsgSignatureMismatch               = "The request signature we calculated does not match the signature you provided. Check your AWS Secret Access Key and signing method. Consult the service documentation for details."
 	MsgHostNotSigned                   = "'Host' or ':authority' must be a 'SignedHeader' in the AWS Authorization."
+	// MsgTargetNotSigned is dynafdb's own message, modelled on
+	// MsgHostNotSigned: the real service's answer to an unsigned
+	// X-Amz-Target could not be observed (see doc.go, step 11).
+	MsgTargetNotSigned = "'X-Amz-Target' must be a 'SignedHeader' in the AWS Authorization."
 )
 
 // ErrUnknownAccessKey is returned (possibly wrapped) by a CredentialStore when
