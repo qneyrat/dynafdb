@@ -90,6 +90,11 @@ const (
 type stats struct {
 	histories, ops, overlapping, withFault  atomic.Int64
 	unknown, refused, dropped, reads, write atomic.Int64
+	// BatchWriteItem calls (multi: with fillers, two groups), the calls
+	// that failed (every request of unknown outcome), the requests
+	// returned in UnprocessedItems, the calls given an unknown commit and
+	// a spent budget (batchUnknown).
+	batches, multi, batchFailed, unprocessed, batchUnknown atomic.Int64
 }
 
 type run struct {
@@ -115,6 +120,21 @@ func num(v int64) types.AV    { return types.N(strconv.FormatInt(v, 10)) }
 func key(h, i int) types.Item { return types.Item{"pk": types.S(pk(h, i))} }
 func itemOf(h, i int, it Item) types.Item {
 	return types.Item{"pk": types.S(pk(h, i)), "v": num(it.V), "g": num(int64(it.G)), "gk": types.S(gk(h, it.G))}
+}
+
+// Fillers of a BatchWriteItem: items outside the model (no gk, so not in
+// the GSI; keys of their own), big enough that fillerCount of them push the
+// call's writes over the engine's group size (batchTxBytes, 2 MiB of items
+// per transaction): its writes then commit in two transactions.
+const (
+	fillerBytes = 350_000
+	fillerCount = 6
+)
+
+var fillerPad = types.S(strings.Repeat("f", fillerBytes))
+
+func fillerKey(h, c, n, j int) types.Item {
+	return types.Item{"pk": types.S(fmt.Sprintf("h%d-f%d-%d-%d", h, c, n, j))}
 }
 
 func parseItem(it types.Item) (Item, error) {
@@ -192,10 +212,11 @@ func (r *run) history(ctx context.Context, h, clients, perClient int, seed int64
 		}
 	}
 	var (
-		mu   sync.Mutex
-		ops  []Op[State]
-		wg   sync.WaitGroup
-		gate = make(chan struct{})
+		mu      sync.Mutex
+		ops     []Op[State]
+		fillers []types.Item // keys, deleted after the history
+		wg      sync.WaitGroup
+		gate    = make(chan struct{})
 	)
 	record := func(o Op[State]) {
 		mu.Lock()
@@ -228,15 +249,28 @@ func (r *run) history(ctx context.Context, h, clients, perClient int, seed int64
 				if r.faults != nil && r.kind("budget") && rng.Intn(100) < 5 {
 					octx = fdbx.WithRetryDeadline(ctx, time.Now())
 				}
-				val := int64(c+1)*100_000 + int64(n+1)*100 + int64(rng.Intn(100))
+				// Each operation owns K values, val to val+K-1: a batch
+				// writes val+x to its x-th item (x < K), a TxPut val+1 to
+				// its second one, so no other Put, CAS, TxPut or batch put
+				// (not even this client's next) writes a value one of them
+				// wrote (ADD and moves write derived values, V+d).
+				val := (int64(c+1)*100_000 + int64(n+1)*100 + int64(rng.Intn(100))) * K
 				g := int8(rng.Intn(Groups))
 				i := rng.Intn(K)
 				o := Op[State]{}
 				var err error
 				var oc outcome
 				write, classified := true, false
+				// batch: the requests of a BatchWriteItem, one transition
+				// each; batchItems their items, unprocessed their keys
+				// returned in UnprocessedItems.
+				var (
+					batch       []Op[State]
+					batchItems  []int
+					unprocessed map[string]bool
+				)
 				o.Call = r.tick()
-				switch k := rng.Intn(100); {
+				switch k := rng.Intn(110); {
 				case k < 15:
 					write = false
 					var out *api.GetItemOutput
@@ -342,7 +376,7 @@ func (r *run) history(ctx context.Context, h, clients, perClient int, seed int64
 					oc, classified = r.classify(err), true
 					o.Step = TxPut(a, b, cc, old, ia, ib, oc == done, oc == unknown)
 					o.Desc = fmt.Sprintf("c%d txput %d %+v, %d %+v if %d=%d (%d)", c, a, ia, b, ib, cc, old, oc)
-				default:
+				case k < 100:
 					perm := rng.Perm(K)
 					a, b := perm[0], perm[1]
 					d := int64(1 + rng.Intn(5))
@@ -359,8 +393,89 @@ func (r *run) history(ctx context.Context, h, clients, perClient int, seed int64
 					oc, classified = r.classify(err), true
 					o.Step = TxMove(a, b, d, oc == done, oc == unknown)
 					o.Desc = fmt.Sprintf("c%d move %d from %d to %d (%d)", c, d, a, b, oc)
+				default:
+					// BatchWriteItem of 1 to K items; one call in eight puts
+					// fillers after its first item, so that its items are
+					// written by two group transactions.
+					perm := rng.Perm(K)
+					multi := rng.Intn(8) == 0
+					nItems := 1 + rng.Intn(K)
+					if multi {
+						nItems = 2 + rng.Intn(K-1)
+					}
+					var reqs []api.WriteRequest
+					for x, i := range perm[:nItems] {
+						it := Item{V: val + int64(x), G: int8(rng.Intn(Groups))}
+						reqs = append(reqs, api.WriteRequest{PutRequest: &api.PutRequest{Item: itemOf(h, i, it)}})
+						batchItems = append(batchItems, i)
+						batch = append(batch, Op[State]{Call: o.Call, Step: BatchPut(i, it), Desc: fmt.Sprintf("c%d batch put %d %+v", c, i, it)})
+						if multi && x == 0 {
+							for j := range fillerCount {
+								fk := fillerKey(h, c, n, j)
+								mu.Lock()
+								fillers = append(fillers, fk)
+								mu.Unlock()
+								reqs = append(reqs, api.WriteRequest{PutRequest: &api.PutRequest{Item: types.Item{"pk": fk["pk"], "pad": fillerPad}}})
+							}
+						}
+					}
+					r.st.batches.Add(1)
+					if multi {
+						r.st.multi.Add(1)
+					}
+					// One call in four: a real commit reported unknown with
+					// the retry budget spent, the case of review finding C6
+					// (such a group was returned in UnprocessedItems). The
+					// fault is shared by the parallel histories: it lands on
+					// this call's group only some of the time.
+					if r.faults != nil && r.kind("budget") && r.kind("unknown") && rng.Intn(4) == 0 {
+						r.faults.UnknownNext(1)
+						octx = fdbx.WithRetryDeadline(ctx, time.Now())
+						r.st.batchUnknown.Add(1)
+					}
+					var out *api.BatchWriteItemOutput
+					out, err = e.eng.BatchWriteItem(octx, &api.BatchWriteItemInput{RequestItems: map[string][]api.WriteRequest{table: reqs}})
+					if err == nil {
+						unprocessed = map[string]bool{}
+						for tn, l := range out.UnprocessedItems {
+							for _, wr := range l {
+								if tn != table || wr.PutRequest == nil {
+									r.t.Errorf("batch: unexpected unprocessed request %s %+v", tn, wr)
+									continue
+								}
+								unprocessed[wr.PutRequest.Item["pk"].S] = true
+							}
+						}
+					} else if pe, ok := protocol.AsError(err); ok {
+						r.t.Errorf("batch: unexpected error %s: %v", pe.Name(), err)
+					}
 				}
 				o.Return = r.tick()
+				if batch != nil {
+					// A successful call: its processed requests took effect
+					// within the call, its unprocessed ones must not have.
+					// A failed call: each request may have taken effect.
+					r.st.write.Add(1)
+					if err != nil {
+						r.st.batchFailed.Add(1)
+						r.st.unknown.Add(1)
+					}
+					for x, bo := range batch {
+						i := batchItems[x]
+						switch {
+						case err != nil:
+							bo.Return, bo.Desc = Unknown, bo.Desc+" ?"
+						case unprocessed[pk(h, i)]:
+							r.st.unprocessed.Add(1)
+							continue
+						default:
+							bo.Return = o.Return
+							last[i] = val + int64(x)
+						}
+						record(bo)
+					}
+					continue
+				}
 				if !write {
 					r.st.reads.Add(1)
 					if err != nil {
@@ -394,6 +509,9 @@ func (r *run) history(ctx context.Context, h, clients, perClient int, seed int64
 	}
 	close(gate)
 	wg.Wait()
+	for _, fk := range fillers { // best effort: the test root is removed at the end
+		_, _ = e.eng.DeleteItem(ctx, &api.DeleteItemInput{TableName: api.Ptr(table), Key: fk})
+	}
 	return ops
 }
 
@@ -461,14 +579,45 @@ func TestLinearizableHistories(t *testing.T) {
 	bad := r.runHistories(n, parallel, clients, perClient, seed)
 	e.db.SetFaults(nil)
 	st := &r.st
-	t.Logf("seed %d: %d histories in %s, %d not linearizable; %d operations kept (%d reads, %d writes: %d refused by their condition, %d unknown, %d dropped); %d histories with overlapping operations, %d with a fault injected during the history; injected: unknown %d, conflicts %d, timeouts %d, restarts %d; marker hits %d",
+	t.Logf("seed %d: %d histories in %s, %d not linearizable; %d operations kept (%d reads, %d writes: %d refused by their condition, %d unknown, %d dropped); %d histories with overlapping operations, %d with a fault injected during the history; injected: unknown %d, conflicts %d, timeouts %d, restarts %d; marker hits %d; BatchWriteItem: %d calls (%d over two groups, %d with an unknown commit and a spent budget injected), %d failed, %d requests unprocessed",
 		seed, st.histories.Load(), time.Since(start).Round(time.Millisecond), bad, st.ops.Load(), st.reads.Load(), st.write.Load(), st.refused.Load(), st.unknown.Load(), st.dropped.Load(),
-		st.overlapping.Load(), st.withFault.Load(), f.InjectedUnknown.Load(), f.InjectedConflicts.Load(), f.InjectedTimeouts.Load(), f.InjectedRestarts.Load(), f.MarkerHits.Load())
+		st.overlapping.Load(), st.withFault.Load(), f.InjectedUnknown.Load(), f.InjectedConflicts.Load(), f.InjectedTimeouts.Load(), f.InjectedRestarts.Load(), f.MarkerHits.Load(),
+		st.batches.Load(), st.multi.Load(), st.batchUnknown.Load(), st.batchFailed.Load(), st.unprocessed.Load())
+	if st.batches.Load() == 0 {
+		t.Error("no BatchWriteItem in the histories")
+	}
 	if int(st.histories.Load()) != n && !t.Failed() {
 		t.Errorf("%d histories run, want %d", st.histories.Load(), n)
 	}
 	if st.overlapping.Load() < st.histories.Load()*9/10 {
 		t.Errorf("only %d of %d histories have concurrent operations", st.overlapping.Load(), st.histories.Load())
+	}
+}
+
+// TestBatchFillersSpanGroups checks the premise of the BatchWriteItem calls
+// with fillers: an item, the fillers, then two items are written by two
+// transactions (the engine splits a call's writes into groups of at most
+// batchTxBytes of items), the first item in the first, the others in the
+// second.
+func TestBatchFillersSpanGroups(t *testing.T) {
+	e := newEnv(t)
+	f := &fdbx.Faults{}
+	e.db.SetFaults(f)
+	defer e.db.SetFaults(nil)
+	ctx := context.Background()
+	reqs := []api.WriteRequest{{PutRequest: &api.PutRequest{Item: itemOf(0, 0, Item{V: 1})}}}
+	for j := range fillerCount {
+		reqs = append(reqs, api.WriteRequest{PutRequest: &api.PutRequest{Item: types.Item{"pk": fillerKey(0, 0, 0, j)["pk"], "pad": fillerPad}}})
+	}
+	reqs = append(reqs, api.WriteRequest{PutRequest: &api.PutRequest{Item: itemOf(0, 1, Item{V: 2})}},
+		api.WriteRequest{PutRequest: &api.PutRequest{Item: itemOf(0, 2, Item{V: 3})}})
+	before := f.Commits.Load()
+	out, err := e.eng.BatchWriteItem(ctx, &api.BatchWriteItemInput{RequestItems: map[string][]api.WriteRequest{table: reqs}})
+	if err != nil || len(out.UnprocessedItems) != 0 {
+		t.Fatalf("BatchWriteItem: %v, unprocessed %v", err, out)
+	}
+	if n := f.Commits.Load() - before; n != 2 {
+		t.Errorf("a call with %d fillers of %d bytes committed in %d transactions, want 2", fillerCount, fillerBytes, n)
 	}
 }
 

@@ -23,14 +23,22 @@ import (
 // Observability flags (package obs): the admin listener (/metrics,
 // /healthz, /readyz, /debug/pprof), the cell poller (FDB status, jobs,
 // TTL and stream backlogs), OTLP traces and the log format.
+//
+// The admin listener has no authentication and serves pprof, so it listens
+// on loopback by default: give -admin-listen=:9100 (as the Helm chart does)
+// for Prometheus and the kubelet probes to reach it, and restrict who can
+// (NetworkPolicy). /debug/pprof/cmdline is not served (secret flags).
 var (
-	adminListen   = flag.String("admin-listen", ":9100", "admin HTTP address: /metrics, /healthz, /readyz, /debug/pprof (empty disables; a bind failure is logged, not fatal)")
+	adminListen   = flag.String("admin-listen", defaultAdminListen, "admin HTTP address, unauthenticated: /metrics, /healthz, /readyz, /debug/pprof (default loopback only; :9100 for all interfaces; empty disables; a bind failure is logged, not fatal)")
 	otlpEndpoint  = flag.String("otlp-endpoint", "", "OTLP/HTTP collector base URL for traces, e.g. http://otel-collector:4318 (empty: tracing off)")
 	otlpSample    = flag.Float64("otlp-sample-ratio", 1, "fraction of new traces recorded (requests with a sampled W3C traceparent are always recorded)")
 	metricsTables = flag.Int("metrics-max-tables", obs.DefaultMaxTables, "tables with their own \"table\" label in metrics; the others are counted as \""+obs.Other+"\"")
 	cellPoll      = flag.Duration("metrics-cell-every", 30*time.Second, "period of the cell poller: FDB status json, jobs, TTL and stream purge backlogs (0 disables)")
 	logFormat     = flag.String("log-format", "text", "log format: text or json")
 )
+
+// defaultAdminListen is loopback: the admin endpoints are not authenticated.
+const defaultAdminListen = "127.0.0.1:9100"
 
 // newLogger builds the process logger (-log-level, -log-format).
 func newLogger(w io.Writer, lvl slog.Level) (*slog.Logger, error) {
@@ -98,7 +106,7 @@ func (o *observability) start(ctx context.Context, srv *server.Server) {
 		o.log.Error("admin listener disabled", "addr", *adminListen, "err", err)
 		return
 	}
-	o.admin = &http.Server{Handler: o.Handler(o.ready), ReadHeaderTimeout: 10 * time.Second}
+	o.admin = adminServer(o.Handler(o.ready)) // flags_http.go
 	go func() {
 		if err := o.admin.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			o.log.Error("admin listener", "err", err)

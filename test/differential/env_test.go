@@ -3,6 +3,7 @@ package differential
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -29,12 +30,20 @@ func oracleURL() string {
 	return "http://192.168.64.1:8001"
 }
 
+// oracleSide returns DynamoDB Local, or skips the test when it does not
+// answer ListTables; with DYNAFDB_REQUIRE_ORACLE=1 (CI, a run meant to
+// compare) the test fails instead, so that a run without the oracle is
+// never mistaken for a pass.
 func oracleSide(t testing.TB) *Side {
 	t.Helper()
 	s := &Side{Name: "oracle", URL: oracleURL(), HTTP: &http.Client{Timeout: 60 * time.Second}}
 	r := s.Call(context.Background(), "ListTables", map[string]any{"Limit": 1})
 	if r.Err != nil || r.Status != 200 {
-		t.Skipf("DynamoDB Local unreachable at %s: %v %d", s.URL, r.Err, r.Status)
+		why := fmt.Sprintf("DynamoDB Local (the oracle) unreachable at %s (DYNAFDB_ORACLE overrides it): ListTables answered status %d, error %v", s.URL, r.Status, r.Err)
+		if os.Getenv("DYNAFDB_REQUIRE_ORACLE") == "1" {
+			t.Fatalf("%s; DYNAFDB_REQUIRE_ORACLE=1 makes this a failure", why)
+		}
+		t.Skipf("SKIPPED, nothing compared: %s; set DYNAFDB_REQUIRE_ORACLE=1 to fail instead", why)
 	}
 	return s
 }

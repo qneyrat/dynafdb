@@ -189,7 +189,14 @@
 // generation's sequence numbers (DescribeStream, GetRecords, eventID) and
 // subtracted from those given to GetShardIterator, so that sequence
 // numbers keep growing along the lineage although the target cluster's
-// versions may be lower. AcceptKeyTx makes a cell accept the iterators
+// versions may be lower (TestReviewSplitAfterMoveKeepsLineageOrder,
+// TestSplitAfterMoveKeepsOffset, TestAutoSplitAfterMove). Numbers already
+// handed out are never renumbered, as consumers checkpoint them: a split
+// child persisted by an older binary under a moved parent keeps offset 0
+// (that one parent-child edge goes backwards; its own children follow
+// it), and an older split keeps its child's start (user version 0) below
+// its parent's end (0xFFFF), the two ranges meeting within a commit that
+// holds no record (TestOldStateSeqUnchanged). AcceptKeyTx makes a cell accept the iterators
 // signed by the cell a table came from (decodeForeign, tried only when the
 // cell's own key fails). LATEST on a closed shard starts after the
 // shard's end boundary (the same as the read version in one cell; a

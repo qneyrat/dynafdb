@@ -177,7 +177,7 @@ func (g *regions) handler(ctx context.Context, regional *server.Server, o frontO
 		g.mr, strong = mr, mr.srv
 	}
 	store := regional.Catalog.Credentials()
-	auth, err := server.NewAuthenticator(o.auth, store, "")
+	auth, err := server.NewAuthenticator(o.auth, store, o.region) // -auth sigv4: signatures scoped to -region only
 	if err != nil {
 		return nil, err
 	}

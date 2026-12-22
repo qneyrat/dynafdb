@@ -15,9 +15,15 @@ incremental export over a short period, and a CSV import with HeaderList.
         --s3 http://localhost:7130 --s3-key KEY --s3-secret SECRET
 
 dynafdb must run with a short -backup-latest-lag and -export-min-incremental
-and point at the same S3 server, e.g.
-    scripts/dev-serve 8130 -cell p5export -admin-listen 0.0.0.0:9130 -backup-latest-lag 3s \\
-        -export-min-incremental 1s -s3-endpoint http://<s3 seen from the container> -s3-access-key KEY -s3-secret-key SECRET
+and point at the same S3 server, with the S3 secret in its environment
+(DYNAFDB_S3_SECRET_KEY=SECRET, and DYNAFDB_S3_ACCESS_KEY=KEY or
+-s3-access-key KEY), not on its command line (-s3-secret-key shows in ps).
+scripts/dev-serve passes the caller's DYNAFDB_* variables into the container
+by name, e.g.
+    DYNAFDB_S3_SECRET_KEY=SECRET scripts/dev-serve 8130 -cell p5export -admin-listen 0.0.0.0:9130 \\
+        -backup-latest-lag 3s -export-min-incremental 1s \\
+        -s3-endpoint http://<s3 seen from the container> -s3-access-key KEY
+(-s3-secret-key-file F, a file inside the container, works too.)
 """
 
 import argparse
