@@ -30,9 +30,11 @@ import (
 // of its records and boundaries when they are shown (DescribeStream,
 // GetRecords, eventID) and subtracted from a sequence number given to
 // GetShardIterator. The child's offset makes its first sequence number
-// larger than the parent's end, so sequence numbers keep growing along
-// the lineage, across any number of moves (each generation keeps the
-// offset it was born with when its records are copied again).
+// larger than the parent's end, and a split in the target gives its
+// children their parent's offset (splitTx: same cluster), so sequence
+// numbers keep growing along the lineage, across any number of moves and
+// splits (each generation keeps the offset it was born with when its
+// records are copied again).
 //
 // Iterators issued by the source cell are signed with its key: MoveInTx
 // records that key as accepted in the target (decodeForeign), so that a

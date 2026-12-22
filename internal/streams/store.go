@@ -65,13 +65,17 @@ func (s *store) rateRange(tableID string, gen uint64) fdb.KeyRange {
 }
 
 // setBoundary writes the versionstamp of this transaction's commit (with
-// user version 0 for a start, 0xFFFF for an end) as a boundary.
+// user version 0xFFFF for a start, 0 for an end) as a boundary. No record
+// shares that commit, so either user version keeps the generation's
+// records strictly between its boundaries; these ones make a child's
+// start, written with its parent's end by a split, greater than that end
+// (StartingSequenceNumber above the parent's EndingSequenceNumber).
 func (s *store) setBoundary(tr fdb.Transaction, tableID string, gen uint64, which int) {
 	var v [keys.VersionstampLen + 4]byte
 	for i := 0; i < 10; i++ {
 		v[i] = 0xFF
 	}
-	if which == boundEnd {
+	if which == boundStart {
 		v[10], v[11] = 0xFF, 0xFF
 	}
 	// v[12:16] = offset 0, little-endian (SetVersionstampedValue, API >= 520).

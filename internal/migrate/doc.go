@@ -110,8 +110,9 @@
 //     records. The target's commit versions are unrelated to the source's:
 //     each generation has an offset (Gen.SeqOffset) added to its
 //     sequence numbers, chosen so that the child's start exceeds the
-//     parent's end; sequence numbers grow along the lineage across any
-//     number of moves (TestRoundTrip). Iterators issued by the source
+//     parent's end, and inherited by the children of a later split;
+//     sequence numbers grow along the lineage across any number of moves
+//     and splits (TestRoundTrip). Iterators issued by the source
 //     stay valid: the target accepts the source's signing key.
 //   - ClientRequestToken records younger than 10 minutes of transactions
 //     that wrote to the table (txn/migrate.go), copied after the fence: a

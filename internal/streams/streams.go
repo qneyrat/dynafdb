@@ -200,6 +200,9 @@ func (s *Service) splitTx(tr fdb.Transaction, t *catalog.Table) error {
 	now := s.cfg.Now()
 	s.closeGen(tr, t, g, now)
 	ng := s.newGen(st, g.Shards*2, g.Num, now)
+	// Same cluster as the parent: its offset (set by a move) keeps the
+	// child's sequence numbers above the parent's.
+	ng.SeqOffset = g.SeqOffset
 	cur.Gens = append(cur.Gens, ng)
 	s.store.setBoundary(tr, t.ID, ng.Num, boundStart)
 	return t.SetExt(ExtName, st)

@@ -84,7 +84,8 @@ type Gen struct {
 	// SeqOffset is added to the commit version of the versionstamps of the
 	// generation's records and boundaries to make their sequence numbers
 	// (0 but for a generation opened by a move to another cell, whose
-	// cluster's versions may be lower than the source's: migrate.go).
+	// cluster's versions may be lower than the source's: migrate.go, and
+	// for its descendants: a split child inherits its parent's offset).
 	SeqOffset uint64 `json:"seqOffset,omitempty"`
 }
 

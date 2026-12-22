@@ -3,6 +3,7 @@ package streams
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"math/rand/v2"
 	"strings"
 	"testing"
@@ -226,5 +227,30 @@ func TestStateHelpers(t *testing.T) {
 	c.Streams[0].Gens[0].Shards = 99
 	if g1.Shards != 4 {
 		t.Fatal("clone shares generations")
+	}
+}
+
+// TestOldStateSeqUnchanged: a generation stored without seqOffset (a split
+// child written before the offset was inherited) keeps showing its raw
+// versionstamps, so the sequence numbers already handed out still decode.
+func TestOldStateSeqUnchanged(t *testing.T) {
+	var st State
+	if err := json.Unmarshal([]byte(`{"nextGen":4,"streams":[{"label":"l","viewType":"KEYS_ONLY","gens":[
+		{"num":1,"shards":1,"createdMs":1,"closed":true},
+		{"num":2,"shards":1,"createdMs":2,"parent":1,"closed":true,"seqOffset":1099511627776},
+		{"num":3,"shards":2,"createdMs":3,"parent":2}]}]}`), &st); err != nil {
+		t.Fatal(err)
+	}
+	vs := keys.Versionstamp{0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
+	_, g3 := st.Gen(3)
+	if g3.expose(vs) != vs {
+		t.Fatalf("gen 3 shows %x", g3.expose(vs))
+	}
+	if back, ok := g3.stored(vs); !ok || back != vs {
+		t.Fatalf("gen 3 stored %x %v", back, ok)
+	}
+	_, g2 := st.Gen(2)
+	if back, ok := g2.stored(g2.expose(vs)); !ok || back != vs || g2.expose(vs) == vs {
+		t.Fatalf("gen 2 round trip %x %v", back, ok)
 	}
 }

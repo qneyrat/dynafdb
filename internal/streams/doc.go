@@ -31,7 +31,9 @@
 // descriptor (store.go): the start and end boundaries of each generation,
 // written with SetVersionstampedValue in the transaction that opens or
 // closes it (every record of the generation committed strictly between
-// them), the trim point of each shard, per-minute record counters for
+// them; user version 0xFFFF for a start, 0 for an end, so that a split
+// child's start, committed with its parent's end, is the greater), the
+// trim point of each shard, per-minute record counters for
 // automatic splits, and the iterator signing key.
 //
 // # Records
@@ -85,7 +87,8 @@
 // within a table, so ShardIds sort by generation then shard, which
 // DescribeStream's ExclusiveStartShardId relies on.
 // StartingSequenceNumber is the generation's start boundary (lower than
-// any record of the shard, present for an empty shard); a closed shard has
+// any record of the shard, present for an empty shard, above the parent
+// shard's EndingSequenceNumber); a closed shard has
 // EndingSequenceNumber, its end boundary.
 //
 // # API
@@ -181,7 +184,8 @@
 // migrate.go: the records and boundaries are copied with their keys, the
 // generation open at the fence is closed with the fence's versionstamp
 // and a child generation opened (MoveInTx). Gen.SeqOffset (0 except for a
-// generation opened by a move) is added to the commit version of a
+// generation opened by a move and the children of its splits, which
+// inherit it) is added to the commit version of a
 // generation's sequence numbers (DescribeStream, GetRecords, eventID) and
 // subtracted from those given to GetShardIterator, so that sequence
 // numbers keep growing along the lineage although the target cluster's
