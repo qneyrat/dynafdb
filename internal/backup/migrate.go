@@ -243,6 +243,8 @@ func (s *Service) ForgetTableTx(tr fdb.Transaction, tableID string) (bool, error
 		s.store.DropTx(tr, st.Base)
 		tr.Clear(s.l.pitrKey(tableID))
 		tr.Clear(s.l.baseEndKey(tableID))
+		pb, pe := s.l.pinLeases(tableID).FDBRangeKeys()
+		tr.ClearRange(fdb.KeyRange{Begin: pb, End: pe})
 	}
 	busy, err := s.capturing(tr, tableID)
 	if err != nil || busy {

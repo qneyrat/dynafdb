@@ -32,6 +32,19 @@ import (
 //
 // ChangesTx builds instead, per key changed between two cuts, its last
 // change (DecodeChange): incremental exports.
+//
+// A materialization is tied to the pin of its cut: once the pin is gone
+// (UnpinTx: the caller gave up, e.g. its export failed and dropped the
+// image), its steps stop writing and it does not enqueue next. When one of
+// its jobs fails (MaxFailures), Next.Fail is enqueued instead of next, so
+// that the caller ends what it was building (jobs.Handler.OnFail).
+// Materializations enqueued by a version without these (no pin, no Fail
+// in the job parameters; also when a worker of that version enqueued the
+// journal phase) run to their end and have no failure path, as before.
+// During a rolling upgrade, a worker of such a version that runs a step of
+// a materialization enqueued by this one ignores Pin and Fail too: it may
+// keep writing into an image whose caller already failed and dropped it,
+// leaving orphan image data that nothing clears.
 
 // Job kinds of the materializations.
 const (
@@ -54,6 +67,7 @@ type Cut struct {
 	VS       keys.Versionstamp
 	base     string
 	logStart keys.Versionstamp // PITR.LogStart
+	pin      string            // set by PinTx
 }
 
 // WindowError is returned by PrepareCut for a time outside the restorable
@@ -70,6 +84,9 @@ type Next struct {
 	Kind   string          `json:"kind"`
 	Params json.RawMessage `json:"params,omitempty"`
 	Ranges [][2][]byte     `json:"ranges,omitempty"`
+	// Fail, optional, is the job enqueued instead, in the transaction that
+	// makes a job of the materialization FAILED.
+	Fail *Next `json:"fail,omitempty"`
 }
 
 type matParams struct {
@@ -83,14 +100,24 @@ type matParams struct {
 	// from there (zero in jobs queued before it was recorded).
 	LogStart keys.Versionstamp `json:"logStart"`
 	Next     Next              `json:"next"`
+	// Pin is the pin of the cut (PinTx): the materialization stops when it
+	// is gone ("" for jobs of earlier versions: never stops).
+	Pin string `json:"pin,omitempty"`
 }
 
 // PrepareCut checks that table has point-in-time recovery with its base
 // ready and computes the cut of at, or of the read version when at is nil
-// (the current state; Cut.At is then now). A time after now or before
-// EarliestRestorableDateTime is a *WindowError. It runs its own
-// transactions; PinTx then checks in the caller's transaction that the
-// base did not move.
+// (the current state; Cut.At is then now). A time outside the restorable
+// window, before EarliestRestorableDateTime or after
+// LatestRestorableDateTime (now - Config.LatestLag, as for the restores
+// and MaterializeAt), is a *WindowError. A later time may have no stable
+// cut yet: a write requested before it may commit up to CutMargin after
+// it, so two reads of the same time could differ. That holds as long as
+// LatestLag is at least CutMargin, which New does not enforce (tests use
+// short lags with a fake clock); cmd/dynafdb raises a default lag to the
+// margin and warns on an explicit lower one (Config.LatestLag). It
+// runs its own transactions; PinTx then checks in the caller's
+// transaction that the base did not move.
 func (s *Service) PrepareCut(ctx context.Context, table string, at *time.Time) (*Cut, error) {
 	type pre struct {
 		t       *catalog.Table
@@ -111,7 +138,7 @@ func (s *Service) PrepareCut(ctx context.Context, table string, at *time.Time) (
 			return pre{}, err
 		}
 		if st == nil || !st.Enabled || !st.BaseReady {
-			return pre{}, pitrUnavailable(table)
+			return pre{}, pitrNotReady(table, st)
 		}
 		rv, err := tr.GetReadVersion().Get()
 		if err != nil {
@@ -130,8 +157,8 @@ func (s *Service) PrepareCut(ctx context.Context, table string, at *time.Time) (
 	c := &Cut{Table: p.t, VS: p.limit, At: now, base: p.st.Base, logStart: p.st.LogStart}
 	if at != nil {
 		earliest, _ := s.earliest(p.st)
-		if at.Before(earliest) || at.After(now) {
-			return nil, &WindowError{At: *at, Earliest: earliest, Latest: now}
+		if latest := now.Add(-s.cfg.LatestLag); at.Before(earliest) || at.After(latest) {
+			return nil, &WindowError{At: *at, Earliest: earliest, Latest: latest}
 		}
 		c.At = *at
 		if c.VS, err = s.cutAt(ctx, p.t.ID, *at, p.limit); err != nil {
@@ -167,6 +194,7 @@ func (s *Service) PinTx(tr fdb.Transaction, c *Cut, pin string) error {
 	if st.Pins == nil {
 		st.Pins = map[string]keys.Versionstamp{}
 	}
+	c.pin = pin
 	if cur, ok := st.Pins[pin]; ok && !vsLess(c.VS, cur) {
 		return nil
 	}
@@ -182,9 +210,10 @@ func (s *Service) UnpinTx(tr fdb.Transaction, tableID, pin string) error {
 // MaterializeTx starts, in tr, the jobs that write the state of the table
 // at c into the new image (the base copied by segment, then the journal
 // before c replayed by shard), then enqueue next. c must be pinned
-// (PinTx) until the image is no longer read.
+// (PinTx) until the image is no longer read; the materialization stops
+// when the pin is removed.
 func (s *Service) MaterializeTx(tr fdb.Transaction, c *Cut, image string, next Next) error {
-	p := matParams{TableID: c.Table.ID, Base: c.base, Image: image, KS: c.Table.KeySchema, Cut: c.VS, LogStart: c.logStart, Next: next}
+	p := matParams{TableID: c.Table.ID, Base: c.base, Image: image, KS: c.Table.KeySchema, Cut: c.VS, LogStart: c.logStart, Next: next, Pin: c.pin}
 	segs := make([][2][]byte, s.cfg.Segments)
 	for i := range segs {
 		b, e, err := s.store.SegmentRange(c.base, i, s.cfg.Segments)
@@ -199,13 +228,14 @@ func (s *Service) MaterializeTx(tr fdb.Transaction, c *Cut, image string, next N
 // ChangesTx starts, in tr, the job that writes into the new image, for
 // every item changed by a write committed in [from, to), the last such
 // change (DecodeChange), then enqueues next. Both cuts must be of the same
-// table and base, and from pinned until the image is no longer read.
+// table and base, and from pinned until the image is no longer read (the
+// materialization stops when its pin is removed).
 func (s *Service) ChangesTx(tr fdb.Transaction, from, to *Cut, image string, next Next) error {
 	if from.Table.ID != to.Table.ID || from.base != to.base {
 		return fmt.Errorf("backup: cuts of different tables or bases")
 	}
 	f := from.VS
-	p := matParams{TableID: to.Table.ID, Base: to.base, Image: image, KS: to.Table.KeySchema, Cut: to.VS, From: &f, Next: next}
+	p := matParams{TableID: to.Table.ID, Base: to.base, Image: image, KS: to.Table.KeySchema, Cut: to.VS, From: &f, Next: next, Pin: from.pin}
 	return s.enqueue(tr, KindMaterializeLog, p, shardRanges())
 }
 
@@ -248,10 +278,31 @@ func (s *FDBStore) GetTx(tr fdb.ReadTransaction, image string, ks types.KeySchem
 	return st.Item, err
 }
 
+// abandoned reports whether the pin of a materialization is gone (read
+// with a conflict: a step racing with UnpinTx retries and sees it). Its
+// image may have been dropped with it: nothing more is written.
+func (s *Service) abandoned(tr fdb.Transaction, p matParams) (bool, error) {
+	if p.Pin == "" {
+		return false, nil
+	}
+	st, err := s.readPITR(tr, p.TableID)
+	if err != nil {
+		return false, err
+	}
+	if st == nil {
+		return true, nil
+	}
+	_, ok := st.Pins[p.Pin]
+	return !ok, nil
+}
+
 func (s *Service) materializeBaseStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
 	p, err := decode[matParams](task.Job)
 	if err != nil {
 		return jobs.Step{}, err
+	}
+	if gone, err := s.abandoned(tr, p); err != nil || gone {
+		return jobs.Step{Done: gone}, err
 	}
 	begin := task.Begin
 	if task.Cursor != nil {
@@ -271,6 +322,9 @@ func (s *Service) materializeBaseDone(_ context.Context, tr fdb.Transaction, j *
 	if err != nil {
 		return err
 	}
+	if gone, err := s.abandoned(tr, p); err != nil || gone {
+		return err
+	}
 	return s.enqueue(tr, KindMaterializeLog, p, shardRanges())
 }
 
@@ -278,6 +332,9 @@ func (s *Service) materializeLogStep(_ context.Context, tr fdb.Transaction, task
 	p, err := decode[matParams](task.Job)
 	if err != nil {
 		return jobs.Step{}, err
+	}
+	if gone, err := s.abandoned(tr, p); err != nil || gone {
+		return jobs.Step{Done: gone}, err
 	}
 	sub := s.l.logShard(p.TableID, task.Index)
 	start := vsKey(sub, p.LogStart)
@@ -327,21 +384,42 @@ func (s *Service) materializeLogDone(_ context.Context, tr fdb.Transaction, j *j
 	if err != nil {
 		return err
 	}
-	if p.Next.Kind == "" {
+	if gone, err := s.abandoned(tr, p); err != nil || gone {
+		return err
+	}
+	return s.enqueueNext(tr, p.Next)
+}
+
+// enqueueNext enqueues n (nothing for an empty kind).
+func (s *Service) enqueueNext(tr fdb.Transaction, n Next) error {
+	if n.Kind == "" {
 		return nil
 	}
 	if s.cat.Jobs == nil {
 		return fmt.Errorf("backup: no job queue (catalog.Jobs)")
 	}
 	var params any
-	if len(p.Next.Params) > 0 {
-		params = p.Next.Params
+	if len(n.Params) > 0 {
+		params = n.Params
 	}
-	_, err = s.cat.Jobs.EnqueueTx(tr, p.Next.Kind, params, p.Next.Ranges)
+	_, err := s.cat.Jobs.EnqueueTx(tr, n.Kind, params, n.Ranges)
 	return err
 }
 
+// materializeFailed enqueues Next.Fail when a job of a materialization
+// fails (jobs.Handler.OnFail), unless its pin is already gone.
+func (s *Service) materializeFailed(_ context.Context, tr fdb.Transaction, j *jobs.Job, _ error) error {
+	p, err := decode[matParams](j)
+	if err != nil || p.Next.Fail == nil {
+		return err
+	}
+	if gone, err := s.abandoned(tr, p); err != nil || gone {
+		return err
+	}
+	return s.enqueueNext(tr, *p.Next.Fail)
+}
+
 func (s *Service) registerMaterialize(reg *jobs.Registry) {
-	reg.Register(KindMaterializeBase, jobs.Handler{Step: s.materializeBaseStep, OnComplete: s.materializeBaseDone})
-	reg.Register(KindMaterializeLog, jobs.Handler{Step: s.materializeLogStep, OnComplete: s.materializeLogDone})
+	reg.Register(KindMaterializeBase, jobs.Handler{Step: s.materializeBaseStep, OnComplete: s.materializeBaseDone, OnFail: s.materializeFailed})
+	reg.Register(KindMaterializeLog, jobs.Handler{Step: s.materializeLogStep, OnComplete: s.materializeLogDone, OnFail: s.materializeFailed})
 }
