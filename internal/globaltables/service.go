@@ -38,8 +38,9 @@ func (r Role) String() string {
 // serves the region's cell (Attach Regional) and, when the group has one,
 // the multi-region cell (Attach Strong). See doc.go.
 type Service struct {
-	cfg   Config
-	peers *peerClient
+	cfg    Config
+	peers  *peerClient
+	nonces nonceCache // inter-region nonces already accepted (peer.go)
 
 	mu       sync.Mutex
 	cells    map[Role]*cell

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -28,11 +30,17 @@ import (
 // HMAC-SHA256 of a secret shared by the group:
 //
 //	X-Dynafdb-Region:    caller's region (a configured peer)
+//	X-Dynafdb-To:        receiver's region
 //	X-Dynafdb-Date:      Unix seconds (refused beyond ±5 min)
-//	X-Dynafdb-Signature: hex(HMAC(secret, "dynafdb-region-v1\n" op "\n" region "\n" date "\n" hex(sha256(body))))
+//	X-Dynafdb-Nonce:     random, single use (hex, 16 to 64 characters)
+//	X-Dynafdb-Signature: hex(HMAC(secret, "dynafdb-region-v2\n" op "\n" region "\n" to "\n" date "\n" nonce "\n" hex(sha256(body))))
 //
-// Every operation is idempotent, so a replayed request (within the 5 min
-// window) changes nothing. Use TLS between regions (a reverse proxy): the
+// A receiver refuses a request addressed to another region, and a nonce it
+// has already accepted within the window: a captured request can be sent
+// neither to another region of the group nor twice to the same one. The
+// nonces are remembered by the process: a region served by several dynafdb
+// processes behind a load balancer accepts a replay that reaches another
+// process within the window. Use TLS between regions (a reverse proxy): the
 // API itself does not encrypt.
 
 // PathPrefix is the URL path of the inter-region API.
@@ -48,7 +56,9 @@ const (
 	opUpdateTable   = "update-table"
 
 	hdrRegion = "X-Dynafdb-Region"
+	hdrTo     = "X-Dynafdb-To"
 	hdrDate   = "X-Dynafdb-Date"
+	hdrNonce  = "X-Dynafdb-Nonce"
 	hdrSig    = "X-Dynafdb-Signature"
 	maxSkew   = 5 * time.Minute
 
@@ -109,12 +119,49 @@ func (e *peerError) Error() string { return fmt.Sprintf("peer: %s: %s", e.Code, 
 
 func asPeerError(err error, pe **peerError) bool { return errors.As(err, pe) }
 
-// sign computes the signature of a request.
-func sign(secret []byte, op, region, date string, body []byte) string {
+// sign computes the signature of a request from region to region to.
+func sign(secret []byte, op, region, to, date, nonce string, body []byte) string {
 	h := sha256.Sum256(body)
 	m := hmac.New(sha256.New, secret)
-	m.Write([]byte("dynafdb-region-v1\n" + op + "\n" + region + "\n" + date + "\n" + hex.EncodeToString(h[:])))
+	m.Write([]byte("dynafdb-region-v2\n" + op + "\n" + region + "\n" + to + "\n" + date + "\n" + nonce + "\n" + hex.EncodeToString(h[:])))
 	return hex.EncodeToString(m.Sum(nil))
+}
+
+// newNonce returns a random single-use nonce.
+func newNonce() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// nonceCache remembers the nonces accepted within the date window.
+type nonceCache struct {
+	mu       sync.Mutex
+	seen     map[string]time.Time // nonce -> when it can be forgotten
+	prunedAt time.Time
+}
+
+// use records nonce and reports whether it was new. A request dated d is
+// accepted until d+maxSkew, and d <= now+maxSkew: a nonce is kept 2*maxSkew.
+func (c *nonceCache) use(nonce string, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.seen == nil {
+		c.seen = map[string]time.Time{}
+	}
+	if now.Sub(c.prunedAt) > time.Minute {
+		for n, exp := range c.seen {
+			if now.After(exp) {
+				delete(c.seen, n)
+			}
+		}
+		c.prunedAt = now
+	}
+	if exp, ok := c.seen[nonce]; ok && !now.After(exp) {
+		return false
+	}
+	c.seen[nonce] = now.Add(2 * maxSkew)
+	return true
 }
 
 type peerClient struct{ cfg *Config }
@@ -143,11 +190,13 @@ func (p *peerClient) callWithin(ctx context.Context, region, op string, req, out
 	if err != nil {
 		return err
 	}
-	date := strconv.FormatInt(p.cfg.Now().Unix(), 10)
+	date, nonce := strconv.FormatInt(p.cfg.Now().Unix(), 10), newNonce()
 	hr.Header.Set("Content-Type", "application/json")
 	hr.Header.Set(hdrRegion, p.cfg.Region)
+	hr.Header.Set(hdrTo, region)
 	hr.Header.Set(hdrDate, date)
-	hr.Header.Set(hdrSig, sign(p.cfg.Secret, op, p.cfg.Region, date, body))
+	hr.Header.Set(hdrNonce, nonce)
+	hr.Header.Set(hdrSig, sign(p.cfg.Secret, op, p.cfg.Region, region, date, nonce, body))
 	resp, err := p.cfg.Client.Do(hr)
 	if err != nil {
 		return err
@@ -266,20 +315,33 @@ func writePeerError(w http.ResponseWriter, e *peerError) {
 }
 
 func (s *Service) verify(r *http.Request, op string, body []byte) error {
-	region, date, sig := r.Header.Get(hdrRegion), r.Header.Get(hdrDate), r.Header.Get(hdrSig)
+	region, to, date := r.Header.Get(hdrRegion), r.Header.Get(hdrTo), r.Header.Get(hdrDate)
+	nonce, sig := r.Header.Get(hdrNonce), r.Header.Get(hdrSig)
 	if _, ok := s.cfg.Peers[region]; !ok {
 		return fmt.Errorf("unknown region %q", region)
+	}
+	if to != s.cfg.Region {
+		return fmt.Errorf("request addressed to region %q", to)
+	}
+	if len(nonce) < 16 || len(nonce) > 64 {
+		return errors.New("bad nonce")
 	}
 	sec, err := strconv.ParseInt(date, 10, 64)
 	if err != nil {
 		return errors.New("bad date")
 	}
-	if d := s.cfg.Now().Sub(time.Unix(sec, 0)); d > maxSkew || d < -maxSkew {
+	now := s.cfg.Now()
+	if d := now.Sub(time.Unix(sec, 0)); d > maxSkew || d < -maxSkew {
 		return errors.New("date out of range")
 	}
-	want := sign(s.cfg.Secret, op, region, date, body)
+	want := sign(s.cfg.Secret, op, region, to, date, nonce, body)
 	if !hmac.Equal([]byte(want), []byte(sig)) {
 		return errors.New("bad signature")
+	}
+	// Recorded only once the signature holds: an unauthenticated caller
+	// cannot fill the cache.
+	if !s.nonces.use(nonce, now) {
+		return errors.New("replayed request")
 	}
 	return nil
 }

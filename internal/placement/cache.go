@@ -6,7 +6,7 @@ import "sync"
 // included (nil entry). It never expires: the router refreshes an entry
 // from the directory when a cell answers that the table is not there, so
 // correctness does not depend on freshness (doc.go). It is bounded: past
-// max entries, an arbitrary tenth is dropped.
+// max entries, an arbitrary tenth (at least one entry) is dropped.
 type cache struct {
 	mu  sync.RWMutex
 	m   map[string]*Entry
@@ -31,7 +31,7 @@ func (c *cache) put(name string, e *Entry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, ok := c.m[name]; !ok && len(c.m) >= c.max {
-		drop := c.max / 10
+		drop := max(c.max/10, 1)
 		for k := range c.m {
 			if drop <= 0 {
 				break

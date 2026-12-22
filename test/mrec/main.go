@@ -31,6 +31,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	crand "crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -118,16 +119,21 @@ func fatal(f string, args ...any) {
 }
 
 // internal calls an inter-region operation of the group (HMAC of
-// internal/globaltables/peer.go) as region from.
-func internal(url, from, op string, req, out any) error {
+// internal/globaltables/peer.go) as region from, on region to.
+func internal(url, from, to, op string, req, out any) error {
 	body, _ := json.Marshal(req)
 	date := strconv.FormatInt(time.Now().Unix(), 10)
+	var nb [16]byte
+	_, _ = crand.Read(nb[:])
+	nonce := hex.EncodeToString(nb[:])
 	h := sha256.Sum256(body)
 	m := hmac.New(sha256.New, []byte(*secret))
-	m.Write([]byte("dynafdb-region-v1\n" + op + "\n" + from + "\n" + date + "\n" + hex.EncodeToString(h[:])))
+	m.Write([]byte("dynafdb-region-v2\n" + op + "\n" + from + "\n" + to + "\n" + date + "\n" + nonce + "\n" + hex.EncodeToString(h[:])))
 	hr, _ := http.NewRequest(http.MethodPost, strings.TrimRight(url, "/")+"/dynafdb-internal/v1/"+op, bytes.NewReader(body))
 	hr.Header.Set("X-Dynafdb-Region", from)
+	hr.Header.Set("X-Dynafdb-To", to)
 	hr.Header.Set("X-Dynafdb-Date", date)
+	hr.Header.Set("X-Dynafdb-Nonce", nonce)
 	hr.Header.Set("X-Dynafdb-Signature", hex.EncodeToString(m.Sum(nil)))
 	r, err := hc.Do(hr)
 	if err != nil {
@@ -178,13 +184,13 @@ type version struct {
 	item string // encoded item ("" when deleted)
 }
 
-// dump reads the stamps and items of table in a region.
-func dump(url, as, table string) map[string]version {
+// dump reads the stamps and items of table in region to.
+func dump(url, as, to, table string) map[string]version {
 	out := map[string]version{}
 	var after []byte
 	for {
 		var d dumpResp
-		if err := internal(url, as, "mrec-dump", map[string]any{"table": table, "after": after, "limit": 1000}, &d); err != nil {
+		if err := internal(url, as, to, "mrec-dump", map[string]any{"table": table, "after": after, "limit": 1000}, &d); err != nil {
 			fatal("dump: %v", err)
 		}
 		for _, e := range d.Entries {
@@ -197,9 +203,9 @@ func dump(url, as, table string) map[string]version {
 	}
 }
 
-func audit(url, as, table string) []entry {
+func audit(url, as, to, table string) []entry {
 	var d dumpResp
-	if err := internal(url, as, "mrec-dump", map[string]any{"table": table, "audit": true}, &d); err != nil {
+	if err := internal(url, as, to, "mrec-dump", map[string]any{"table": table, "audit": true}, &d); err != nil {
 		fatal("audit: %v", err)
 	}
 	return d.Entries
@@ -408,7 +414,7 @@ func main() {
 	for {
 		states = states[:0]
 		for ri := range urls {
-			states = append(states, dump(urls[ri], regs[(ri+1)%3], table))
+			states = append(states, dump(urls[ri], regs[(ri+1)%3], regs[ri], table))
 		}
 		d := diff(states[0], states[1]) + diff(states[0], states[2])
 		if d == 0 {
@@ -423,7 +429,7 @@ func main() {
 	best := map[string]entry{}
 	nrec := 0
 	for ri := range urls {
-		for _, e := range audit(urls[ri], regs[(ri+1)%3], table) {
+		for _, e := range audit(urls[ri], regs[(ri+1)%3], regs[ri], table) {
 			nrec++
 			if b, ok := best[string(e.Suffix)]; !ok || decodeStamp(b.Stamp).less(decodeStamp(e.Stamp)) {
 				best[string(e.Suffix)] = e

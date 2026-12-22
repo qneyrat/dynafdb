@@ -87,6 +87,22 @@ func parseCells(s string) ([]cellSpec, error) {
 	return out, nil
 }
 
+// placementClusterFile returns the cluster file of the placement directory
+// (-placement-cluster-file, else the first cell's) and refuses a cell whose
+// root would be the directory's: same name on the same cluster.
+func placementClusterFile(specs []cellSpec, root, flagFile string) (string, error) {
+	gfile := flagFile
+	if gfile == "" {
+		gfile = specs[0].clusterFile
+	}
+	for _, s := range specs {
+		if s.name == root && s.clusterFile == gfile {
+			return "", fmt.Errorf("cell %q has the name of -placement-root", s.name)
+		}
+	}
+	return gfile, nil
+}
+
 // runCells is run() for several cells.
 func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) error {
 	explicit := map[string]bool{}
@@ -98,10 +114,9 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 	if err != nil {
 		return err
 	}
-	for _, s := range specs {
-		if s.name == *placementRoot && s.clusterFile == *placementCluster {
-			return fmt.Errorf("cell %q has the name of -placement-root", s.name)
-		}
+	gfile, err := placementClusterFile(specs, *placementRoot, *placementCluster)
+	if err != nil {
+		return err
 	}
 	policy, err := placement.NewPolicy(*placementPolicy, *placementColocate)
 	if err != nil {
@@ -168,10 +183,6 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 		stacks = append(stacks, st)
 	}
 
-	gfile := *placementCluster
-	if gfile == "" {
-		gfile = specs[0].clusterFile
-	}
 	gdb, err := fdbx.Open(ctx, fdbx.Config{ClusterFile: gfile, Cell: *placementRoot})
 	if err != nil {
 		return fmt.Errorf("placement directory: %w", err)

@@ -263,7 +263,11 @@ func (r *Router) transact(namesOf func(body []byte) ([]string, bool)) protocol.H
 			if err == nil {
 				return out, nil
 			}
-			if !isTableNotFound(err) && !protocol.IsError(err, "TransactionCanceledException") {
+			// A table that left the cell is a ResourceNotFoundException
+			// (txn re-reads the descriptor), never a cancellation reason:
+			// TransactionCanceledException is the transaction's real
+			// answer (a failed condition, a conflict), not to be replayed.
+			if !isTableNotFound(err) {
 				return nil, err
 			}
 			if r.anyMoved(ctx, names) {
