@@ -78,3 +78,8 @@ func PinForRead(ctx context.Context, s *Service, tableID string, legacy bool) (s
 // AfterFillStep sets a function run after each step of MaterializeAt's
 // copy and replay (tests).
 func AfterFillStep(s *Service, fn func()) { s.afterFillStep = fn }
+
+// AfterMarkShard sets a function run in each step of the maintenance's
+// search of a legacy state's LogStart, after the shard it searched
+// (tests).
+func AfterMarkShard(s *Service, fn func(shard int)) { s.afterMarkShard = fn }

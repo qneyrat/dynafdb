@@ -86,6 +86,9 @@ type Service struct {
 	// afterFillStep, when set, runs after each committed step of
 	// fillImage (tests: time passing during a long read).
 	afterFillStep func()
+	// afterMarkShard, when set, runs in each step of markStart's search,
+	// after the shard it searched (tests).
+	afterMarkShard func(shard int)
 }
 
 // New opens the backup service of the engine's cell.
