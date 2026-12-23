@@ -2,7 +2,7 @@
 
 ## Environnement
 
-- Go 1.25 sur l'hôte (macOS arm64). Les paquets purs (sans FoundationDB) se testent directement : `go test ./internal/number/...`.
+- Go 1.26.12 ou plus récent sur l'hôte (macOS arm64). Les paquets purs (sans FoundationDB) se testent directement : `go test ./internal/number/...`.
 - Les paquets qui parlent à FoundationDB utilisent cgo et `libfdb_c`. Ils tournent dans le conteneur de dev :
   - `scripts/dev-up` construit et démarre le conteneur `dynafdb-dev` avec Apple container (`container`, pas Docker) : FDB 7.4.8, 3 processus, base `single ssd` ;
   - `scripts/dgo test ./internal/engine/...` lance `go` dans le conteneur, dépôt monté sur `/src` ;

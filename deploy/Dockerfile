@@ -12,7 +12,7 @@
 # or -cluster-file; on Kubernetes it is the ConfigMap the operator writes
 # (deploy/k8s).
 
-ARG GO_VERSION=1.25
+ARG GO_VERSION=1.26.12
 ARG FDB_VERSION=7.4.8
 
 # --- libfdb_c, headers and fdbcli, from the release .deb ---
