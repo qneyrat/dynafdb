@@ -7,6 +7,7 @@
   - `scripts/dev-up` construit et démarre le conteneur `dynafdb-dev` avec Apple container (`container`, pas Docker) : FDB 7.4.8, 3 processus, base `single ssd` ;
   - `scripts/dgo test ./internal/engine/...` lance `go` dans le conteneur, dépôt monté sur `/src` ;
   - `container exec dynafdb-dev fdbcli --exec status` pour l'état du cluster. Le port 8000 du conteneur est publié sur l'hôte.
+- CI : `.github/workflows/ci.yml`, à chaque push sur `main` et sur chaque pull request. Sur Ubuntu amd64, elle installe FDB 7.4.8 depuis les `.deb` officiels (sha256 vérifié) et le démarre avec `deploy/dev/entrypoint.sh`, comme le conteneur de dev. Elle lance ensuite `gofmt`, `go vet ./...` et `go test -race ./...`. Les tests à deux clusters, multi-régions ou contre DynamoDB Local sont sautés, faute de leurs variables d'environnement.
 - Oracle de référence : DynamoDB Local tourne sur l'hôte, `http://localhost:8001` (hors dépôt, dans `~/Dev/perso/dynafdb-tools/ddblocal`). Le vrai DynamoDB tranche en cas de doute, mais on n'a pas d'identifiants AWS pour l'instant.
 - Python pour les tests boîte noire : `~/Dev/perso/dynafdb-tools/.venv/bin/python` (boto3, pytest, requests). Identifiants factices : `AWS_ACCESS_KEY_ID=x AWS_SECRET_ACCESS_KEY=x`, région `us-east-1`.
   Attention : DynamoDB Local exige des noms de table de 3 caractères minimum.
