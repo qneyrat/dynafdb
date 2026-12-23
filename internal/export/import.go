@@ -256,6 +256,9 @@ func (s *Service) ImportTable(ctx context.Context, in *api.ImportTableInput) (*a
 		}
 		return nil, err
 	}
+	if err := s.checkBucket(*in.S3BucketSource.S3Bucket, deref(in.S3BucketSource.S3KeyPrefix)); err != nil {
+		return nil, err
+	}
 	now := s.cfg.Now()
 	t.ID, t.CreatedAt, t.Status = catalog.NewID(), now, catalog.StatusCreating
 	if t.Billing.Mode == catalog.BillingPayPerRequest {

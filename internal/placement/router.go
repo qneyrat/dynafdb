@@ -46,6 +46,8 @@ type Config struct {
 	// Metrics observes every request once (the cells' own protocol layers
 	// are not used).
 	Metrics protocol.Metrics
+	// Edge bounds and audits the requests received over HTTP.
+	Edge protocol.Edge
 	// CacheSize bounds the placement cache (default 100 000 names).
 	CacheSize int
 	// ReconcileGrace is the age after which the reconciler releases a
@@ -154,7 +156,7 @@ func New(ctx context.Context, cfg Config) (*Router, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Auth: auth})
+	r.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Edge: cfg.Edge, Auth: auth})
 	for _, target := range r.cells[0].srv.Proto.Targets() {
 		// Before the split between cells: a batch is refused whole.
 		h := r.handlerFor(target)

@@ -1,15 +1,15 @@
 // Command dynafdb serves the DynamoDB API over FoundationDB.
 //
 //	dynafdb -listen :8000 -cluster-file /etc/foundationdb/fdb.cluster -cell default \
-//	        -region us-east-1 -account 000000000000 -auth none -roles api,worker
+//	        -region us-east-1 -account 000000000000 -auth sigv4 -roles api,worker
 //
 // -auth sigv4 accepts only signatures scoped to -region (any other region:
 // InvalidSignatureException "Credential should be scoped to a valid
 // region.", as DynamoDB; the same with -cells and -peer-regions). It
-// authenticates and does not authorize: every valid access key has full
-// access to every table, stream, backup and export the process serves
-// (with -cells, the keys of -placement-root reach every cell), and no IAM
-// policy, resource policy or condition key is evaluated.
+// is the default; each access key does only what its rights allow
+// (package authz, dynafdbctl keys create -allow). No IAM policy, resource
+// policy or condition key is evaluated. The other modes accept anyone and
+// need -insecure off loopback (flags_security.go).
 //
 // Roles: "api" serves HTTP (stateless, scale out by adding processes);
 // "worker" runs background jobs (table drops, index backfills, TTL...).
@@ -37,6 +37,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/jobs"
 	"github.com/qneyrat/dynafdb/internal/server"
+	"github.com/qneyrat/dynafdb/internal/version"
 )
 
 func main() {
@@ -54,13 +55,18 @@ func run() error {
 		region      = flag.String("region", "us-east-1", "region in ARNs")
 		account     = flag.String("account", "000000000000", "account ID in ARNs")
 		endpoint    = flag.String("endpoint", "", "address returned by DescribeEndpoints (default dynamodb.<region>.amazonaws.com)")
-		auth        = flag.String("auth", server.AuthNone, "authentication: none, signed (a signature is required, any key accepted, as DynamoDB Local) or sigv4 (keys from dynafdbctl keys create, signatures scoped to -region; authentication only: every valid key may do everything)")
+		auth        = flag.String("auth", server.AuthSigV4, "authentication: sigv4 (keys and rights from dynafdbctl keys create, signatures scoped to -region), signed (a signature is required, any key accepted, as DynamoDB Local) or none")
 		roles       = flag.String("roles", "api,worker", "comma-separated roles: api, worker")
 		workers     = flag.Int("worker-concurrency", 4, "tasks run at once by the worker role")
 		logLevel    = flag.String("log-level", "info", "debug, info, warn or error")
 		ttlSweep    = flag.Duration("ttl-sweep-every", time.Minute, "period of the TTL sweep job (deletion of expired items)")
 	)
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("dynafdb", version.String())
+		return nil
+	}
 
 	var lvl slog.Level
 	if err := lvl.UnmarshalText([]byte(*logLevel)); err != nil {
@@ -97,12 +103,19 @@ func run() error {
 		return errors.New("no role")
 	}
 
+	sec, err := resolveSecurity(log, *auth, *listen, api) // flags_security.go
+	if err != nil {
+		return err
+	}
+	log.Info("dynafdb", "version", version.String())
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	warnExperimental(ctx, log)
 
 	if *cellsFlag != "" { // flags_placement.go: several cells behind one router
 		return runCells(ctx, stop, log, cellsRun{listen: *listen, region: *region, account: *account, endpoint: *endpoint,
-			auth: *auth, api: api, worker: worker, workers: *workers, ttlSweep: *ttlSweep})
+			auth: *auth, api: api, worker: worker, workers: *workers, ttlSweep: *ttlSweep, sec: sec})
 	}
 
 	db, err := fdbx.Open(ctx, fdbx.Config{ClusterFile: *clusterFile, Cell: *cell})
@@ -116,7 +129,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	cat, err := catalog.New(ctx, db, catalog.Config{Region: *region, Account: *account, Endpoint: *endpoint})
+	cat, err := catalog.New(ctx, db, catalog.Config{Region: *region, Account: *account, Endpoint: *endpoint, Keyring: sec.keyring})
 	if err != nil {
 		return err
 	}
@@ -132,7 +145,7 @@ func run() error {
 		return err
 	}
 	srv, err := server.New(server.Config{Auth: *auth, SigningRegion: *region, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep, Throttle: throttleConfig(ctx, api),
-		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}, Backup: backupConfig(), Export: exportConfig(), GlobalTables: gts.binding(), Streams: streamsConfig()}, cat, eng) // flags_backup.go, flags_export.go, flags_regions.go, flags_streams.go
+		Metrics: ob.Metrics(), Edge: sec.edge, Interceptors: []server.Interceptor{ob.Interceptor()}, Backup: backupConfig(), Export: exportConfig(), GlobalTables: gts.binding(), Streams: streamsConfig()}, cat, eng) // flags_backup.go, flags_export.go, flags_regions.go, flags_streams.go
 	if err != nil {
 		return err
 	}
@@ -151,7 +164,7 @@ func run() error {
 		}()
 		log.Info("worker started", "concurrency", *workers)
 	}
-	handler, err := gts.handler(ctx, srv, frontOpts{auth: *auth, metrics: ob.Metrics(), api: api, worker: worker, workers: *workers,
+	handler, err := gts.handler(ctx, srv, frontOpts{auth: *auth, metrics: ob.Metrics(), edge: sec.edge, api: api, worker: worker, workers: *workers,
 		ttlSweep: *ttlSweep, region: *region, account: *account, endpoint: *endpoint}) // flags_regions.go: srv without -peer-regions
 	if err != nil {
 		return err
@@ -162,7 +175,7 @@ func run() error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			if err := serveAPI(hs); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- fmt.Errorf("http: %w", err)
 			}
 		}()

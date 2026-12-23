@@ -36,6 +36,9 @@ const DefaultMaxTables = 100
 // Config configures an Obs.
 type Config struct {
 	Logger *slog.Logger
+	// Pprof makes Handler serve /debug/pprof/: profiles of the heap may
+	// show items, and a CPU profile costs time.
+	Pprof bool
 	// MaxTables bounds the tables that get their own "table" label
 	// (default DefaultMaxTables); the others are counted under Other.
 	MaxTables int

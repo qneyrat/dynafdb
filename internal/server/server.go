@@ -38,6 +38,8 @@ type Config struct {
 	SigningRegion string
 	Logger        *slog.Logger
 	Metrics       protocol.Metrics
+	// Edge bounds and audits the requests received over HTTP.
+	Edge protocol.Edge
 	// Credentials overrides the credential store (tests); default the
 	// catalog's.
 	Credentials sigv4.CredentialStore
@@ -135,7 +137,7 @@ func New(cfg Config, cat *catalog.Catalog, eng *engine.Engine) (*Server, error) 
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	pc := protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics}
+	pc := protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Edge: cfg.Edge}
 	switch cfg.Auth {
 	case "", AuthNone:
 	case AuthSigned:

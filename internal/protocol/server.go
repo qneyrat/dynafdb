@@ -165,6 +165,8 @@ type Config struct {
 	Logger *slog.Logger
 	// Metrics, when set, observes every request.
 	Metrics Metrics
+	// Edge bounds and audits the requests (edge.go).
+	Edge Edge
 	// MaxBodyBytes caps the request body; default DefaultMaxBodyBytes.
 	MaxBodyBytes int64
 	// NewRequestID generates x-amzn-RequestId; default a random UUID v4.
@@ -177,6 +179,7 @@ type Config struct {
 // 1.0 protocol. Register every operation before serving.
 type Server struct {
 	cfg      Config
+	inflight byteBudget
 	mu       sync.RWMutex
 	handlers map[string]Handler
 }
@@ -302,6 +305,54 @@ func (x *exchange) serve() {
 		x.ct = ContentTypeJSON
 	}
 
+	if r.ContentLength > x.s.cfg.MaxBodyBytes {
+		x.writeRaw(http.StatusRequestEntityTooLarge, "", nil, false)
+		return
+	}
+	// The headers first: an unknown operation, or a request that cannot be
+	// authenticated, costs neither the reading nor the memory of its body.
+	target := strings.Trim(r.Header.Get("X-Amz-Target"), " \t")
+	svc, op := splitTarget(target)
+	x.s.mu.RLock()
+	h, ok := x.s.handlers[target]
+	x.s.mu.RUnlock()
+	if !ok {
+		x.writeError(NewUnknownOperationException())
+		return
+	}
+	x.req = &Request{Service: svc, Target: target, Operation: op, Header: r.Header,
+		RemoteAddr: r.RemoteAddr, RequestID: x.rid}
+	if hv, ok := x.s.cfg.Auth.(HeaderVerifier); ok {
+		if err := hv.VerifyHeaders(r.Context(), r); err != nil {
+			// DynamoDB reports a body that is not JSON before a missing or
+			// bad signature: as long as reading it costs little, so do we.
+			if r.ContentLength >= 0 && r.ContentLength <= maxUnauthenticatedBody {
+				body, _, rerr := readBody(r, maxUnauthenticatedBody)
+				x.reqLen = len(body)
+				if rerr != nil {
+					x.writeError(NewSerializationException(""))
+					return
+				}
+				if serr := CheckSyntax(body); serr != nil {
+					x.writeError(serr)
+					return
+				}
+			}
+			x.writeError(authError(svc, err))
+			return
+		}
+	}
+	held := r.ContentLength
+	if held < 0 {
+		held = x.s.cfg.MaxBodyBytes
+	}
+	if limit := x.s.cfg.Edge.MaxInflightBytes; !x.s.inflight.take(held, limit) {
+		x.writeError(NewServiceUnavailable(""))
+		return
+	} else {
+		defer x.s.inflight.release(held, limit)
+	}
+
 	body, tooLarge, err := readBody(r, x.s.cfg.MaxBodyBytes)
 	x.reqLen = len(body)
 	if tooLarge {
@@ -313,17 +364,7 @@ func (x *exchange) serve() {
 		return
 	}
 
-	target := strings.Trim(r.Header.Get("X-Amz-Target"), " \t")
-	svc, op := splitTarget(target)
-	x.s.mu.RLock()
-	h, ok := x.s.handlers[target]
-	x.s.mu.RUnlock()
-	if !ok {
-		x.writeError(NewUnknownOperationException())
-		return
-	}
-	x.req = &Request{Service: svc, Target: target, Operation: op, Body: body, Header: r.Header,
-		RemoteAddr: r.RemoteAddr, RequestID: x.rid}
+	x.req.Body = body
 
 	if err := CheckSyntax(body); err != nil {
 		x.writeError(err)
@@ -508,6 +549,9 @@ func (x *exchange) finish() {
 			attrs = append(attrs, slog.String("access_key", x.req.Principal.AccessKeyID))
 		}
 		l.LogAttrs(x.r.Context(), level, "request", attrs...)
+	}
+	if a := x.s.cfg.Edge.Audit; a != nil && x.req != nil {
+		a(AuditEvent{Request: x.req, Status: x.status, ErrorType: x.errType})
 	}
 	if m := x.s.cfg.Metrics; m != nil {
 		m.ObserveRequest(RequestMetrics{Service: svc, Operation: x.op(), Status: x.status, ErrorType: x.errType,

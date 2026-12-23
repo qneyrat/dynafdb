@@ -171,6 +171,37 @@ const keyCacheMax = 4096
 // body. It returns the Principal of the access key, or an *Error to send to
 // the client, or another error coming from the CredentialStore.
 func (v *Verifier) Verify(ctx context.Context, r *http.Request, body []byte) (Principal, error) {
+	h, err := v.verifyHeaders(ctx, r)
+	if err != nil {
+		return Principal{}, err
+	}
+	canonical := CanonicalRequest(r, h.signed, hexSHA256(body))
+	toSign := StringToSign(h.dateStr, h.date+"/"+h.region+"/"+h.service+"/"+Terminator, canonical)
+	key := v.signingKey(h.secret, h.date, h.region, h.service)
+	want := hex.EncodeToString(hmacSHA256(key, toSign))
+	if subtle.ConstantTimeCompare([]byte(want), []byte(strings.ToLower(h.signature))) != 1 {
+		return Principal{}, newErr(CodeInvalidSignature, MsgSignatureMismatch)
+	}
+	return h.principal, nil
+}
+
+// VerifyHeaders makes every check of Verify that needs no body: all but
+// the signature itself. A nil error does not authenticate the request; an
+// error is the one Verify would return.
+func (v *Verifier) VerifyHeaders(ctx context.Context, r *http.Request) error {
+	_, err := v.verifyHeaders(ctx, r)
+	return err
+}
+
+// signedHeaders is what verifyHeaders leaves to check.
+type signedHeaders struct {
+	dateStr, date, region, service string
+	signed                         []string
+	signature, secret              string
+	principal                      Principal
+}
+
+func (v *Verifier) verifyHeaders(ctx context.Context, r *http.Request) (*signedHeaders, error) {
 	header := r.Header.Get("Authorization")
 	// X-Amz-Date wins over Date even when empty: an empty X-Amz-Date is
 	// reported as a missing date although Date is set.
@@ -182,11 +213,11 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, body []byte) (Pr
 	}
 	auth, err := ParseAuthorization(header, dateStr != "")
 	if err != nil {
-		return Principal{}, err
+		return nil, err
 	}
 	reqTime, ok := ParseDate(dateStr)
 	if !ok {
-		return Principal{}, errBadDate(dateStr)
+		return nil, errBadDate(dateStr)
 	}
 
 	now := v.now().UTC().Truncate(time.Second)
@@ -195,23 +226,23 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, body []byte) (Pr
 		skew = DefaultMaxSkew
 	}
 	if reqTime.Before(now.Add(-skew)) {
-		return Principal{}, errExpired(reqTime, now, skew)
+		return nil, errExpired(reqTime, now, skew)
 	}
 	if reqTime.After(now.Add(skew)) {
-		return Principal{}, errNotYetCurrent(reqTime, now, skew)
+		return nil, errNotYetCurrent(reqTime, now, skew)
 	}
 	if !contains(auth.SignedHeaders, "host") && !contains(auth.SignedHeaders, ":authority") {
-		return Principal{}, newErr(CodeInvalidSignature, MsgHostNotSigned)
+		return nil, newErr(CodeInvalidSignature, MsgHostNotSigned)
 	}
 	if strings.EqualFold(auth.Algorithm, bearer) {
-		return Principal{}, newErr(CodeMissingAuthenticationToken, MsgMissingAuthenticationTokenShort)
+		return nil, newErr(CodeMissingAuthenticationToken, MsgMissingAuthenticationTokenShort)
 	}
 	if !strings.EqualFold(auth.Algorithm, Algorithm) {
-		return Principal{}, errUnsupportedAlgorithm(auth.Algorithm)
+		return nil, errUnsupportedAlgorithm(auth.Algorithm)
 	}
 	scope := splitScope(auth.Credential)
 	if len(scope) != 5 {
-		return Principal{}, errCredentialParts(auth.Credential)
+		return nil, errCredentialParts(auth.Credential)
 	}
 	akid, sDate, sRegion, sService, sTerm := scope[0], scope[1], scope[2], scope[3], scope[4]
 
@@ -230,18 +261,18 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, body []byte) (Pr
 		bad.WriteString("Date in Credential scope does not match YYYYMMDD from ISO-8601 version of date from HTTP. ")
 	}
 	if bad.Len() > 0 {
-		return Principal{}, newErr(CodeInvalidSignature, bad.String())
+		return nil, newErr(CodeInvalidSignature, bad.String())
 	}
 
 	if akid == "" {
-		return Principal{}, newErr(CodeUnrecognizedClient, MsgUnrecognizedClient)
+		return nil, newErr(CodeUnrecognizedClient, MsgUnrecognizedClient)
 	}
 	secret, principal, err := v.Store.Lookup(ctx, akid)
 	if err != nil {
 		if errors.Is(err, ErrUnknownAccessKey) {
-			return Principal{}, newErr(CodeUnrecognizedClient, MsgUnrecognizedClient)
+			return nil, newErr(CodeUnrecognizedClient, MsgUnrecognizedClient)
 		}
-		return Principal{}, err
+		return nil, err
 	}
 	if principal.AccessKeyID == "" {
 		principal.AccessKeyID = akid
@@ -251,17 +282,10 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, body []byte) (Pr
 	// real service does not refuse it before the key lookup (golden files);
 	// what it does after is not observable without real credentials.
 	if len(r.Header.Values("X-Amz-Target")) > 0 && !contains(auth.SignedHeaders, "x-amz-target") {
-		return Principal{}, newErr(CodeInvalidSignature, MsgTargetNotSigned)
+		return nil, newErr(CodeInvalidSignature, MsgTargetNotSigned)
 	}
-
-	canonical := CanonicalRequest(r, auth.SignedHeaders, hexSHA256(body))
-	toSign := StringToSign(dateStr, sDate+"/"+sRegion+"/"+sService+"/"+Terminator, canonical)
-	key := v.signingKey(secret, sDate, sRegion, sService)
-	want := hex.EncodeToString(hmacSHA256(key, toSign))
-	if subtle.ConstantTimeCompare([]byte(want), []byte(strings.ToLower(auth.Signature))) != 1 {
-		return Principal{}, newErr(CodeInvalidSignature, MsgSignatureMismatch)
-	}
-	return principal, nil
+	return &signedHeaders{dateStr: dateStr, date: sDate, region: sRegion, service: sService,
+		signed: auth.SignedHeaders, signature: auth.Signature, secret: secret, principal: principal}, nil
 }
 
 func (v *Verifier) now() time.Time {

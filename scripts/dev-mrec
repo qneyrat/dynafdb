@@ -67,7 +67,7 @@ start_one() { # N
     peers="$peers${peers:+,}$(nth "$m" "$regions")=http://127.0.0.1:$((base + m))"
   done
   container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$p -admin-listen 0.0.0.0:$((p + 1000)) -region $r -cell $prefix-$(nth "$n" "$cells") \
-    -cluster-file $fdir/r$n/fdb.cluster -auth $auth -throttle=off -peer-regions $peers -region-secret-file $secret $EXTRA >>/tmp/dynafdb-mrec-$p.log 2>&1" >/dev/null
+    -cluster-file $fdir/r$n/fdb.cluster -auth $auth -insecure -throttle=off -peer-regions $peers -region-secret-file $secret $EXTRA >>/tmp/dynafdb-mrec-$p.log 2>&1" >/dev/null
   i=0
   until curl -fs -o /dev/null "http://$(ip):$p/"; do
     i=$((i + 1))

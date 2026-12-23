@@ -62,6 +62,11 @@ type Config struct {
 	MinIncremental, MaxIncremental time.Duration
 	// MaxObjects is the largest number of source objects of an import.
 	MaxObjects int
+	// Buckets, when set, are the only places exports write to and imports
+	// read from: S3 is reached with the server's own credentials, so a
+	// client naming a bucket would otherwise use them on any bucket they
+	// open. nil allows every bucket, an empty policy none.
+	Buckets *BucketPolicy
 }
 
 // Service implements ExportTableToPointInTime, DescribeExport,

@@ -38,7 +38,9 @@ type FrontConfig struct {
 	// once (the cells' servers are only dispatched to).
 	Auth    protocol.Authenticator
 	Metrics protocol.Metrics
-	Logger  *slog.Logger
+	// Edge bounds and audits the requests of the DynamoDB API.
+	Edge   protocol.Edge
+	Logger *slog.Logger
 }
 
 // Front is the HTTP handler of a region with peers: the inter-region API
@@ -72,7 +74,7 @@ func NewFront(cfg FrontConfig) *Front {
 	f := &Front{cfg: cfg, svc: cfg.Service, refresh: make(chan struct{}, 1)}
 	empty := map[string]bool{}
 	f.visible.Store(&empty)
-	f.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Auth: cfg.Auth})
+	f.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Edge: cfg.Edge, Auth: cfg.Auth})
 	for _, t := range cfg.Targets {
 		f.proto.Register(t, f.route)
 	}
