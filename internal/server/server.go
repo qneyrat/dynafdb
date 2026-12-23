@@ -153,6 +153,7 @@ func New(cfg Config, cat *catalog.Catalog, eng *engine.Engine) (*Server, error) 
 		cfg.Jobs = jobs.NewRegistry()
 	}
 	s := &Server{Catalog: cat, Engine: eng, Proto: protocol.NewServer(pc), Config: cfg, Jobs: cfg.Jobs, registered: map[string]bool{}}
+	s.Intercept(authorize)
 	for _, ic := range cfg.Interceptors {
 		s.Intercept(ic)
 	}

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/qneyrat/dynafdb/internal/authz"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/server"
@@ -155,7 +156,14 @@ func New(ctx context.Context, cfg Config) (*Router, error) {
 	}
 	r.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Auth: auth})
 	for _, target := range r.cells[0].srv.Proto.Targets() {
-		r.proto.Register(target, r.handlerFor(target))
+		// Before the split between cells: a batch is refused whole.
+		h := r.handlerFor(target)
+		r.proto.Register(target, func(ctx context.Context, req *protocol.Request) (any, error) {
+			if err := authz.Authorize(req); err != nil {
+				return nil, err
+			}
+			return h(ctx, req)
+		})
 	}
 	return r, nil
 }
