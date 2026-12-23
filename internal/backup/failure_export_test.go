@@ -79,7 +79,7 @@ func PinForRead(ctx context.Context, s *Service, tableID string, legacy bool) (s
 // copy and replay (tests).
 func AfterFillStep(s *Service, fn func()) { s.afterFillStep = fn }
 
-// AfterMarkShard sets a function run in each step of the maintenance's
-// search of a legacy state's LogStart, after the shard it searched
-// (tests).
-func AfterMarkShard(s *Service, fn func(shard int)) { s.afterMarkShard = fn }
+// AfterSearchShard sets a function run in each step of a maintenance cut
+// search, after the shard it searched: kind is "start" (a legacy state's
+// LogStart) or "compact" (tests).
+func AfterSearchShard(s *Service, fn func(kind string, shard int)) { s.afterSearchShard = fn }
