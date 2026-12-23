@@ -8,8 +8,7 @@
 #
 # SCHEMAS holds the JSON schemas of the CRDs, named <kind>_<version>.json
 # (foundationdbcluster_v1beta2.json, servicemonitor_v1.json). They are made
-# with kubeconform's scripts/openapi2jsonschema.py (FILENAME_FORMAT=
-# '{kind}_{version}') from:
+# with deploy/k8s/crd-schemas.py from:
 #   fdb-kubernetes-operator v2.41.0, config/crd/bases/apps.foundationdb.org_foundationdbclusters.yaml
 #   prometheus-operator v0.80.1, example/prometheus-operator-crd/monitoring.coreos.com_servicemonitors.yaml
 #

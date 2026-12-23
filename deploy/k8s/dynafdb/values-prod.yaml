@@ -6,8 +6,7 @@
 # operator a certificate, and check the names marked "adapt".
 #   helm template prod deploy/k8s/dynafdb -f deploy/k8s/dynafdb/values-prod.yaml
 image:
-  repository: registry.example.com/dynafdb
-  tag: "0.1.0"
+  repository: ghcr.io/qneyrat/dynafdb   # tag: the chart's appVersion
 dynafdb:
   cell: prod
   auth: sigv4

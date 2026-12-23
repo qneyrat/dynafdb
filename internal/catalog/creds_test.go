@@ -114,7 +114,7 @@ func TestCredentialSecrets(t *testing.T) {
 			t.Errorf("opened without the master key: %q", s)
 		}
 	}
-	// A sealed secret moved to another access key does not open.
+	// A listing never carries a secret.
 	list, err := open(k2).ListCredentials(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -123,6 +123,19 @@ func TestCredentialSecrets(t *testing.T) {
 		if c.Secret != "" {
 			t.Errorf("%s: a listing carries the secret", c.Name)
 		}
+	}
+	// A sealed secret copied to another access key (by someone who can write
+	// in FDB, to use it under other rights) does not open.
+	moved := *list[0]
+	moved.AccessKeyID = "MOVED"
+	if moved.Sealed == nil {
+		t.Fatal("the listed key is not sealed: nothing to move")
+	}
+	if err := open("").PutCredential(ctx, &moved); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, err := open(k2).Credentials().Lookup(ctx, "MOVED"); err == nil {
+		t.Errorf("a sealed secret opens under another access key: %q", s)
 	}
 }
 
