@@ -222,9 +222,14 @@ func TestBaseCopyRestartBackoff(t *testing.T) {
 	if n := failed(); n != 2 {
 		t.Fatalf("%d FAILED base copies, want 2", n)
 	}
-	// The restore says why PITR is not available yet.
+	// The restore says that the base copy failed and when it is tried
+	// again, not why: the cause (job ID, internal error) is not the
+	// client's.
+	if state().BaseError == "" {
+		t.Fatal("setup: no BaseError")
+	}
 	err = e.restoreAt(table, table+"-r", e.clock.Now())
-	if c, m := apiErr(err); c != "PointInTimeRecoveryUnavailableException" || !strings.Contains(m, "base copy failed") || !strings.Contains(m, "injected failure") {
+	if c, m := apiErr(err); c != "PointInTimeRecoveryUnavailableException" || !strings.Contains(m, "base copy failed") || strings.Contains(m, "injected failure") || strings.Contains(m, state().BaseError) {
 		t.Fatalf("restore during the backoff: %s %q", c, m)
 	}
 	e.clock.Add(time.Minute)

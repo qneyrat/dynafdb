@@ -294,15 +294,18 @@ func (s *Service) maybeRestartBase(tr fdb.Transaction, t *catalog.Table, st *PIT
 }
 
 // pitrNotReady is the error of a restore (or a read) of a table whose
-// PITR base is not ready: pitrUnavailable, saying why the last copy
-// failed when one did.
+// PITR base is not ready: pitrUnavailable, saying that the last copy
+// failed when one did, with the restarts and the next attempt. Not why:
+// the cause (BaseError: a job ID, an FDB or handler error) is internal,
+// for the logs (restartBase) and dynafdbctl jobs show, not for any client
+// allowed to restore.
 func pitrNotReady(name string, st *PITR) error {
 	if st == nil || !st.Enabled || st.BaseError == "" {
 		return pitrUnavailable(name)
 	}
 	return ddbError("PointInTimeRecoveryUnavailableException", fmt.Sprintf(
-		"Point in time recovery is not yet available for table '%s': its base copy failed (%s), restarted %d times, next attempt after %s",
-		name, st.BaseError, st.BaseRestarts, time.UnixMilli(st.BaseRetryMs).UTC().Format(time.RFC3339)))
+		"Point in time recovery is not yet available for table '%s': its base copy failed, restarted %d times, next attempt after %s",
+		name, st.BaseRestarts, time.UnixMilli(st.BaseRetryMs).UTC().Format(time.RFC3339)))
 }
 
 // maybeFailCompaction ends st's compaction when its job failed; true when
