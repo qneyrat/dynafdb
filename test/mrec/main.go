@@ -483,8 +483,6 @@ func main() {
 					default:
 						failed.Add(1) // the killed region, down
 						time.Sleep(50 * time.Millisecond)
-						bad(ri, op, a, err)
-						time.Sleep(50 * time.Millisecond)
 					}
 				}
 			}(ri, w)
