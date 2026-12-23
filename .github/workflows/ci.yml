@@ -7,7 +7,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci] # ci: temporary, while the workflow is tried
   pull_request:
   workflow_dispatch:
 
