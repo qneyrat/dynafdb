@@ -34,6 +34,25 @@ func (c *Catalog) SetIndexHooks(h IndexHooks) { c.indexHooks = h }
 // first description instead of "Table already has an enabled stream" or
 // "Index is being created".
 func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*api.UpdateTableOutput, error) {
+	return c.updateTable(ctx, in, "", nil)
+}
+
+// UpdateTableID is UpdateTable for the table whose ID is id only: another
+// table of that name (the table dropped and created again since the
+// caller read id) answers ResourceNotFoundException and is not changed.
+// check, when not nil, runs on the current descriptor in the update's
+// transaction (and before it, on the descriptor looked up first); its
+// error is answered and nothing is changed. The ID and check bind the
+// catalog's own update: an update the update hook takes over (global
+// tables members) is not bound (callers send none).
+func (c *Catalog) UpdateTableID(ctx context.Context, in *api.UpdateTableInput, id string, check func(t *Table) error) (*api.UpdateTableOutput, error) {
+	if id == "" {
+		return nil, NotFound()
+	}
+	return c.updateTable(ctx, in, id, check)
+}
+
+func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id string, check func(t *Table) error) (*api.UpdateTableOutput, error) {
 	if err := CheckTableName(in.TableName); err != nil {
 		return nil, err
 	}
@@ -51,8 +70,13 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 	if err != nil {
 		return nil, err
 	}
-	if t0 == nil || t0.Status == StatusDeleting {
+	if t0 == nil || t0.Status == StatusDeleting || (id != "" && t0.ID != id) {
 		return nil, NotFound()
+	}
+	if check != nil {
+		if err := check(t0); err != nil {
+			return nil, err
+		}
 	}
 	type res struct {
 		T           *Table
@@ -65,6 +89,11 @@ func (c *Catalog) UpdateTable(ctx context.Context, in *api.UpdateTableInput) (*a
 		}
 		if cur == nil || cur.Status == StatusDeleting || cur.ID != t0.ID {
 			return res{}, NotFound()
+		}
+		if check != nil {
+			if err := check(cur); err != nil {
+				return res{}, err
+			}
 		}
 		if cur.Status == StatusCreating { // a restore target (package backup)
 			return res{}, protocol.NewResourceInUseException(MsgTableBeingCreated(cur.Name))

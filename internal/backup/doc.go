@@ -71,7 +71,8 @@
 // keys, unless its descriptor shows a capture those records did not see.
 // The undo skips records without an old image: the oldest record of a key
 // after the capture start always has one. Replayed, such a record changes
-// nothing; the change sets of ChangesTx leave it out.
+// nothing; the change sets of ChangesTx leave it out. A write whose rerun
+// is still too large answers ValidationException (package txn).
 //
 // A table deleted while its backup is copied keeps its data: the catalog's
 // drop guard (DropGuard, catalog.SetDropGuard) leaves it DELETING
@@ -92,9 +93,19 @@
 // before LogStart belong to an earlier period (an on-demand backup, a
 // move, an earlier enable: the maintenance job clears them only on tables
 // without PITR) with unjournaled changes after them; replays, compactions
-// and materializations read the journal from LogStart. When the copy ends, its end
-// versionstamp is recorded and EarliestRestorableDateTime is that time
-// (not the enable time: before, nothing can be restored).
+// and materializations read the journal from LogStart, and a compaction
+// clears the records before it without applying them. A PITR state
+// enabled by a version without LogStart (zero: the whole journal) gets
+// one from the maintenance job (maintain.go, markStart), once no restore
+// or read pins it and no compaction runs: the cut of EnabledMs -
+// CutMargin, a bound on its enable's commit. Until then its replays and
+// compactions read the whole journal, as before (stale records applied);
+// after it, stale records created within CutMargin of the enable are
+// still applied, and those a compaction already folded into the base stay
+// there. When the copy ends, its end versionstamp is recorded and
+// EarliestRestorableDateTime is that time (not the enable time: before,
+// nothing can be restored). The copy's job is PITR.BaseJob: when it fails
+// the maintenance job starts a new copy (failure.go).
 // LatestRestorableDateTime is now - Config.LatestLag (5 minutes).
 //
 // A restore at time T is a version cut (cut.go): the smallest versionstamp
@@ -105,7 +116,14 @@
 // API processes: a bisection per shard finds a record created before
 // T - 2 * CutMargin, every record before it was created before T, and a
 // forward scan from there meets the first record created after T.
-// Config.CutMargin must exceed the FDB retry budget plus the clock skew.
+// Config.CutMargin must exceed the FDB retry budget, plus the life of a
+// transaction's last attempt (fdbx.TxTimeoutMillis, 5 s), plus the clock
+// skew; Config.LatestLag must be at least CutMargin (a time after
+// now - CutMargin has no stable cut yet: a write requested before it may
+// still commit). New checks neither (tests use short values with a fake
+// clock); cmd/dynafdb does (flags_backup.go): it refuses an explicit
+// margin below the retry budget + 10 s and raises a default one to it, and
+// raises a default lag to the margin (an explicit lower lag only warns).
 // The cut is never before the base's end.
 //
 // The restore copies the base into the target (KindRestore), then replays
@@ -126,12 +144,21 @@
 // during a compaction waits for it (PITR.Waiting). The same job drops the
 // base, journal and state of a disabled PITR or a dropped table (once no
 // restore reads them) and clears the journal of tables without PITR whose
-// on-demand backups are done.
+// on-demand backups are done. One pass runs at a time: the schedule is
+// jobs.Schedule.Single (no job enqueued while the last one is pending),
+// and a maintenance job that starts while another one's pass is
+// unfinished (its job pending: enqueued by hand, or by a runner of an
+// earlier version) ends at once, so that passes do not pile up behind a
+// stuck one (TestMaintainOnePassAtATime, TestMaintainScheduleSingle).
 //
 // MaterializeAt (read.go) builds a table's state at T into a new image in
 // this process (base copied, journal replayed), ReadTableAt iterates it,
 // ReadBackup iterates a backup: the entry points of
-// ExportTableToPointInTime.
+// ExportTableToPointInTime. MaterializeAt's pin ("read-...") has a lease
+// (Config.ReadPinLease, 5 minutes) that each of its steps checks and
+// renews: the maintenance pass removes a pin whose process died, and a
+// read whose pin was removed fails (ErrReadPinExpired) instead of reading
+// a base a compaction moved (TestReadPinLease).
 //
 // The same with jobs (materialize.go, used by package export): PrepareCut
 // computes the cut of a time (or the read version), PinTx pins it under a
@@ -139,7 +166,11 @@
 // image (KindMaterializeBase per segment, then KindMaterializeLog per
 // shard) and ChangesTx builds, per key changed between two cuts, its last
 // change (DecodeChange); each enqueues a given job (Next) in the
-// transaction that ends it. FDBStore.GetTx reads one item of an image.
+// transaction that ends it, or Next.Fail in the one that fails one of its
+// jobs (jobs.Handler.OnFail), and stops once its pin is removed (the
+// caller gave up and dropped the image). FDBStore.GetTx reads one item
+// of an image. PrepareCut takes a time up to LatestRestorableDateTime, as
+// the restores.
 //
 // # Restores
 //
@@ -217,20 +248,32 @@
 //     is found by the next maintenance pass: the backup ends DELETED
 //     (Error "backup failed: ...", unlisted, its capture ended), the
 //     restore's target is dropped and the backup or PITR pin released, a
-//     failed compaction is ended as if done; dynafdbctl jobs retry before
-//     that pass still resumes the job, after it does nothing. Not covered:
-//     the PITR base copy (backup.pitr-base), and backups or restores
-//     started before this change (no job recorded). The real service's
+//     failed compaction is ended as if done, a failed PITR base copy
+//     starts again into a new base (TestBaseCopyJobFailure), at once the
+//     first time, then with a doubling backoff from 1 min to 1 h
+//     (TestBaseCopyRestartBackoff). DescribeContinuousBackups still says
+//     ENABLED without EarliestRestorableDateTime meanwhile; the restores'
+//     PointInTimeRecoveryUnavailableException gives the last failure and
+//     the next attempt, and the process logs each restart; dynafdbctl
+//     jobs retry before that pass (for a base copy: before its restart,
+//     backoff included) still resumes the job, after it does nothing.
+//     Not covered: backups, restores and base copies started before
+//     their job was recorded (older versions). The real service's
 //     behavior on a failed restore is not documented (not verified).
 //   - The cut (and a compaction's) scans at least 2 * CutMargin of journal
 //     per shard in one transaction (5 s limit): very hot tables need a
 //     smaller margin.
 //   - A record holds the new item and, during an on-demand backup, the old
 //     one. A TransactWriteItems too large for one transaction is run again
-//     with the old images journaled beforehand (above); its new images,
-//     stream records and index entries still go in one transaction: one
-//     near 4 MB of puts on a table with a stream may pass FoundationDB's
-//     10 MB (not tested).
+//     with the old images journaled beforehand (above: 30 deletes of
+//     380 KB items during a backup succeed,
+//     TestReviewDeletesDuringBackupExceedTxLimit, TestLargeTransactDuringBackup;
+//     BatchWriteItem splits the group). Its new images, stream records and
+//     index entries still go in one transaction: one that is still too
+//     large (near 4 MB of puts on a table with a NEW_AND_OLD_IMAGES stream)
+//     answers ValidationException "Transaction payload size cannot exceed
+//     4MB" and applies nothing (package txn). The service accepts such
+//     writes (its backups are not written in the write's transaction).
 //   - Journal cost: a PITR table writes each change twice (item, then
 //     record with the new image); during an on-demand backup the record
 //     carries the old image too. Measured in docs/00-decisions.md (Q4).

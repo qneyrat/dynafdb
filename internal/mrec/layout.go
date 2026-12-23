@@ -93,6 +93,14 @@ func shardPrefix(t *catalog.Table, shard int) []byte {
 	return keys.AppendUint(repl(t, subJournal), uint64(shard))
 }
 
+// outboxRange is the range of every outbox entry of the table (all
+// shards; not the ticks, cursors or links).
+func outboxRange(t *catalog.Table) fdb.KeyRange {
+	b := repl(t, subJournal)
+	e, _ := keys.Strinc(b)
+	return fdb.KeyRange{Begin: fdb.Key(b), End: fdb.Key(e)}
+}
+
 // journalKey returns the outbox key of a new entry (placeholder
 // versionstamp with userVersion) and the SetVersionstampedKey parameter.
 func journalKey(t *catalog.Table, shard int, userVersion uint16) []byte {

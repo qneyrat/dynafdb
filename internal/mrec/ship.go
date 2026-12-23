@@ -143,13 +143,26 @@ func (r *Replicator) scan(ctx context.Context, wg *sync.WaitGroup, seen map[stri
 			}
 			v.links[rp.Region] = &link{Target: rp.Region}
 		}
+		if len(v.links) == 0 && !shipping(v.st, r.region()) {
+			// Every other replica failed its creation: no link, and the
+			// hook appends nothing more; what the failed creations left in
+			// the outbox goes.
+			if err := r.clearOutbox(ctx, v.t); err != nil {
+				return err
+			}
+		}
 		for target, l := range v.links {
 			rp := v.st.Replica(target)
 			switch {
-			case rp == nil && !l.Pinned && l.Phase != "":
-				// The target left the group (its replica was deleted): the
-				// link goes, so that a replica created there again starts
-				// from a backfill, not from this link's old cursors.
+			case l.Phase != "" && linkStale(v.st, l):
+				// The target left the group (its replica was deleted), or its
+				// replica failed its creation: the link goes, so that a
+				// replica created there again starts from a backfill, not
+				// from this link's old cursors, and the outbox is trimmed
+				// without it (a failed replica leaves CREATION_FAILED by a
+				// Delete, then a Create, which pins or creates its links
+				// again from the slowest cursors: links.go, Start; doc.go
+				// for the Update the control plane also accepts).
 				if err := r.dropStale(ctx, v.t, target); err != nil {
 					return err
 				}
@@ -193,22 +206,65 @@ func (r *Replicator) ensureLink(ctx context.Context, t0 *catalog.Table, target, 
 	return err
 }
 
-// dropStale drops the link to target unless, in a transaction that reads
-// the descriptor, target is a replica again or the link is pinned.
+// linkStale reports whether l must go, by the state st of its table: its
+// target is no replica (unless l is pinned: a creation in progress
+// elsewhere), or a CREATION_FAILED one (unless l was pinned after this
+// region recorded that failure: FailedSince, a later attempt). A link to
+// a failed replica would otherwise be shipped (and retried) forever and
+// hold the outbox trim at its cursors.
+func linkStale(st *globaltables.State, l *link) bool {
+	rp := st.Replica(l.Target)
+	switch {
+	case rp == nil:
+		return !l.Pinned
+	case rp.Status == globaltables.StatusCreationFailed:
+		return !l.Pinned || l.FailedSince != rp.Since
+	}
+	return false
+}
+
+// dropStale drops the link to target if, in a transaction that reads the
+// descriptor, it still is stale (linkStale).
 func (r *Replicator) dropStale(ctx context.Context, t0 *catalog.Table, target string) error {
 	_, err := fdbx.Run(ctx, r.cat.DB(), func(tr fdb.Transaction) (struct{}, error) {
 		t, err := r.cat.ReadForUpdate(tr, t0.Name)
 		if err != nil || t == nil || t.ID != t0.ID {
 			return struct{}{}, err
 		}
-		if globaltables.Get(t).Replica(target) != nil {
-			return struct{}{}, nil
-		}
 		l, err := readLink(tr, t, target)
-		if err != nil || l == nil || l.Pinned {
+		if err != nil || l == nil || !linkStale(globaltables.Get(t), l) {
 			return struct{}{}, err
 		}
 		dropLink(tr, t, target)
+		return struct{}{}, nil
+	})
+	return err
+}
+
+// clearOutbox clears the outbox of a replicated table that has no link
+// and whose other replicas all failed their creation (shipping false), in
+// a transaction that reads the descriptor and the links with conflicts:
+// a Create committed meanwhile (a CREATING replica: the hook appends
+// again) or a link created meanwhile makes it retry, and see it.
+func (r *Replicator) clearOutbox(ctx context.Context, t0 *catalog.Table) error {
+	_, err := fdbx.Run(ctx, r.cat.DB(), func(tr fdb.Transaction) (struct{}, error) {
+		t, err := r.cat.ReadForUpdate(tr, t0.Name)
+		if err != nil || t == nil || t.ID != t0.ID {
+			return struct{}{}, err
+		}
+		st, ok := replicating(t)
+		if !ok || shipping(st, r.region()) {
+			return struct{}{}, nil
+		}
+		links, err := readLinks(tr, t)
+		if err != nil || len(links) > 0 {
+			return struct{}{}, err
+		}
+		kvs, err := tr.Snapshot().GetRange(outboxRange(t), fdb.RangeOptions{Limit: 1}).GetSliceWithError()
+		if err != nil || len(kvs) == 0 {
+			return struct{}{}, err
+		}
+		tr.ClearRange(outboxRange(t))
 		return struct{}{}, nil
 	})
 	return err
@@ -226,7 +282,7 @@ func (r *Replicator) unpin(ctx context.Context, t0 *catalog.Table, target string
 		if err != nil || l == nil || !l.Pinned {
 			return struct{}{}, err
 		}
-		l.Pinned = false
+		l.Pinned, l.FailedSince = false, 0
 		return struct{}{}, writeLink(tr, t, l)
 	})
 	return err

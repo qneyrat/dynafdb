@@ -202,15 +202,17 @@ func TestBatchGetUnprocessed(t *testing.T) {
 	}
 }
 
-// A batch whose transaction keeps conflicting until the timeout leaves its
-// requests in UnprocessedItems, without an error (it used to answer 500;
-// found by test/differential's load test).
+// A batch whose transaction keeps conflicting until its retry budget is
+// spent leaves its requests in UnprocessedItems, without an error (it used
+// to answer 500; found by test/differential's load test). Its commits all
+// failed as conflicts (fdbx.RetryError.MaybeCommitted is false): nothing
+// to settle (see also TestBatchWriteConflictsOnlyNotSettled).
 func TestBatchWriteContended(t *testing.T) {
-	ctx := context.Background()
+	ctx := fdbx.WithRetryDeadline(context.Background(), time.Now())
 	e, cat := newEngine(t)
 	createTable(t, cat, "bwcont", false)
 	f := &fdbx.Faults{}
-	f.ConflictNext(1 << 30)
+	f.ConflictNext(1)
 	e.DB.SetFaults(f)
 	defer e.DB.SetFaults(nil)
 	out, err := e.BatchWriteItem(ctx, &api.BatchWriteItemInput{RequestItems: map[string][]api.WriteRequest{"bwcont": {
@@ -220,8 +222,11 @@ func TestBatchWriteContended(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(out.UnprocessedItems["bwcont"]); n != 2 {
-		t.Fatalf("unprocessed: %+v", out.UnprocessedItems)
+	if n := len(out.UnprocessedItems["bwcont"]); n != 2 || f.InjectedConflicts.Load() != 1 {
+		t.Fatalf("unprocessed: %+v (conflicts %d)", out.UnprocessedItems, f.InjectedConflicts.Load())
+	}
+	if get(t, e, "bwcont", types.Item{"pk": types.S("a")}) != nil {
+		t.Fatal("an unprocessed put was applied")
 	}
 }
 
@@ -247,7 +252,9 @@ func TestBatchWriteUnknownCommitted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.InjectedUnknown.Load() != 1 || f.Commits.Load() != 1 {
+	// Two commits: the group's, then the settling transaction's
+	// (settleGroup), which found the marker and wrote nothing.
+	if f.InjectedUnknown.Load() != 1 || f.Commits.Load() != 2 {
 		t.Fatalf("unknown %d, commits %d", f.InjectedUnknown.Load(), f.Commits.Load())
 	}
 	if len(out.UnprocessedItems) != 0 {
@@ -269,7 +276,8 @@ func TestBatchWriteUnknownCommitted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.InjectedUnknown.Load() != 2 || f.Commits.Load() != 4 {
+	// Three groups and one settling transaction more.
+	if f.InjectedUnknown.Load() != 2 || f.Commits.Load() != 6 {
 		t.Fatalf("unknown %d, commits %d", f.InjectedUnknown.Load(), f.Commits.Load())
 	}
 	if len(out.UnprocessedItems) != 0 {

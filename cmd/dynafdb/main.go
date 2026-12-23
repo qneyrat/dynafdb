@@ -3,6 +3,14 @@
 //	dynafdb -listen :8000 -cluster-file /etc/foundationdb/fdb.cluster -cell default \
 //	        -region us-east-1 -account 000000000000 -auth none -roles api,worker
 //
+// -auth sigv4 accepts only signatures scoped to -region (any other region:
+// InvalidSignatureException "Credential should be scoped to a valid
+// region.", as DynamoDB; the same with -cells and -peer-regions). It
+// authenticates and does not authorize: every valid access key has full
+// access to every table, stream, backup and export the process serves
+// (with -cells, the keys of -placement-root reach every cell), and no IAM
+// policy, resource policy or condition key is evaluated.
+//
 // Roles: "api" serves HTTP (stateless, scale out by adding processes);
 // "worker" runs background jobs (table drops, index backfills, TTL...).
 // Both run in one process by default. SIGINT or SIGTERM stops it cleanly:
@@ -46,7 +54,7 @@ func run() error {
 		region      = flag.String("region", "us-east-1", "region in ARNs")
 		account     = flag.String("account", "000000000000", "account ID in ARNs")
 		endpoint    = flag.String("endpoint", "", "address returned by DescribeEndpoints (default dynamodb.<region>.amazonaws.com)")
-		auth        = flag.String("auth", server.AuthNone, "authentication: none, signed (a signature is required, any key accepted, as DynamoDB Local) or sigv4 (keys from dynafdbctl keys create)")
+		auth        = flag.String("auth", server.AuthNone, "authentication: none, signed (a signature is required, any key accepted, as DynamoDB Local) or sigv4 (keys from dynafdbctl keys create, signatures scoped to -region; authentication only: every valid key may do everything)")
 		roles       = flag.String("roles", "api,worker", "comma-separated roles: api, worker")
 		workers     = flag.Int("worker-concurrency", 4, "tasks run at once by the worker role")
 		logLevel    = flag.String("log-level", "info", "debug, info, warn or error")
@@ -63,6 +71,15 @@ func run() error {
 		return err
 	}
 	slog.SetDefault(log)
+	if err := resolveHTTPFlags(); err != nil { // flags_http.go
+		return err
+	}
+	if err := resolveS3Credentials(log); err != nil { // flags_export.go
+		return err
+	}
+	if err := resolveBackupFlags(log); err != nil { // flags_backup.go
+		return err
+	}
 
 	api, worker := false, false
 	for _, r := range strings.Split(*roles, ",") {
@@ -114,7 +131,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	srv, err := server.New(server.Config{Auth: *auth, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep, Throttle: throttleConfig(ctx, api),
+	srv, err := server.New(server.Config{Auth: *auth, SigningRegion: *region, Logger: log, Jobs: reg, TTLSweepEvery: *ttlSweep, Throttle: throttleConfig(ctx, api),
 		Metrics: ob.Metrics(), Interceptors: []server.Interceptor{ob.Interceptor()}, Backup: backupConfig(), Export: exportConfig(), GlobalTables: gts.binding(), Streams: streamsConfig()}, cat, eng) // flags_backup.go, flags_export.go, flags_regions.go, flags_streams.go
 	if err != nil {
 		return err
@@ -141,7 +158,7 @@ func run() error {
 	}
 	var hs *http.Server
 	if api {
-		hs = &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+		hs = apiServer(*listen, handler) // flags_http.go
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

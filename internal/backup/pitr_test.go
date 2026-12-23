@@ -274,7 +274,11 @@ func TestPITRCompaction(t *testing.T) {
 // TestPITRCutIsTransactional restores, on the real clock, points in time
 // taken while TransactWriteItems move units between accounts in different
 // journal shards: every restored table must hold the initial total (a cut
-// per shard, or by record time, would split transactions).
+// per shard, or by record time, would split transactions). Transfers
+// commit before every point and between points, and each restored state
+// differs from the base (all accounts at the initial balance) and from
+// the previous point's: the cuts fall inside the window of transfers, not
+// all at the base's end.
 func TestPITRCutIsTransactional(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t, backup.Config{Now: time.Now, LatestLag: time.Second, CutMargin: 500 * time.Millisecond})
@@ -321,23 +325,33 @@ func TestPITRCutIsTransactional(t *testing.T) {
 		}()
 	}
 	var points []time.Time
+	var movesAt []int64 // transfers committed by each point (at least)
 	for range 4 {
 		time.Sleep(400 * time.Millisecond)
+		movesAt = append(movesAt, moves.Load())
 		points = append(points, time.Now())
 	}
 	time.Sleep(300 * time.Millisecond)
 	close(stop)
 	wg.Wait()
 	time.Sleep(1500 * time.Millisecond) // past LatestLag
-	t.Logf("%d transfers", moves.Load())
+	t.Logf("%d transfers, %v by the points", moves.Load(), movesAt)
+	for i, m := range movesAt {
+		if m == 0 || i > 0 && m <= movesAt[i-1] {
+			t.Fatalf("transfers by the points %v: want some before each point and between points", movesAt)
+		}
+	}
+	initialState := fmt.Sprint(initial)
+	var prev map[string]string
 	for i, at := range points {
 		target := fmt.Sprintf("trf-%d", i)
 		if err := e.restoreAt("trf", target, at); err != nil {
 			t.Fatal(err)
 		}
 		e.runJobs()
-		total, count := 0, 0
-		for _, it := range e.scanAll(target) {
+		total, count, moved := 0, 0, 0
+		state := e.scanAll(target)
+		for _, it := range state {
 			var m map[string]map[string]string
 			if err := json.Unmarshal([]byte(it), &m); err != nil {
 				t.Fatal(err)
@@ -346,9 +360,19 @@ func TestPITRCutIsTransactional(t *testing.T) {
 			fmt.Sscan(m["bal"]["N"], &v)
 			total += v
 			count++
+			if m["bal"]["N"] != initialState {
+				moved++
+			}
 		}
 		if count != accounts || total != accounts*initial {
 			t.Fatalf("%s: %d accounts, total %d, want %d and %d", target, count, total, accounts, accounts*initial)
 		}
+		if moved == 0 {
+			t.Fatalf("%s: every account at its initial balance: the cut is the base's, before any transfer", target)
+		}
+		if prev != nil && fmt.Sprint(state) == fmt.Sprint(prev) {
+			t.Fatalf("%s: same state as the previous point, with transfers committed between them", target)
+		}
+		prev = state
 	}
 }

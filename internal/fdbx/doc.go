@@ -74,16 +74,23 @@
 //
 // The payload is the response to return (ReturnValues, ConsumedCapacity),
 // not a re-read of the item: another writer may have changed it since.
-// MarkerTime gives the stored time for the marker GC.
+// MarkerTime gives the stored time for the marker GC: the writer's clock,
+// compared with the GC's (engine.MarkerTTL, txn.TokenTTL), so a marker is
+// safe only while the processes' clocks differ by less than its TTL minus
+// the longest retry loop.
+//
+// Reset(tr) lets fn start its attempt over in the same transaction (FDB's
+// reset, then the loop's options again): everything the attempt did is
+// dropped, the marker's read conflict included, so fn reads the marker
+// again (ReadMarker) before relying on it. package txn uses it to commit a
+// failure record without the writes applied before the failure.
 //
 // A transaction cancelled by the context while committing is also of
 // unknown outcome; that case is reported as an error to the client, as
 // DynamoDB does for a timed out request. So is a spent retry budget
-// (*RetryError) after a maybe-committed attempt; RetryError.MaybeCommitted
-// tells it from plain contention. Such an attempt may even still be
-// committing: a caller that answers "not applied" must first write the
-// marker key itself (engine.groupCommitted), which the attempt's read
-// conflict on it then refuses.
+// (*RetryError) after a maybe-committed attempt: RetryError.MaybeCommitted
+// tells it apart from a budget spent on conflicts only (no attempt
+// committed, none can).
 //
 // # Observation
 //

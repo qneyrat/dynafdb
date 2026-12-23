@@ -8,28 +8,46 @@
 // # Versions: hybrid logical clock, last writer wins
 //
 // Every write of a replicated table (a global table with another replica)
-// gets a Stamp: an HLC value (Unix ms << 16 | 16-bit counter, Clock: one
-// per process, never going back, above every value received) and the
-// region that wrote it. Versions are totally ordered by (HLC, region): the
-// greater wins, on the whole item (no merge of attributes), and a tie on
-// the HLC is broken by the region name, deterministically. The stamp is
-// stored next to the item, under the table prefix ('v' + the item's key
-// components, keys.TagVersion), outside the item: never returned, never
-// counted in the item size, ItemCount or TableSizeBytes, invisible to
-// every reader of the item space (Scan, Query, backups, exports, index
-// backfills). An item written before its table became global has no stamp
-// (zero: it loses against any replicated version).
+// that the engine applies to an item (its mutation hook runs: a put, an
+// update, the deletion of an item present) gets a Stamp: an HLC value (Unix
+// ms << 16 | 16-bit counter, Clock: one per process, never going back,
+// above every value received) and the region that wrote it. Versions are
+// totally ordered by (HLC, region): the greater wins, on the whole item (no
+// merge of attributes), and a tie on the HLC is broken by the region name,
+// deterministically. The stamp is stored next to the item, under the table
+// prefix ('v' + the item's key components, keys.TagVersion), outside the
+// item: never returned, never counted in the item size, ItemCount or
+// TableSizeBytes, invisible to every reader of the item space (Scan, Query,
+// backups, exports, index backfills). An item written before its table
+// became global has no stamp (zero: it loses against any replicated
+// version).
 //
 // A local write gets max(Clock.Now, stored stamp + 1): it reads the stored
 // stamp in its transaction (started in parallel with the item's own read,
-// engine.Prefetcher), so whatever the process and its clock skew, a local
-// write is newer than every version this region holds for the item: an
-// overwrite always wins over what it overwrote (else a region with a slow
-// clock would keep its write locally while the others ignore it as older:
-// permanent divergence, TestLocalWriteAfterRemote), and a region never
-// gives one item the same HLC twice. A deletion is a version like any
-// other: its stamp stays as a tombstone (Deleted, with Service for a TTL
-// deletion), indexed by deletion time ('z') for its collection.
+// engine.Prefetcher; the reads of one transaction are told apart by table
+// and item, so a TransactWriteItems writing the same key in two global
+// tables stamps each from its own table), so whatever the process and its
+// clock skew, a local write is newer than every version this region holds
+// for the item: an overwrite always wins over what it overwrote (else a
+// region with a slow clock would keep its write locally while the others
+// ignore it as older: permanent divergence, TestLocalWriteAfterRemote,
+// TestLocalTransactWriteAfterRemote, TestReviewTransactTwoTablesSameKey),
+// and a region never gives one item the same HLC twice. A deletion is a
+// version like any other: its stamp stays as a tombstone (Deleted, with
+// Service for a TTL deletion), indexed by deletion time ('z') for its
+// collection.
+//
+// A DeleteItem (or a transaction's Delete, or a BatchWriteItem
+// DeleteRequest) of an item absent in its region, never written there or
+// already a tombstone, is no version: the engine runs no hook for it, so
+// it gets no stamp, no tombstone, no outbox entry, no audit record and no
+// stream record, and nothing is shipped. The regions still converge, but
+// the deletion takes no part in last writer wins: a put of the same key
+// made in another region and not received here yet survives everywhere,
+// even when its HLC is older than the deletion's time, as if the deletion
+// had come first (TestDeleteMissing); an existing tombstone keeps its
+// stamp. Stamping it would need a hook call for absent items (engine
+// contract: "Deleting a missing item calls no hook").
 //
 // Conditions (ConditionExpression, transactions) are evaluated on the
 // local version, as DynamoDB says: two attribute_not_exists in two
@@ -95,27 +113,44 @@
 // their stamps (phase backfill, ReplicaStatusPercentProgress from the
 // partition hash reached), followed by the outbox from the cursors taken
 // when the link was created (phase live). Last writer wins makes the copy
-// and the catch-up commute. The pins close the third-region gap: a write
-// of region B that reached this region after the copy read its key is
-// shipped to the new replica by B's pinned link (TestThirdRegionJoin fails
-// without them). The replica is ready (ACTIVE) once its link found the
-// outbox empty. This is the migration's method (copy then journal
-// catch-up, internal/migrate), over the inter-region API: migrate's
-// machinery needs both cells in one process. The supervisor creates a
-// link for every other replica of the state, CREATING ones included (a
-// link must exist before the outbox entries it needs can be trimmed: a
-// replica created at the same time as another receives that one's first
-// writes through it), from the cursors of the slowest existing link or
-// the start of the outbox; it drops the links of regions that left the
-// state (unless pinned), so that a replica created there again starts
-// from a backfill. Start recognizes a link left from an earlier replica
-// of the target region (Since of the replica in the state) and restarts
-// it as a backfill (TestReplicaRecreated, both from the deleting region
-// and from another one). 2017 groups get their links the same way.
-// Stop drops a link; Drain waits until the entries committed before its
-// first call are shipped (Disassociate). A table that is no longer global
-// loses its stamps, tombstones and outbox (cleanup, in a transaction that
-// checks the descriptor).
+// and the catch-up commute.
+//
+// The copy carries no tombstone (a deleted item has no item record), yet no
+// deletion is missed. One committed after the link was created is in its
+// outbox, before the copy reads the item or after, and is shipped once the
+// copy ends (TestBackfillDeletes). An older one, made in region O, is left
+// out of O's link to the new replica only if every link of O had shipped it
+// when that link was created (from O's slowest cursors: by Start in the
+// creating region, by the pin in the others); then every region that sends
+// the new replica a version of that key afterwards already holds the
+// deletion, or a newer version, and sends that, since a shipment sends the
+// key's current version, not the one its entry was appended for
+// (TestJoinAfterDelete). The apply stores a tombstone for an absent item,
+// so the order of the copy and the catch-up does not matter either. This
+// holds while the new replica is empty at the start of the copy and the
+// tombstones live until the catch-up has shipped them (horizon: backfill
+// plus catch-up must end within TombstoneHorizon); see the known limits.
+//
+// The pins close the third-region gap: a write of region B that reached
+// this region after the copy read its key is shipped to the new replica by
+// B's pinned link (TestThirdRegionJoin fails without them). The replica is
+// ready (ACTIVE) once its link found the outbox empty. This is the
+// migration's method (copy then journal catch-up, internal/migrate), over
+// the inter-region API: migrate's machinery needs both cells in one
+// process. The supervisor creates a link for every other replica of the
+// state, CREATING ones included (a link must exist before the outbox
+// entries it needs can be trimmed: a replica created at the same time as
+// another receives that one's first writes through it), from the cursors of
+// the slowest existing link or the start of the outbox; it drops the links
+// of regions that left the state (unless pinned), so that a replica created
+// there again starts from a backfill. Start recognizes a link left from an
+// earlier replica of the target region (Since of the replica in the state)
+// and restarts it as a backfill (TestReplicaRecreated, both from the
+// deleting region and from another one). 2017 groups get their links the
+// same way. Stop drops a link; Drain waits until the entries committed
+// before its first call are shipped (Disassociate). A table that is no
+// longer global loses its stamps, tombstones and outbox (cleanup, in a
+// transaction that checks the descriptor).
 //
 // A region down or unreachable: its links stop advancing, the outboxes
 // keep everything for it, and it catches up both ways when it comes back
@@ -123,6 +158,26 @@
 // back grows until its replica is deleted (DynamoDB turns a replica
 // unreachable for 20 hours into REGION_DISABLED, then removes it; dynafdb
 // does not: open point).
+//
+// A replica CREATION_FAILED holds no outbox: the supervisor creates no link
+// to it and drops the links it finds to it, pinned ones included (unless
+// pinned after this region recorded the failure: a later attempt, link
+// FailedSince), so the trim goes on without it; when every other replica of
+// the table failed, the hook appends nothing (it still stamps) and what the
+// failed creation left in the outbox is cleared (TestCreationFailedOutbox,
+// TestCreationFailedPinnedLink). A failed replica leaves that status only
+// by a Delete then a Create (globaltables refuses a Create, and a
+// ReplicaUpdates Update, of it: TestCreationFailedUpdateRefused), which
+// pins and creates its links again from the slowest cursors and backfills
+// it. At the failure, the creating region pushes its state, the replica
+// CREATION_FAILED, to the other regions (best effort, not to the failed
+// one): a third region that only held a pin for that creation drops its
+// pinned link at once (TestCreationFailedPushed). If that push does not
+// reach it, it keeps the pinned link until a later push of the state (the
+// creating region's next state change) or until the target answers
+// NotMember (its replica table dropped). Until then its outbox grows
+// while the target is unreachable, and when the failing region could not
+// drop the target's CREATING table, it goes on shipping to that table.
 //
 // # Tombstones and resurrection
 //
@@ -162,6 +217,12 @@
 //     measured beyond.
 //   - Creation waits for every writing region to pin its link: a peer down
 //     during Start delays the creation (retried at every step of its job).
+//   - A creation that adopts a replica table of the same group left in its
+//     region (by a failed attempt, or by a replica deletion that gave up
+//     after CreateTimeout: the region was unreachable each time, and when
+//     the new Create was validated) starts from that table's items: an
+//     item deleted since in the other regions, once every link shipped the
+//     deletion, stays there (the copy carries no tombstone).
 //
 // # TTL, streams, versions
 //
@@ -201,4 +262,9 @@
 // holds, for each item, the write of greatest stamp among all the writes
 // made anywhere: the Go tests (helpers_test.go checkLWW) and test/mrec
 // (three deployments, scripts/dev-mrec).
+// mrec-dump serves a peer only a global table (MREC or 2017, not being
+// dropped) that has the caller as a replica, checked in each read
+// transaction; any other table, or none, answers NotMember
+// (TestDumpCallerReplica). TestHarness runs test/mrec against three
+// regions of one test process.
 package mrec

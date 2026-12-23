@@ -40,7 +40,7 @@ func (r Role) String() string {
 type Service struct {
 	cfg    Config
 	peers  *peerClient
-	nonces nonceCache // inter-region nonces already accepted (peer.go)
+	nonces nonceStore // anti-replay record of the inter-region API (nonce.go)
 
 	mu       sync.Mutex
 	cells    map[Role]*cell

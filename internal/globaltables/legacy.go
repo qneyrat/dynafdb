@@ -2,6 +2,7 @@ package globaltables
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strconv"
 
@@ -231,8 +232,10 @@ func (s *Service) createGlobalTable(ctx context.Context, c *cell, in *api.Create
 	}
 	now := s.cfg.Now()
 	st := &State{Group: protocol.NewUUID(), Version: api.GlobalTableVersion2017, GlobalStatus: StatusCreating, Created: now}
-	for _, r := range regions {
-		st.Replicas = append(st.Replicas, newReplica(r, now.UnixMilli(), StatusActive))
+	for i, r := range regions {
+		rep := newReplica(r, now.UnixMilli(), StatusActive)
+		rep.TableID = ms[i].desc.ID
+		st.Replicas = append(st.Replicas, rep)
 	}
 	if err := s.legacyCommit(ctx, c, name, ms[indexOf(regions, s.cfg.Region)].desc.ID, st, ""); err != nil {
 		return nil, err
@@ -390,11 +393,17 @@ func (s *Service) updateGlobalTable(ctx context.Context, c *cell, in *api.Update
 		if err := checkMembers(ms); err != nil {
 			return nil, err
 		}
+		for _, m := range ms {
+			if r := ns.Replica(m.region); r != nil {
+				r.TableID = m.desc.ID
+			}
+		}
 	}
 	// Regions removed: told to leave (their tables stay, regional).
 	for _, r := range st.Regions() {
 		if ns.Replica(r) == nil && s.cfg.Peers[r] != "" {
-			if err := s.peers.call(ctx, r, opPutState, tableGroupRequest{Table: name, Group: st.Group, State: ns}, nil); err != nil {
+			// A region with no table of the group left is out already.
+			if err := s.putState(ctx, r, st.tableID(r), t, ns, false); err != nil && !errors.Is(err, errNoReplica) {
 				return nil, protocol.NewServiceUnavailable(msgPeerDown(r))
 			}
 		}
@@ -607,7 +616,7 @@ func (s *Service) updateGlobalTableSettings(ctx context.Context, c *cell, in *ap
 		if r == s.cfg.Region {
 			_, err = c.cat.UpdateTable(ctx, ut)
 		} else {
-			err = s.peers.call(ctx, r, opUpdateTable, updateTableRequest{Input: ut}, nil)
+			err = s.peers.call(ctx, r, opUpdateTable, updateTableRequest{Input: ut, ID: d.ID}, nil)
 			var pe *peerError
 			if asPeerError(err, &pe) && pe.Code != "" {
 				err = &protocol.Error{Type: protocol.NSDynamoDB + pe.Code, Message: pe.Message, Status: 400}
@@ -702,7 +711,7 @@ func (s *Service) stepLegacy(ctx context.Context, c *cell, tr fdb.Transaction, p
 		if r == s.cfg.Region {
 			continue
 		}
-		if err := s.peers.call(ctx, r, opPutState, tableGroupRequest{Table: t.Name, Group: st.Group, State: st, Join: true}, nil); err != nil {
+		if err := s.putState(ctx, r, st.tableID(r), t, st, true); err != nil {
 			s.cfg.Logger.Warn("globaltables: 2017 group, region unreachable", "table", t.Name, "region", r, "err", err)
 			return false, nil
 		}
@@ -714,6 +723,6 @@ func (s *Service) stepLegacy(ctx context.Context, c *cell, tr fdb.Transaction, p
 	if err := c.cat.Save(tr, t); err != nil {
 		return false, err
 	}
-	s.pushState(ctx, t.Name, st, true)
+	s.pushState(ctx, t, st, true)
 	return true, nil
 }

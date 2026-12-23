@@ -114,42 +114,52 @@ func New(ctx context.Context, eng *engine.Engine, bk *backup.Service, cfg Config
 // Config returns the effective configuration.
 func (s *Service) Config() Config { return s.cfg }
 
-// Register adds the job handlers to reg.
+// Register adds the job handlers to reg. Every kind has an OnFail hook:
+// when the job framework gives up on a job (a task failed maxFailures
+// times in a row: a handler error, an FDB error, a spent retry budget, a
+// commit-time error), the export or import ends FAILED in the transaction
+// that fails the job, so that nothing stays IN_PROGRESS with a pinned cut
+// or a CREATING table. A materialization job that fails (package backup)
+// enqueues KindFail (backup.Next.Fail), which does the same.
 func (s *Service) Register(reg *jobs.Registry) {
-	reg.Register(KindJoin, jobs.Handler{Step: s.joinStep})
-	reg.Register(KindFiles, jobs.Handler{Step: s.lastChance(s.filesStep, s.endExport), OnComplete: s.filesDone, MaxFailures: maxFailures})
-	reg.Register(KindFinish, jobs.Handler{Step: s.lastChance(s.finishStep, s.endExport), MaxFailures: maxFailures})
-	reg.Register(KindList, jobs.Handler{Step: s.lastChance(s.listStep, s.endImport), OnComplete: s.listDone, MaxFailures: maxFailures})
-	reg.Register(KindLoad, jobs.Handler{Step: s.lastChance(s.loadStep, s.endImport), OnComplete: s.loadDone, MaxFailures: maxFailures})
+	reg.Register(KindJoin, jobs.Handler{Step: s.joinStep, OnFail: s.onFail(s.endExport)})
+	reg.Register(KindFiles, jobs.Handler{Step: s.filesStep, OnComplete: s.filesDone, OnFail: s.onFail(s.endExport), MaxFailures: maxFailures})
+	reg.Register(KindFinish, jobs.Handler{Step: s.finishStep, OnFail: s.onFail(s.endExport), MaxFailures: maxFailures})
+	reg.Register(KindFail, jobs.Handler{Step: s.failStep, OnFail: s.onFail(s.endExport), MaxFailures: maxFailures})
+	reg.Register(KindList, jobs.Handler{Step: s.listStep, OnComplete: s.listDone, OnFail: s.onFail(s.endImport), MaxFailures: maxFailures})
+	reg.Register(KindLoad, jobs.Handler{Step: s.loadStep, OnComplete: s.loadDone, OnFail: s.onFail(s.endImport), MaxFailures: maxFailures})
 }
 
-// maxFailures is the number of failed steps of a task (S3 unreachable,
-// transient errors) after which the job framework fails the job.
+// maxFailures is the number of failed steps of a task in a row (S3
+// unreachable, transient errors) after which the job framework fails the
+// job.
 const maxFailures = 20
 
-type stepFunc = func(ctx context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error)
-
-// lastChance wraps a step: when it fails (not an FDB error, which the
-// transaction loop retries) on the task's last allowed attempt, end
-// finishes the export or import FAILED in the same transaction instead,
-// so that nothing stays IN_PROGRESS with a pinned cut or a CREATING
-// table once the job framework gives up.
-func (s *Service) lastChance(step stepFunc, end func(tr fdb.Transaction, id string, cause error) error) stepFunc {
-	return func(ctx context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
-		st, err := step(ctx, tr, task)
-		var fe fdb.Error
-		if err == nil || errors.As(err, &fe) || task.Failures < maxFailures-1 {
-			return st, err
+// onFail is the OnFail hook of a job kind: end finishes the export or
+// import of the job FAILED with the job's last error (nothing when it
+// already ended).
+func (s *Service) onFail(end func(tr fdb.Transaction, id string, cause error) error) func(context.Context, fdb.Transaction, *jobs.Job, error) error {
+	return func(_ context.Context, tr fdb.Transaction, j *jobs.Job, cause error) error {
+		p, err := decodeParams(j)
+		if err != nil {
+			return err
 		}
-		p, perr := decodeParams(task.Job)
-		if perr != nil {
-			return st, err
-		}
-		if eerr := end(tr, p.ID, err); eerr != nil {
-			return jobs.Step{}, eerr
-		}
-		return jobs.Step{Done: true}, nil
+		return end(tr, p.ID, cause)
 	}
+}
+
+// errMaterialize is the cause of an export whose materialization job (the
+// base copy or the journal replay of its cut, package backup) failed; its
+// error is that job's (dynafdbctl jobs list).
+var errMaterialize = errors.New("export: the job materializing the table state failed")
+
+// failStep ends the export of a failed materialization (KindFail).
+func (s *Service) failStep(_ context.Context, tr fdb.Transaction, task *jobs.Task) (jobs.Step, error) {
+	p, err := decodeParams(task.Job)
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	return jobs.Step{Done: true}, s.endExport(tr, p.ID, errMaterialize)
 }
 
 // failureCode names the cause of a failed export or import: "S3" + the S3
@@ -173,6 +183,9 @@ const (
 	// KindFinish writes the manifests and completes an export (params:
 	// jobParams).
 	KindFinish = "export.finish"
+	// KindFail ends an export FAILED after a job materializing its cut
+	// failed (params: jobParams).
+	KindFail = "export.fail"
 	// KindList lists the source objects of an import (params: jobParams).
 	KindList = "import.list"
 	// KindLoad imports the source objects, one task per object (params:

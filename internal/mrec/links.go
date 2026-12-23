@@ -40,8 +40,16 @@ type link struct {
 	Synced bool `json:"synced,omitempty"`
 	// Pinned: created on a peer's request (opLink) before the target is a
 	// replica in this region's state.
-	Pinned  bool  `json:"pinned,omitempty"`
-	Created int64 `json:"created"`
+	Pinned bool `json:"pinned,omitempty"`
+	// FailedSince, on a pinned link, is the Since of the target's
+	// CREATION_FAILED replica in this region's state when the pin was
+	// asked (0: none): the pin is then for a later attempt (this region
+	// missed the state without that replica) and the supervisor keeps it.
+	// Any other link to a CREATION_FAILED replica is dropped (ship.go,
+	// linkStale). Absent from links written before it: such a pin goes
+	// with its failed replica.
+	FailedSince int64 `json:"failedSince,omitempty"`
+	Created     int64 `json:"created"`
 	// Since is the Since of the target's replica (State) when Start made
 	// the link: a replica created again (another Since) needs a new
 	// backfill even if a link to its region is left from before.
@@ -314,7 +322,7 @@ func (r *Replicator) Start(ctx context.Context, spec globaltables.ReplicaSpec) e
 			// again): this replica needs its own backfill. Its cursors stay
 			// (everything before them is in the table the backfill reads),
 			// or go back to the slowest link's.
-			l.Phase, l.Pinned, l.Scan, l.Synced, l.Since, l.Group, l.Drain = phaseStart, false, nil, false, since, spec.Group, nil
+			l.Phase, l.Pinned, l.FailedSince, l.Scan, l.Synced, l.Since, l.Group, l.Drain = phaseStart, false, 0, nil, false, since, spec.Group, nil
 			if err := repinLink(tr, t, l); err != nil {
 				return res{}, err
 			}
@@ -372,14 +380,22 @@ func (r *Replicator) serveLink(ctx context.Context, caller string, body []byte) 
 		if err != nil {
 			return struct{}{}, err
 		}
+		// A pin asked while this region's state still has the target
+		// CREATION_FAILED is for a later attempt: the creating region
+		// deleted that replica (a Create is refused while it is there), and
+		// the state without it has not reached this region yet.
+		var failed int64
+		if rp := globaltables.Get(t).Replica(req.Target); rp != nil && rp.Status == globaltables.StatusCreationFailed {
+			failed = rp.Since
+		}
 		if l != nil {
 			// A link left from an earlier replica of that region: its
 			// cursors may be ahead of what the creating region has received
 			// from here; bring them back to the slowest link's.
-			l.Pinned, l.Group = true, req.Group
+			l.Pinned, l.Group, l.FailedSince = true, req.Group, failed
 			return struct{}{}, repinLink(tr, t, l)
 		}
-		return struct{}{}, createLink(tr, t, &link{Target: req.Target, Group: req.Group, Phase: phaseLive, Pinned: true, Created: r.now().UnixMilli()})
+		return struct{}{}, createLink(tr, t, &link{Target: req.Target, Group: req.Group, Phase: phaseLive, Pinned: true, FailedSince: failed, Created: r.now().UnixMilli()})
 	})
 	if err != nil {
 		return nil, err

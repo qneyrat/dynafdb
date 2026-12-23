@@ -348,6 +348,7 @@ func (s *Service) startExport(ctx context.Context, e *Export, token, hash string
 			return out, nil
 		}
 		params, _ := json.Marshal(jobParams{ID: e.ID})
+		fail := &backup.Next{Kind: KindFail, Params: params}
 		if e.Type == typeFull {
 			if err := s.bk.PinTx(tr, cut, e.Pin); err != nil {
 				return nil, err
@@ -356,14 +357,14 @@ func (s *Service) startExport(ctx context.Context, e *Export, token, hash string
 			if err != nil {
 				return nil, err
 			}
-			if err := s.bk.MaterializeTx(tr, cut, e.Image, backup.Next{Kind: KindFiles, Params: params, Ranges: rs}); err != nil {
+			if err := s.bk.MaterializeTx(tr, cut, e.Image, backup.Next{Kind: KindFiles, Params: params, Ranges: rs, Fail: fail}); err != nil {
 				return nil, err
 			}
 		} else {
 			if err := s.bk.PinTx(tr, fromCut, e.Pin); err != nil {
 				return nil, err
 			}
-			join := backup.Next{Kind: KindJoin, Params: params}
+			join := backup.Next{Kind: KindJoin, Params: params, Fail: fail}
 			if err := s.bk.MaterializeTx(tr, fromCut, e.OldImage, join); err != nil {
 				return nil, err
 			}
@@ -620,7 +621,7 @@ func (s *Service) finishStep(ctx context.Context, tr fdb.Transaction, task *jobs
 
 // failExport ends an export FAILED after a permanent S3 error (missing
 // bucket, refused access); other errors fail the step, which the job
-// framework retries (lastChance ends the export after the last one).
+// framework retries (the OnFail hook ends the export after the last one).
 func (s *Service) failExport(tr fdb.Transaction, e *Export, cause error) (jobs.Step, error) {
 	var oe *ObjectError
 	if errors.As(cause, &oe) && !oe.Permanent() {
@@ -638,7 +639,8 @@ func (s *Service) markExportFailed(tr fdb.Transaction, e *Export, cause error) e
 	return putJSON(tr, s.key("e", e.ID), e)
 }
 
-// endExport ends an export FAILED (lastChance).
+// endExport ends an export FAILED (OnFail hooks, KindFail): its cut
+// unpinned, its images dropped.
 func (s *Service) endExport(tr fdb.Transaction, id string, cause error) error {
 	e, err := getJSON[Export](tr, s.key("e", id))
 	if err != nil || e == nil || e.Status != statusInProgress {

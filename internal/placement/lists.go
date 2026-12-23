@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/export"
@@ -22,10 +23,12 @@ import (
 // it. ListStreams needs one change for that (streams.WithStartElsewhere).
 
 // fanout sends req to every cell at once; ctxs, when set, gives each cell
-// its context.
+// its context. A cell whose handler panicked (dispatchShare) makes the
+// answer InternalServerError.
 func (r *Router) fanout(ctx context.Context, req *protocol.Request, ctxs []context.Context) ([][]byte, error) {
 	outs := make([]any, len(r.cells))
 	errs := make([]error, len(r.cells))
+	var panicked atomic.Bool
 	var wg sync.WaitGroup
 	for i, c := range r.cells {
 		cctx := ctx
@@ -35,10 +38,13 @@ func (r *Router) fanout(ctx context.Context, req *protocol.Request, ctxs []conte
 		wg.Add(1)
 		go func(i int, c *cellRef, ctx context.Context) {
 			defer wg.Done()
-			outs[i], errs[i] = c.srv.Dispatch(ctx, req)
+			outs[i], errs[i] = r.dispatchShare(ctx, c, req, &panicked)
 		}(i, c, cctx)
 	}
 	wg.Wait()
+	if panicked.Load() {
+		return nil, protocol.NewInternalServerError("")
+	}
 	bodies := make([][]byte, len(r.cells))
 	for i := range r.cells {
 		if errs[i] != nil {
