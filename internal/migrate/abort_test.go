@@ -170,9 +170,12 @@ func TestCrashResume(t *testing.T) {
 	}
 	l := newLoad(e.url, tb, 3)
 	l.start()
-	// The first supervisor stops right after the fence (requests wait).
-	stop.arm(tb, migrate.PointFenced, nil)
+	// The first supervisor stops right after the fence (requests wait)
+	// and stays there until it dies: a hook that only returned errStop
+	// would let its next tick (Poll later) drive the move on, drain and
+	// publish before cancel.
 	rctx, cancel := context.WithCancel(ctx)
+	stop.arm(tb, migrate.PointFenced, func(*migrate.Record) { <-rctx.Done() })
 	done := make(chan struct{})
 	go func() { defer close(done); _ = e.m.Run(rctx) }()
 	if _, err := e.m.Request(ctx, tb, "b"); err != nil {

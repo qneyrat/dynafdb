@@ -43,10 +43,32 @@
 // with a higher epoch) cannot commit anything (TestZombieCannotCommit).
 // Step may run again on FDB retries: it must have no effect outside tr.
 //
-// A step returning an error (not an FDB error) counts a failure on the task
-// and releases the lease; after Handler.MaxFailures (default 5) the job is
-// FAILED and its tasks are no longer taken. A worker stopping (context
-// cancelled) is not a failure: its lease simply expires.
+// Retryable FDB errors (conflicts, too old, ...) are retried within the
+// step's transaction loop. A step that still fails counts a failure on
+// the task and releases the lease: the handler returned an error, the
+// transaction hit an FDB error that is not retried (transaction_too_large,
+// ...), or the loop spent its retry budget (*fdbx.RetryError: the step
+// kept conflicting or timing out). After Handler.MaxFailures (default 5)
+// failures of a task in a row the job is FAILED and its tasks are no
+// longer taken (TestFailingJob, TestFDBErrorsFailJob); Queue.Retry puts
+// it back. A committed step resets the count (Task.Failures): a long task
+// on a contended table is not failed by unrelated spent budgets spread
+// over hours, only by a step that keeps failing (TestFailuresConsecutive).
+// A step whose budget ran out after a commit_unknown_result may have
+// committed and still count one failure; the next step resumes from what
+// did commit, and resets the count. A worker stopping (context cancelled) is not a
+// failure: its lease simply expires; nor is ErrLeaseLost.
+//
+// Handler.OnFail, optional, runs in the transaction that makes the job
+// FAILED, with the last failure's error, to end what the job was building
+// (package export ends the export or import FAILED). If that transaction
+// spends its retry budget, nothing is recorded: the step fails again and
+// the hook runs again. If it fails otherwise (the hook's error, an FDB
+// error not retried, at commit too), the job is made FAILED without the
+// hook in a second one, its Error saying so: a hook that keeps failing
+// does not keep the job alive (TestOnFail). The hook does not run
+// for Queue.Abort or Queue.Delete, nor when a worker of an older version,
+// without hooks, fails the job.
 //
 // # Leases
 //
@@ -60,7 +82,9 @@
 // # Layout
 //
 // In the cell's "jobs" directory: ('j', id) job, ('t', id, i) task,
-// ('q', id, i) pending marker (what runners scan), ('l', id, i) lease.
+// ('q', id, i) pending marker (what runners scan), ('l', id, i) lease,
+// ('s', kind) next date of a schedule, ('sl', kind) last job of a Single
+// schedule.
 // Job IDs start with the creation time in hexadecimal nanoseconds, so
 // older jobs are taken first. Finished jobs stay (status DONE, FAILED or
 // ABORTED) until Queue.Delete or the 24 h prune; dynafdbctl jobs list
@@ -89,9 +113,16 @@
 // end; it idles Poll (default 1 s) when nothing was started. RunOnce runs
 // what it can take, sequentially, once (tests, tools).
 //
+// Registry.Schedule makes the runners enqueue a job of a kind every
+// period, once per cell (the next date is kept at ('s', kind)). A Single
+// schedule enqueues none while its last job (kept at ('sl', kind)) is
+// still PENDING, and enqueues the next as soon as that one is finished or
+// deleted, if its date has come (TestScheduleSingle); runners of an
+// earlier version ignore Single and enqueue every period.
+//
 // Runner.Observer, optional, receives a StepEvent after every step (job
 // kind, duration of the step's transaction loop, whether the task
-// finished, the error: the handler's, ErrLeaseLost, an FDB error or the
-// context's); Runner.Active is the number of tasks running. Package obs
+// finished, the error: ErrLeaseLost, the context's, or a failure counted
+// on the task); Runner.Active is the number of tasks running. Package obs
 // turns them into metrics.
 package jobs

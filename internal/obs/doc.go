@@ -13,7 +13,7 @@
 //	o.WatchRunner(runner)         // worker role: job steps
 //	p := o.WatchCell(obs.CellConfig{DB: db, Catalog: cat, Queue: queue})
 //	go p.Run(ctx)                 // FDB status json, jobs, TTL and stream backlogs
-//	http.ListenAndServe(":9100", o.Handler(&obs.Readiness{DB: db.FDB, Catalog: cat}))
+//	http.ListenAndServe("127.0.0.1:9100", o.Handler(&obs.Readiness{DB: db.FDB, Catalog: cat}))
 //
 // Every Obs has its own registry (never the global one: tests build many
 // servers in one process), with the Go runtime, process and build info
@@ -93,9 +93,11 @@
 // Handler serves /metrics, /healthz (process alive), /readyz (Readiness:
 // FDB reachable and the catalog readable, one plain transaction with a
 // 2 s timeout, result reused for 1 s; 503 with the reason otherwise, and
-// while draining at shutdown) and /debug/pprof/. The check does not go
-// through fdbx loops: no retry budget, no statistics, no span.
-// dynafdb_ready runs the same check on scrape. With FDB unreachable the
+// while draining at shutdown) and /debug/pprof/ (without cmdline: the
+// command line may carry secret flags; the listener is unauthenticated, so
+// cmd/dynafdb binds it to 127.0.0.1 unless -admin-listen says otherwise).
+// The check does not go through fdbx loops: no retry budget, no
+// statistics, no span. dynafdb_ready runs the same check on scrape. With FDB unreachable the
 // status document still comes back after about 2 s with its client
 // section only (fdbstatus.Summary.Partial): dynafdb_fdb_database_available
 // is then 0 and the cluster series are absent.

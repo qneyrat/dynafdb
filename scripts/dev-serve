@@ -11,7 +11,14 @@
 #   scripts/dev-serve 8000 -auth sigv4 -cell mycell
 # Throttling is off (-throttle=off) so that answers stay comparable with
 # DynamoDB Local, which never throttles; pass -throttle=on to test it.
-# Logs: /tmp/dynafdb-<port>.log inside the container.
+# Logs: /tmp/dynafdb-<port>.log inside the container. The admin listener
+# (/metrics, /readyz, pprof) stays on the container's loopback (127.0.0.1:9100)
+# unless overridden, e.g. -admin-listen 0.0.0.0:9130 to reach it from the host.
+# The caller's DYNAFDB_* environment variables (secrets such as
+# DYNAFDB_S3_ACCESS_KEY, DYNAFDB_S3_SECRET_KEY, DYNAFDB_REGION_SECRET) are
+# passed to the server by name (container exec -e NAME), so their values stay
+# off every command line, e.g.
+#   DYNAFDB_S3_SECRET_KEY=... scripts/dev-serve 8130 -s3-access-key KEY ...
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 c=dynafdb-dev
@@ -38,7 +45,13 @@ esac
 
 stop
 (cd "$root" && scripts/dgo build -o "$bin" ./cmd/dynafdb)
-container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none -throttle=off $* >$log 2>&1" >/dev/null
+envs=
+for n in $(env | sed -n 's/^\(DYNAFDB_[A-Za-z0-9_]*\)=.*/\1/p'); do
+  # a variable, not a line of a multi-line value
+  if printenv "$n" >/dev/null; then envs="$envs -e $n"; fi
+done
+# shellcheck disable=SC2086 # $envs: -e NAME pairs, names only
+container exec -d $envs "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none -throttle=off $* >$log 2>&1" >/dev/null
 ip=$(container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}')
 url=http://$ip:$port
 [ "$port" = 8000 ] && url=http://localhost:8000

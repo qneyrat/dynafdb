@@ -225,7 +225,7 @@ func (r *Replicator) applyChunk(ctx context.Context, caller string, req applyReq
 					continue
 				}
 			}
-			stamps[string(d.suffix)] = d.stamp
+			stamps[string(versionKey(t, d.suffix))] = d.stamp
 			tx.Origin.Service = d.stamp.Service
 			var res *engine.WriteResult
 			switch {

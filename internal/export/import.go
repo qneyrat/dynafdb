@@ -837,7 +837,7 @@ func (s *Service) failImport(tr fdb.Transaction, im *Import, code, msg string) (
 	return jobs.Step{Done: true}, putJSON(tr, s.key("i", im.ID), im)
 }
 
-// endImport ends an import FAILED (lastChance): the table becomes ACTIVE
+// endImport ends an import FAILED (OnFail hooks): the table becomes ACTIVE
 // with the rows imported so far.
 func (s *Service) endImport(tr fdb.Transaction, id string, cause error) error {
 	im, err := getJSON[Import](tr, s.key("i", id))

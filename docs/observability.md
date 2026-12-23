@@ -6,14 +6,14 @@ Métriques Prometheus, état FoundationDB, traces OTLP et logs de dynafdb, avec 
 
 ## Ce que chaque processus expose
 
-Port d'admin `-admin-listen` (`:9100` par défaut, vide pour le couper) :
+Port d'admin `-admin-listen` (`127.0.0.1:9100` par défaut : sans authentification, il n'écoute qu'en local ; `:9100` pour toutes les interfaces, comme le fait le chart Helm ; vide pour le couper) :
 
 | Chemin | Réponse |
 |---|---|
 | `/metrics` | exposition Prometheus (registre propre au processus) |
 | `/healthz` | 200 tant que le processus tourne (liveness) |
 | `/readyz` | 200 si FDB répond et le catalogue se lit (une transaction, 2 s max, résultat gardé 1 s) ; 503 avec la raison sinon, et pendant l'arrêt (`draining`) |
-| `/debug/pprof/` | profils Go (`go tool pprof http://pod:9100/debug/pprof/profile`) |
+| `/debug/pprof/` | profils Go (`go tool pprof http://pod:9100/debug/pprof/profile`, avec `-admin-listen=:9100`) ; sauf `/debug/pprof/cmdline` (404 : la ligne de commande peut porter des secrets) |
 
 Si le port est pris, le serveur logue `admin listener disabled` en erreur et continue à servir l'API.
 
@@ -75,7 +75,7 @@ p99 au-dessus de 500 ms pour une opération d'item. Croiser avec la latence de c
 
 ### DynafdbJobFailed
 
-Un job est `FAILED` (5 échecs d'un pas). `dynafdbctl jobs list`, puis `dynafdbctl jobs show <id>` pour l'erreur de la tâche, et le runbook du type de job dans [ops.md](ops.md) (`jobs retry` une fois la cause corrigée).
+Un job est `FAILED` (5 pas en échec d'affilée sur une tâche, `MaxFailures` du handler : erreur du handler, erreur FDB non réessayée ou budget de retry épuisé). `dynafdbctl jobs list`, puis `dynafdbctl jobs show <id>` pour l'erreur de la tâche, et le runbook du type de job dans [ops.md](ops.md) (`jobs retry` une fois la cause corrigée).
 
 ### DynafdbJobStuck
 

@@ -56,8 +56,9 @@ type StepEvent struct {
 	Task     int
 	Duration time.Duration // the step's transaction loop, retries included
 	Done     bool          // the task finished
-	// Err is the step's error: the handler's (counted as a failure of the
-	// task), ErrLeaseLost, an FDB error, or the context's.
+	// Err is the step's error: ErrLeaseLost or the context's, or else a
+	// failure counted on the task (the handler's error, a non-retryable
+	// FDB error, a *fdbx.RetryError).
 	Err error
 }
 
@@ -361,7 +362,10 @@ func (r *Runner) step(ctx context.Context, id string, idx int, epoch int64) (don
 			return false, err
 		}
 		t.Cursor, t.State, t.Steps = st.Cursor, st.State, t.Steps+1
-		t.Error = ""
+		// A committed step ends a run of failures: MaxFailures counts
+		// the failed steps since the last progress, so a long task is
+		// not failed by unrelated failures spread over its life.
+		t.Failures, t.Error = 0, ""
 		if st.Done {
 			t.Done = true
 			tr.Clear(q.pendingKey(id, idx))
@@ -386,45 +390,92 @@ func (r *Runner) step(ctx context.Context, id string, idx int, epoch int64) (don
 		return st.Done, q.putTask(tr, id, idx, t)
 	})
 	if stepErr != nil {
-		if ctx.Err() == nil { // a worker stopping is not a failure of the task
-			r.recordFailure(ctx, id, idx, epoch, stepErr)
-		}
-		return false, stepErr
+		err = stepErr
+	}
+	if failure(ctx, err) {
+		r.recordFailure(ctx, id, idx, epoch, err)
 	}
 	return done, err
 }
 
+// failure reports whether the final error of a step's transaction loop
+// counts as a failure of the task. Retryable FDB errors were retried
+// inside the loop; what comes out of it is final: the handler's or
+// OnComplete's error, an FDB error the loop does not retry
+// (transaction_too_large, ...), a spent retry budget (*fdbx.RetryError:
+// the step kept conflicting or timing out), a corrupt task. Only a lost
+// lease (another worker holds the task, or the job was aborted) and a
+// worker stopping (its lease simply expires) are not.
+func failure(ctx context.Context, err error) bool {
+	return err != nil && ctx.Err() == nil && !errors.Is(err, ErrLeaseLost)
+}
+
 // recordFailure counts a failed step on the task, releases the lease and
-// fails the job after MaxFailures.
+// fails the job after MaxFailures failures in a row (a committed step
+// resets the count), running Handler.OnFail in that transaction. When the
+// transaction that ran the hook spent its retry budget (*fdbx.RetryError:
+// conflicts, timeouts), nothing is recorded: the step fails again and the
+// hook runs again. When it failed otherwise (the hook's error, an FDB
+// error that is not retried, at commit too), the job is failed without
+// the hook in a second transaction: that error would come back every
+// time.
 func (r *Runner) recordFailure(ctx context.Context, id string, idx int, epoch int64, cause error) {
+	failed, ran, err := r.countFailure(ctx, id, idx, epoch, cause, true)
+	var re *fdbx.RetryError
+	switch {
+	case err == nil || !ran || ctx.Err() != nil:
+	case errors.As(err, &re):
+		r.Logger.Warn("jobs: on-fail hook, retried at the next failure", "job", id, "task", idx, "err", err)
+		return
+	default:
+		r.Logger.Error("jobs: on-fail hook", "job", id, "task", idx, "err", err)
+		failed, _, err = r.countFailure(ctx, id, idx, epoch, fmt.Errorf("%w (on-fail hook: %v)", cause, err), false)
+	}
+	if err != nil {
+		r.Logger.Warn("jobs: record failure", "job", id, "task", idx, "err", err)
+	} else if failed {
+		r.Logger.Warn("jobs: job failed", "job", id, "task", idx, "err", cause)
+	}
+}
+
+// countFailure is one attempt of recordFailure; it reports whether the job
+// became FAILED and whether Handler.OnFail ran (when hook is set) in the
+// transaction's last attempt.
+func (r *Runner) countFailure(ctx context.Context, id string, idx int, epoch int64, cause error, hook bool) (failed, ran bool, err error) {
 	q := r.Queue
-	_, err := fdbx.Run(ctx, q.db, func(tr fdb.Transaction) (struct{}, error) {
+	failed, err = fdbx.Run(ctx, q.db, func(tr fdb.Transaction) (bool, error) {
+		ran = false
 		l, err := readLease(tr, q.leaseKey(id, idx))
 		if err != nil || l == nil || l.Owner != r.Owner || l.Epoch != epoch {
-			return struct{}{}, err
+			return false, err
 		}
 		j, err := q.readJob(tr, id)
-		if err != nil || j == nil {
-			return struct{}{}, err
+		if err != nil || j == nil || j.Status != StatusPending {
+			return false, err
 		}
 		t, err := q.readTask(tr, j, idx)
 		if err != nil || t == nil {
-			return struct{}{}, err
+			return false, err
 		}
 		t.Failures++
 		t.Error = cause.Error()
 		tr.Clear(q.leaseKey(id, idx))
 		h, _ := r.Registry.Lookup(j.Kind)
-		if t.Failures >= h.MaxFailures {
+		failed := t.Failures >= h.MaxFailures
+		if failed {
 			j.Status, j.Error, j.Ended = StatusFailed, fmt.Sprintf("task %d: %s", idx, cause), q.Now().UTC()
 			tr.Clear(q.pendingKey(id, idx))
+			if hook && h.OnFail != nil {
+				ran = true
+				if err := h.OnFail(ctx, tr, j, cause); err != nil {
+					return false, err
+				}
+			}
 			if err := q.putJob(tr, j); err != nil {
-				return struct{}{}, err
+				return false, err
 			}
 		}
-		return struct{}{}, q.putTask(tr, id, idx, t)
+		return failed, q.putTask(tr, id, idx, t)
 	})
-	if err != nil {
-		r.Logger.Warn("jobs: record failure", "job", id, "task", idx, "err", err)
-	}
+	return failed, ran, err
 }

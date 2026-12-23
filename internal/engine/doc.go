@@ -69,7 +69,7 @@
 // WriteOp.Idempotent calls idempotent (an unconditional Put or Delete
 // returning nothing): replayed after commit_unknown_result, such a write
 // can land after another client's write and undo it (decision D20, found
-// by test/linearizability). BatchWriteItem's groups (writeGroup) have one
+// by test/linearizability). BatchWriteItem's groups (runGroup) have one
 // marker each, in the space of the group's first table. The marker is
 // keys.MarkerKey(T, markerID), markerID = MarkerID(now): "t", the Unix
 // milliseconds in 16 hexadecimal digits, "-", a UUID, chosen once per
@@ -84,6 +84,18 @@
 // (UUID IDs of the control plane and TTL, which sort before) a batch per
 // step and clears those whose stored time is older.
 //
+// Marker ages are wall-clock times: the writer's clock (MarkerID, the
+// value's timestamp) against the GC's. A marker is only needed while the
+// loop that wrote it may still retry: the retry budget
+// (fdbx.DefaultRetryBudget, 10 s, -fdb-retry-budget) plus one
+// transaction (5 s). So the GC is safe as long as the clocks of any two
+// processes of the cell differ by less than MarkerTTL minus that, about
+// 9 min 45 s (NTP keeps them within milliseconds); a GC clock further
+// ahead, or a retry budget near 10 min, can clear a marker its loop still
+// reads after commit_unknown_result, and the write may then be applied
+// twice. Markers carry no versionstamp, and the time-ordered IDs are what
+// lets one ClearRange drop the expired ones.
+//
 // # Extension point: mutation hooks
 //
 // A MutationHook (Engine.AddHook, in feature order: the built-in stats
@@ -94,7 +106,9 @@
 //	Tx        the attempt: Tx.Tr (fdb.Transaction), Tx.Origin (operation,
 //	          request ID, principal, Service for TTL deletions), Tx.Now,
 //	          Tx.NextRecordIndex() (the 2-byte versionstamp user version,
-//	          unique across all items of the transaction), Tx.Scratch()
+//	          unique across all items of the transaction: past
+//	          MaxRecords, 65536, Apply fails with ErrTooManyRecords
+//	          instead of wrapping), Tx.Scratch()
 //	Table     the descriptor read in this transaction (indexes, stream, TTL)
 //	Kind      WritePut, WriteUpdate or WriteDelete
 //	Key       primary key
@@ -108,8 +122,10 @@
 // a different ConsumedCapacity): compare them before emitting a stream
 // record.
 // A hook may also implement ItemValidator to reject the new item before
-// any read (PutItem) or right after the update is applied (UpdateItem):
-// secondary index key types and sizes (types.MsgIndexKey*), and
+// any read (PutItem, then again in Check against the descriptor read in
+// the transaction when it changed since, e.g. a GSI created meanwhile)
+// or right after the update is applied (UpdateItem): secondary index key
+// types and sizes (types.MsgIndexKey*), and
 // Prefetcher to start reads of its own in parallel with Check's read of
 // the item (prefetch.go; package mrec: the replication stamp), and
 // LargeWriteHook to lighten a write that failed with transaction_too_large
@@ -198,24 +214,37 @@
 // BatchWriteItem validates every request (PreparePut, PrepareDelete,
 // duplicates) before writing, then applies them with Check and Apply in
 // transactions of at most 2 MB of items (hooks add stream images and index
-// entries); a transaction too large is split in two. A transaction that
-// fails while another committed leaves its requests in UnprocessedItems;
-// when none committed the error is returned, except contention (a spent
-// fdbx retry budget, conflicts, timeouts, a read version too old): those
-// requests are unprocessed too, never a 500. Each group has its marker
-// (decision D20): when a group's loop fails with anything but a client
-// error or plain contention (a spent budget whose attempts all conflicted,
-// fdbx.RetryError.MaybeCommitted false), BatchWriteItem settles the marker
-// (groupCommitted). If it is there, the group committed before the loop
-// gave up (commit_unknown_result or transaction_timed_out, then a spent
-// retry budget): it counts as processed, with the stored capacity, and
-// never goes to UnprocessedItems, whose resend by the client would undo
-// the writes made since. If it is absent, groupCommitted writes it with an
-// "abandoned" payload in a transaction that reads it first: an attempt
-// still committing holds a read conflict on that key, so it can no longer
-// land after the group was answered unprocessed
-// (TestGroupCommittedFencesLateCommit). If the marker cannot be settled,
-// the request fails with the group's error.
+// entries); a transaction too large is split in two. Each transaction has
+// its idempotency marker (decision D20, above). UnprocessedItems only ever
+// holds requests known not to be applied: a transaction that failed after
+// reaching its commit (commit_unknown_result or a timeout while
+// committing, then a spent retry budget) is first settled (runGroup,
+// settleGroup: one transaction reads its marker, and when it is absent
+// writes the marker key so that no attempt still in flight can commit; a
+// read-only check would let such a commit land after it,
+// TestGroupCommittedFencesLateCommit); a spent budget
+// whose fdbx.RetryError says no attempt may have committed (only
+// conflicts) needs no settling. Found committed, it counts as processed
+// (its stored ConsumedCapacity) and never goes to UnprocessedItems, whose
+// resend by the client would undo the writes made since; not settled
+// (that transaction failed too, within what is left of the request's
+// retry budget, at least one attempt), the request fails with an error
+// wrapping the settling transaction's (a spent budget: 503, else 500), as
+// a single-item write would. A transaction known not to have committed
+// that fails while another committed leaves its requests in
+// UnprocessedItems; when none committed the error is returned, except
+// contention (a spent fdbx retry budget, conflicts, timeouts, a read
+// version too old): those requests are unprocessed too, never a 500. A
+// client error of a group once another transaction committed (the table
+// went away at a move's fence or DeleteTable; a Put refused by Check
+// because a GSI created since PreparePut gives one of its attributes
+// another key type, ItemValidator) leaves the failed transaction's
+// requests and those not run yet in UnprocessedItems rather than
+// answering the error: it would say nothing was written, and on
+// ResourceNotFoundException the cells router replays the whole request in
+// the table's new cell (the committed puts would land again over writes
+// made since). Resent, the refused requests get the error, with nothing
+// committed before them (TestBatchWriteClientErrorAfterCommit).
 //
 // Throttling (admit.go): when the context carries a capacity.Gate (the
 // server's throttling), both batch operations ask it, after validation and

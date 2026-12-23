@@ -32,6 +32,23 @@ func replicating(t *catalog.Table) (*globaltables.State, bool) {
 	return st, true
 }
 
+// shipping reports whether some replica of st other than region's own can
+// still receive versions: not CREATION_FAILED (DELETING ones included,
+// until they leave the state). A replicated table whose other replicas all
+// failed their creation keeps stamping its writes, but appends nothing to
+// its outbox: no link would ever ship or trim those entries (ship.go,
+// clearOutbox). A new Create commits a CREATING replica to the descriptor,
+// which every write reads with a conflict, so appending resumes for every
+// write committed after it.
+func shipping(st *globaltables.State, region string) bool {
+	for _, rp := range st.Replicas {
+		if rp.Region != region && rp.Status != globaltables.StatusCreationFailed {
+			return true
+		}
+	}
+	return false
+}
+
 // stateCache keeps the decoded state of the descriptors seen last (by
 // their raw JSON: a descriptor is decoded once, not at every write).
 var stateCache struct {
@@ -54,7 +71,7 @@ func decodedState(raw []byte, t *catalog.Table) *globaltables.State {
 }
 
 // stampsKey is the Tx.Scratch key of the stamps an apply hands to the
-// hook (item suffix -> stamp).
+// hook (version key -> stamp: the table and the item, as for Prefetch).
 type stampsKey struct{}
 
 func scratchStamps(tx *engine.Tx) map[string]Stamp {
@@ -108,16 +125,19 @@ type hook struct{ r *Replicator }
 func (h hook) Name() string { return "mrec" }
 
 // OnMutation stamps every write of a replicated table, in its
-// transaction:
+// transaction (every write the engine reports: a DeleteItem of an item
+// absent here, tombstone or not, calls no hook, so it gets no stamp and
+// is not replicated: doc.go):
 //
 //   - a local write gets max(Clock.Now, stored stamp + 1) and the local
 //     region: it is newer than every version this region holds for the
 //     item, whatever the process and its clock, so a local overwrite
 //     always wins against what it overwrote, and the region never gives
 //     one item the same HLC twice. The key goes into the outbox (shard of
-//     its partition hash, versionstamped key): the shipper sends the
-//     current version later. A 2017 table's TTL deletions stay local
-//     (developer guide: not replicated in 2017.11.29).
+//     its partition hash, versionstamped key), unless every other replica
+//     is CREATION_FAILED (shipping): the shipper sends the current version
+//     later. A 2017 table's TTL deletions stay local (developer guide: not
+//     replicated in 2017.11.29).
 //   - a replicated write (OriginOp) keeps the stamp of the version it
 //     applies and goes into no outbox.
 //
@@ -135,7 +155,7 @@ func (h hook) OnMutation(ctx context.Context, m *engine.Mutation) error {
 	}
 	vk := versionKey(t, suffix)
 	if m.Tx.Origin.Op == OriginOp {
-		if s, ok := scratchStamps(m.Tx)[string(suffix)]; ok {
+		if s, ok := scratchStamps(m.Tx)[string(vk)]; ok {
 			s.Deleted = m.New == nil
 			writeStamp(tr, t, suffix, s, h.r.now().UnixMilli())
 			return nil
@@ -167,9 +187,11 @@ func (h hook) OnMutation(ctx context.Context, m *engine.Mutation) error {
 	}
 	n, _ := m.Tx.Scratch()[counterKey{}].(uint16)
 	m.Tx.Scratch()[counterKey{}] = n + 1
-	sh := shardOf(suffix)
-	tr.SetVersionstampedKey(fdb.Key(journalKey(t, sh, n)), journalValue(wall, suffix))
-	tr.Add(tickKey(t, sh), one)
+	if shipping(st, h.r.region()) {
+		sh := shardOf(suffix)
+		tr.SetVersionstampedKey(fdb.Key(journalKey(t, sh, n)), journalValue(wall, suffix))
+		tr.Add(tickKey(t, sh), one)
+	}
 	if h.r.cfg.Audit {
 		writeAudit(tr, t, n, s, suffix, m.New)
 	}

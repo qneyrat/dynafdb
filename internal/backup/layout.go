@@ -21,10 +21,12 @@ import (
 //	('e', captureID) -> vs                  capture end: versionstamp of the commit that ended the copy
 //	('p', tableID)                          point-in-time recovery state (PITR, JSON)
 //	('pe', tableID) -> vs                   versionstamp of the commit that finished the PITR base copy
+//	('pl', tableID, pin) -> ms              lease of a MaterializeAt pin ("read-..."): Unix ms after which maintenance removes it
 //	('l', tableID, shard, vs, chunk)        journal record (chunked), vs = commit versionstamp
 //	('i', imageID) + raw                    image: an item space laid out like a table's (keys.ItemKey after the image prefix)
 //	('n', imageID, 'c'|'b')                 image item count and bytes (atomic adds)
 //	('r', targetTableID)                    restore in progress (restoreState, JSON): its job, for the failure path
+//	('m')                                   the maintenance job running a pass (its ID)
 //
 // Nothing lives in the table's own key space: DeleteTable (one ClearRange
 // of the table prefix) leaves backups, the journal and PITR state alone.
@@ -51,6 +53,11 @@ func (l layout) pitrKey(tableID string) fdb.Key  { return l.sub.Pack(tuple.Tuple
 func (l layout) baseEndKey(tableID string) fdb.Key {
 	return l.sub.Pack(tuple.Tuple{"pe", tableID})
 }
+func (l layout) maintainKey() fdb.Key { return l.sub.Pack(tuple.Tuple{"m"}) }
+func (l layout) pinLeaseKey(tableID, pin string) fdb.Key {
+	return l.sub.Pack(tuple.Tuple{"pl", tableID, pin})
+}
+func (l layout) pinLeases(tableID string) subspace.Subspace { return l.sub.Sub("pl", tableID) }
 func (l layout) logShard(tableID string, shard int) subspace.Subspace {
 	return l.sub.Sub("l", tableID, int64(shard))
 }

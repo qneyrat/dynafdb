@@ -74,9 +74,22 @@ type Handler struct {
 	// OnComplete, optional, runs in the transaction that finishes the last
 	// task of the job.
 	OnComplete func(ctx context.Context, tr fdb.Transaction, j *Job) error
-	// MaxFailures is the number of failed steps after which the job fails
-	// (default 5).
+	// MaxFailures is the number of failed steps of a task in a row (no
+	// committed step in between) after which the job fails (default 5).
 	MaxFailures int
+	// OnFail, optional, runs in the transaction that makes the job FAILED
+	// (a task's MaxFailures-th failure in a row), with the error of that
+	// last failure: the handler's, an FDB error, a *fdbx.RetryError. It
+	// ends what the job was building (an export FAILED, a pin released).
+	// When that transaction spends its retry budget (*fdbx.RetryError),
+	// nothing is recorded and the hook runs again at the step's next
+	// failure. When it fails otherwise (the hook's error, an FDB error not
+	// retried), the job is made FAILED without the hook in a second
+	// transaction, its Error telling why: an error that comes back every
+	// time must not keep the job alive.
+	// It does not run for Queue.Abort, Queue.Delete, or a job failed by a
+	// worker without the hook (an older version).
+	OnFail func(ctx context.Context, tr fdb.Transaction, j *Job, cause error) error
 }
 
 // Registry maps job kinds to handlers.
@@ -96,6 +109,13 @@ type Schedule struct {
 	Params func() any
 	// Ranges returns the task ranges (nil: one task).
 	Ranges func() [][2][]byte
+	// Single enqueues no job while the schedule's last one is not finished
+	// (still PENDING: running, or retrying a failing step): the job is
+	// enqueued when it is due and the previous one is DONE, FAILED,
+	// ABORTED or deleted. A skipped date is not moved: the next job starts
+	// as soon as the previous one ends. The last job's ID is kept at
+	// ('sl', Kind); runners of a version without Single enqueue as before.
+	Single bool
 }
 
 // Schedule registers a periodic job; its kind needs a handler too.
@@ -104,6 +124,9 @@ func (r *Registry) Schedule(s Schedule) {
 	defer r.mu.Unlock()
 	r.schedules = append(r.schedules, s)
 }
+
+// Schedules returns the registered schedules.
+func (r *Registry) Schedules() []Schedule { return r.scheduleList() }
 
 func (r *Registry) scheduleList() []Schedule {
 	r.mu.RLock()
@@ -141,6 +164,8 @@ func (r *Registry) Lookup(kind string) (Handler, bool) {
 //	('t', id, i)     task i: range and progress (JSON)
 //	('q', id, i)     pending task index, cleared when the task is done
 //	('l', id, i)     lease of task i: owner, epoch, expiry (JSON)
+//	('s', kind)      next date of a schedule (Unix ms, little-endian)
+//	('sl', kind)     last job of a Single schedule (its ID)
 type Queue struct {
 	db  *fdbx.DB
 	dir subspace.Subspace
@@ -165,6 +190,7 @@ func (q *Queue) pendingKey(id string, i int) fdb.Key {
 	return q.dir.Pack(tuple.Tuple{"q", id, int64(i)})
 }
 func (q *Queue) scheduleKey(kind string) fdb.Key   { return q.dir.Pack(tuple.Tuple{"s", kind}) }
+func (q *Queue) scheduleLast(kind string) fdb.Key  { return q.dir.Pack(tuple.Tuple{"sl", kind}) }
 func (q *Queue) leaseKey(id string, i int) fdb.Key { return q.dir.Pack(tuple.Tuple{"l", id, int64(i)}) }
 
 // newID returns a time-ordered job ID (older jobs are picked first).
@@ -320,8 +346,9 @@ func (q *Queue) Prune(ctx context.Context, cutoff time.Time) (int, error) {
 	return n, nil
 }
 
-// due enqueues the job of a schedule when its date has come; it reports
-// the job ID ("" when not due).
+// due enqueues the job of a schedule when its date has come (and, for a
+// Single schedule, its last job is finished); it reports the job ID (""
+// when not due).
 func (q *Queue) due(ctx context.Context, s Schedule) (string, error) {
 	return fdbx.Run(ctx, q.db, func(tr fdb.Transaction) (string, error) {
 		now := q.Now()
@@ -331,6 +358,23 @@ func (q *Queue) due(ctx context.Context, s Schedule) (string, error) {
 		}
 		if next := fdbx.DecodeInt64(v); v != nil && now.UnixMilli() < next {
 			return "", nil
+		}
+		if s.Single {
+			last, err := tr.Get(q.scheduleLast(s.Kind)).Get()
+			if err != nil {
+				return "", err
+			}
+			if last != nil {
+				// Read with a conflict: a job ending meanwhile makes this
+				// transaction retry and see it finished.
+				j, err := q.readJob(tr, string(last))
+				if err != nil {
+					return "", err
+				}
+				if j != nil && !j.Finished() {
+					return "", nil
+				}
+			}
 		}
 		var b [8]byte
 		next := now.Add(s.Every).UnixMilli()
@@ -346,7 +390,11 @@ func (q *Queue) due(ctx context.Context, s Schedule) (string, error) {
 		if s.Ranges != nil {
 			ranges = s.Ranges()
 		}
-		return q.EnqueueTx(tr, s.Kind, params, ranges)
+		id, err := q.EnqueueTx(tr, s.Kind, params, ranges)
+		if err == nil && s.Single {
+			tr.Set(q.scheduleLast(s.Kind), []byte(id))
+		}
+		return id, err
 	})
 }
 

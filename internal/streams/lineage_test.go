@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -15,7 +16,11 @@ import (
 
 // moveAhead simulates a move of table into this cell from a cluster whose
 // versions are ahead of this one by ahead (the fence versionstamp is that
-// far above this cluster's read version).
+// far above this cluster's read version). As a real fence's commit, it is
+// above every record already written: commit version rv+ahead+1, since a
+// record committed at rv itself may have any batch order (other
+// transactions of the same commit batch, under load), above a fence at
+// (rv, 0).
 func moveAhead(t *testing.T, e *testEnv, table string, ahead uint64) {
 	t.Helper()
 	if _, err := e.cat.Mutate(context.Background(), table, func(tr fdb.Transaction, tb *catalog.Table) error {
@@ -24,7 +29,7 @@ func moveAhead(t *testing.T, e *testEnv, table string, ahead uint64) {
 			return err
 		}
 		var fence keys.Versionstamp
-		binary.BigEndian.PutUint64(fence[:8], uint64(rv)+ahead)
+		binary.BigEndian.PutUint64(fence[:8], uint64(rv)+ahead+1)
 		return e.svc.MoveInTx(tr, tb, nil, fence)
 	}); err != nil {
 		t.Fatal(err)
@@ -57,8 +62,8 @@ func checkLineage(t *testing.T, c client, arn string) int {
 	}
 	for _, s := range shards {
 		for p, ok := byID[s.Parent]; ok; p, ok = byID[p.Parent] {
-			if s.Start <= p.End {
-				t.Errorf("%s starts at %s, not after the end %s of its ancestor %s", s.ID, s.Start, p.End, p.ID)
+			if p.End == "" || s.Start <= p.End {
+				t.Errorf("%s starts at %s, not after the end %q of its ancestor %s", s.ID, s.Start, p.End, p.ID)
 			}
 			for _, x := range seqs[p.ID] {
 				for _, y := range seqs[s.ID] {
@@ -173,5 +178,117 @@ func TestSplitAfterMoveKeepsOffset(t *testing.T) {
 	for _, seq := range []string{parent.End, fmt.Sprintf("%029d", 1)} {
 		c.fails("streams", "GetShardIterator", map[string]any{"StreamArn": arn, "ShardId": target.ID, "ShardIteratorType": "AT_SEQUENCE_NUMBER", "SequenceNumber": seq},
 			"ValidationException", "Invalid SequenceNumber for the shard")
+	}
+}
+
+// TestLineageMoveSplitMoveSplit: move from a cluster far ahead, split,
+// move again between clusters at the same versions (the move's offset
+// must start from the split child's inherited one), split again.
+func TestLineageMoveSplitMoveSplit(t *testing.T) {
+	e := newServer(t, catalog.Config{}, streams.Config{Shards: 1, SplitThreshold: -1})
+	c := client{rawClient{t, e.url}}
+	ctx := context.Background()
+	arn := c.createTable("chain", "KEYS_ONLY")
+	n := 0
+	put := func(k int) {
+		for range k {
+			c.put("chain", fmt.Sprint(n), nil)
+			n++
+		}
+	}
+	put(2)
+	moveAhead(t, e, "chain", 1<<40)
+	put(2)
+	if err := e.svc.Split(ctx, "chain"); err != nil {
+		t.Fatal(err)
+	}
+	put(4)
+	moveAhead(t, e, "chain", 0)
+	put(4)
+	if err := e.svc.Split(ctx, "chain"); err != nil {
+		t.Fatal(err)
+	}
+	put(8)
+	if got := checkLineage(t, c, arn); got != n {
+		t.Fatalf("%d records, %d written", got, n)
+	}
+	if sh := c.shards(arn, 100); len(sh) != 1+1+2+2+4 {
+		t.Fatalf("%d shards", len(sh))
+	}
+}
+
+// TestSplitChildSeqRoundTrip: AT/AFTER_SEQUENCE_NUMBER on a split child
+// that inherited a move's offset map back to the stored records.
+func TestSplitChildSeqRoundTrip(t *testing.T) {
+	e := newServer(t, catalog.Config{}, streams.Config{Shards: 1, SplitThreshold: -1})
+	c := client{rawClient{t, e.url}}
+	arn := c.createTable("childrt", "KEYS_ONLY")
+	moveAhead(t, e, "childrt", 1<<40)
+	if err := e.svc.Split(context.Background(), "childrt"); err != nil {
+		t.Fatal(err)
+	}
+	for k := range 16 {
+		c.put("childrt", fmt.Sprint(k), nil)
+	}
+	if got := checkLineage(t, c, arn); got != 16 {
+		t.Fatalf("%d records, 16 written", got)
+	}
+	shards := c.shards(arn, 100)
+	var child shardDesc
+	var seqs []string
+	for _, s := range shards[len(shards)-2:] {
+		recs, _ := c.readShard(arn, s.ID, 100)
+		if len(recs) >= 2 {
+			child = s
+			for _, r := range recs {
+				seqs = append(seqs, getPath(r, "dynamodb.SequenceNumber").(string))
+			}
+			break
+		}
+	}
+	if seqs == nil {
+		t.Fatal("no child shard with two records")
+	}
+	read := func(typ, seq string) []string {
+		r := c.ok("streams", "GetShardIterator", map[string]any{"StreamArn": arn, "ShardId": child.ID, "ShardIteratorType": typ, "SequenceNumber": seq})
+		g := c.ok("streams", "GetRecords", map[string]any{"ShardIterator": r["ShardIterator"]})
+		var out []string
+		for _, x := range g["Records"].([]any) {
+			out = append(out, getPath(x, "dynamodb.SequenceNumber").(string))
+		}
+		return out
+	}
+	if got := read("AT_SEQUENCE_NUMBER", seqs[0]); fmt.Sprint(got) != fmt.Sprint(seqs) {
+		t.Errorf("AT %s: %v, want %v", seqs[0], got, seqs)
+	}
+	if got := read("AFTER_SEQUENCE_NUMBER", seqs[0]); fmt.Sprint(got) != fmt.Sprint(seqs[1:]) {
+		t.Errorf("AFTER %s: %v, want %v", seqs[0], got, seqs[1:])
+	}
+}
+
+// TestAutoSplitAfterMove: the purge job's automatic split of a generation
+// opened by a move keeps the lineage growing (it goes through splitTx too).
+func TestAutoSplitAfterMove(t *testing.T) {
+	clk := &clock{t: time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)}
+	e := newServer(t, catalog.Config{Now: clk.Now}, streams.Config{Shards: 1, Now: clk.Now, SplitThreshold: 5})
+	e.eng.Now = clk.Now
+	c := client{rawClient{t, e.url}}
+	arn := c.createTable("hotmv", "KEYS_ONLY")
+	c.put("hotmv", "before", nil)
+	moveAhead(t, e, "hotmv", 1<<40)
+	clk.Advance(time.Minute)
+	for k := range 8 {
+		c.put("hotmv", fmt.Sprint(k), nil)
+	}
+	clk.Advance(time.Minute)
+	runPurge(t, e)
+	for k := range 8 {
+		c.put("hotmv", fmt.Sprint(k), map[string]any{"x": map[string]any{"S": "y"}})
+	}
+	if got := checkLineage(t, c, arn); got != 17 {
+		t.Fatalf("%d records, 17 written", got)
+	}
+	if sh := c.shards(arn, 100); len(sh) != 1+1+2 {
+		t.Fatalf("no automatic split: %+v", sh)
 	}
 }

@@ -95,6 +95,18 @@
 // over thousands of writes; a supervisor dying inside the window extends
 // it to the lease, and requests past the retry budget get 503).
 //
+// Only a request that ran nothing in the source is replayed: the engine
+// answers ResourceNotFoundException only then. A BatchWriteItem larger
+// than one transaction (several groups of engine/batch.go) that meets the
+// fence keeps the groups committed in the source before it, counted as
+// processed; the group that finds no table and those not run yet come
+// back in UnprocessedItems, which the client resends to the target. A
+// group whose outcome cannot be settled (an attempt may have committed)
+// answers an error (a 503 or a 500), never ResourceNotFoundException.
+// Nothing committed is applied again in the target
+// (TestMoveBatchesUnderLoad: a batch held between its groups across the
+// fence, several writers on shared keys).
+//
 // # What follows the table
 //
 //   - Items, through the engine: LSI, GSI and TTL entries rebuilt,
@@ -112,8 +124,11 @@
 //     sequence numbers, chosen so that the child's start exceeds the
 //     parent's end, and inherited by the children of a later split;
 //     sequence numbers grow along the lineage across any number of moves
-//     and splits (TestRoundTrip). Iterators issued by the source
-//     stay valid: the target accepts the source's signing key.
+//     and splits (TestRoundTrip, streams'
+//     TestReviewSplitAfterMoveKeepsLineageOrder; the exceptions, for
+//     state written by an older binary, are in streams/doc.go).
+//     Iterators issued by the source stay valid: the target accepts the
+//     source's signing key.
 //   - ClientRequestToken records younger than 10 minutes of transactions
 //     that wrote to the table (txn/migrate.go), copied after the fence: a
 //     repeated TransactWriteItems is answered as the first time, a token
@@ -182,12 +197,6 @@
 //     the last 10 minutes (all scanned, those of the table copied).
 //   - Moving one table of a co-location group puts its multi-table
 //     transactions across two cells: refused by D16.
-//   - A BatchWriteItem larger than one transaction (several groups) whose
-//     first groups commit in the source before the fence and the next ones
-//     find no table is replayed whole in the target by the router: its
-//     early puts are applied again, over a concurrent write of the same
-//     key made in between (unconditional writes, the batch still in
-//     flight).
 //   - The copy runs at the speed of the target's runner (its concurrency):
 //     with both cells on one cluster it slows the table's requests (below);
 //     there is no rate limit yet. A one-process target cluster with

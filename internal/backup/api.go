@@ -626,16 +626,18 @@ func (s *Service) enableTx(tr fdb.Transaction, t *catalog.Table, st *PITR, days 
 		return nil, err
 	}
 	st = &PITR{TableName: t.Name, TableID: t.ID, Enabled: true, Days: d, EnabledMs: s.nowMs(),
-		Base: fmt.Sprintf("p-%s-%d", t.ID, rv), LogStart: versionVS(rv)}
-	if err := s.writePITR(tr, st); err != nil {
-		return nil, err
-	}
+		Base: newBaseName(t.ID, rv), LogStart: versionVS(rv)}
 	tr.Clear(s.l.baseEndKey(t.ID))
 	segs, err := s.tableSegments(t.Prefix)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.enqueue(tr, KindBaseCopy, copyParams{Table: t.Name, TableID: t.ID, Base: st.Base}, segs); err != nil {
+	// The copy's job is recorded: when it fails, the maintenance job
+	// starts a new copy (failure.go, maybeRestartBase).
+	if st.BaseJob, err = s.enqueueID(tr, KindBaseCopy, copyParams{Table: t.Name, TableID: t.ID, Base: st.Base}, segs); err != nil {
+		return nil, err
+	}
+	if err := s.writePITR(tr, st); err != nil {
 		return nil, err
 	}
 	_, err = s.cat.MutateTx(tr, t.Name, func(_ fdb.Transaction, nt *catalog.Table) error {
@@ -680,6 +682,8 @@ func (s *Service) dropPITR(tr fdb.Transaction, tableID string, st *PITR) error {
 	s.store.DropTx(tr, st.Base)
 	tr.Clear(s.l.pitrKey(tableID))
 	tr.Clear(s.l.baseEndKey(tableID))
+	pb, pe := s.l.pinLeases(tableID).FDBRangeKeys()
+	tr.ClearRange(fdb.KeyRange{Begin: pb, End: pe})
 	busy, err := s.capturing(tr, tableID)
 	if err != nil || busy {
 		return err
@@ -823,7 +827,7 @@ func (s *Service) RestoreTableToPointInTime(ctx context.Context, in *api.Restore
 			return p, err
 		}
 		if st == nil || !st.Enabled || !st.BaseReady {
-			return p, pitrUnavailable(source)
+			return p, pitrNotReady(source, st)
 		}
 		rv, err := tr.GetReadVersion().Get()
 		if err != nil {

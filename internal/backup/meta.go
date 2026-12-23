@@ -65,6 +65,19 @@ func newBackupID(createdMs int64) string {
 	return fmt.Sprintf("%014d-%08x", createdMs, binary.BigEndian.Uint32(r[:]))
 }
 
+// newBaseName returns the image ID of a new PITR base, "p-<table ID>-<read
+// version>", rv being the read version of the transaction that enables
+// PITR or restarts a failed base copy (failure.go). It is distinct for every
+// enable and restart, also when a disable dropped the state: both read the
+// PITR state with a conflict, so each reads after the commit that wrote or
+// dropped the previous state (read versions only grow along that chain). A
+// base copy job of an earlier enable or copy, still running, never matches
+// the current base (its steps and OnComplete check PITR.Base). Bases named
+// by earlier versions ("p-<table ID>-<seq>") never match a new name either.
+func newBaseName(tableID string, rv int64) string {
+	return fmt.Sprintf("p-%s-%d", tableID, rv)
+}
+
 var backupIDPattern = regexp.MustCompile(`^[0-9]{14}-[0-9a-fA-F]{8}$`)
 
 // PITR is the point-in-time recovery state of a table ('p', tableID).
@@ -103,6 +116,21 @@ type PITR struct {
 	// Waiting are restores accepted during a compaction, started when it
 	// ends (their job parameters).
 	Waiting []json.RawMessage `json:"waiting,omitempty"`
+	// BaseJob is the job copying the base while it is not ready: when it
+	// ends FAILED or ABORTED, or is deleted, the maintenance job starts a
+	// new copy into a new base (failure.go). Empty for states enabled by
+	// a version without it, or rewritten by one (no failure path).
+	BaseJob string `json:"baseJob,omitempty"`
+	// BaseRestarts counts the copies the maintenance job restarted since
+	// the enable (failure.go), BaseRetryMs is the earliest time of the
+	// next restart (backoff) and BaseError why the last copy failed (the
+	// restores' PointInTimeRecoveryUnavailableException says it). All
+	// three are cleared when a copy ends. A version without them ignores
+	// them (it restarts no copy) and drops them when it rewrites the
+	// state: the backoff then starts again from its first step.
+	BaseRestarts int    `json:"baseRestarts,omitempty"`
+	BaseRetryMs  int64  `json:"baseRetryMs,omitempty"`
+	BaseError    string `json:"baseError,omitempty"`
 }
 
 // Ext is the backup state kept in the table descriptor, Ext["backup"]:

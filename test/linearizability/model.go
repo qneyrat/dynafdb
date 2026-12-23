@@ -108,6 +108,15 @@ func TxPut(i, j, c int, old int64, ii, ij Item, ok, unknown bool) func(State) (b
 	}
 }
 
+// BatchPut is one PutRequest of a BatchWriteItem, of item i: a request
+// processed by a successful call, or any request of a call that failed
+// (its outcome is unknown: the request may or may not have been applied,
+// at any point after the call). A BatchWriteItem is not atomic: each
+// request is its own transition, and a request returned in
+// UnprocessedItems has none (it must not have taken effect: a read that
+// sees its value, which no other operation writes, is a violation).
+func BatchPut(i int, it Item) func(State) (bool, State) { return Put(i, it) }
+
 // PutPair is an unconditional write of items i and j that claims to be
 // atomic (the negative control writes them one after the other).
 func PutPair(i, j int, ii, ij Item) func(State) (bool, State) {

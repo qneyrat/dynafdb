@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -68,9 +69,19 @@ type Tx struct {
 	// Now is the request time, fixed for the whole request (all attempts).
 	Now time.Time
 
-	nextRecord uint16
+	nextRecord int // record indexes allocated (MaxRecords at most)
 	scratch    map[any]any
 }
+
+// MaxRecords is the number of record indexes one transaction can allocate:
+// a versionstamp's user version has 2 bytes.
+const MaxRecords = 1 << 16
+
+// ErrTooManyRecords fails a write whose transaction allocated more than
+// MaxRecords record indexes (Apply returns it, so that it never commits):
+// two records would share a versionstamp. No request comes close (100
+// items per transaction, a record or two per item and hook).
+var ErrTooManyRecords = errors.New("engine: more than 65536 records in one transaction")
 
 // NewTx wraps a transaction attempt.
 func NewTx(tr fdb.Transaction, origin Origin, now time.Time) *Tx {
@@ -79,11 +90,28 @@ func NewTx(tr fdb.Transaction, origin Origin, now time.Time) *Tx {
 
 // NextRecordIndex allocates the next 2-byte user version of the
 // transaction: stream records written in one transaction get 0, 1, 2...
-// (decision D8), whatever item or table they belong to.
+// (decision D8), whatever item or table they belong to. Past MaxRecords
+// it does not wrap: it returns 0xFFFF again and Err reports
+// ErrTooManyRecords.
 func (t *Tx) NextRecordIndex() uint16 {
 	n := t.nextRecord
-	t.nextRecord++
-	return n
+	if n < MaxRecords {
+		t.nextRecord++
+		return uint16(n)
+	}
+	t.nextRecord = MaxRecords + 1
+	return MaxRecords - 1
+}
+
+// Err reports an attempt that cannot commit: ErrTooManyRecords when more
+// than MaxRecords record indexes were allocated. Apply checks it after the
+// mutation hooks; code that runs hooks or allocates indexes without Apply
+// must check it before committing.
+func (t *Tx) Err() error {
+	if t.nextRecord > MaxRecords {
+		return ErrTooManyRecords
+	}
+	return nil
 }
 
 // Scratch returns a per-attempt map hooks may use to share state between

@@ -12,19 +12,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
-// requireNumber skips when package number still panics on TODO.
-func requireNumber(t *testing.T) {
-	t.Helper()
-	defer func() {
-		if r := recover(); r != nil {
-			t.Skipf("package number not implemented yet: %v", r)
-		}
-	}()
-	_ = number.MustParse("1").AppendOrdered(nil)
-}
-
 func TestGoldenOrderN(t *testing.T) {
-	requireNumber(t)
 	g := loadGolden(t)
 	if len(g.N) < 20 {
 		t.Fatalf("golden N too short: %d", len(g.N))
@@ -38,7 +26,6 @@ func TestGoldenOrderN(t *testing.T) {
 // AppendN bytes and their h32 are on-disk format (they include
 // number.AppendOrdered): a change in package number must fail here.
 func TestNVectors(t *testing.T) {
-	requireNumber(t)
 	cases := []struct {
 		in, enc string
 		h32     uint32
@@ -63,7 +50,6 @@ func TestNVectors(t *testing.T) {
 }
 
 func TestNRoundTrip(t *testing.T) {
-	requireNumber(t)
 	for _, s := range append(loadGolden(t).N, "0", "1", "-1", "3.14") {
 		d := number.MustParse(s)
 		enc := AppendN(nil, d)
@@ -87,7 +73,6 @@ func TestNRoundTrip(t *testing.T) {
 }
 
 func TestNumberSortKey(t *testing.T) {
-	requireNumber(t)
 	ks := types.KeySchema{PartitionKey: "pk", PartitionKind: types.KindN, SortKey: "sk", SortKind: types.KindN}
 	nums := loadGolden(t).N // ascending
 	var keys [][]byte

@@ -14,18 +14,55 @@ dynafdb:
   region: us-east-1            # -region (ARNs)
   account: "000000000000"      # -account (ARNs)
   endpoint: ""                 # -endpoint (DescribeEndpoints)
-  auth: sigv4                  # -auth none|sigv4 (keys: dynafdbctl keys create)
+  # -auth none|sigv4 (keys: dynafdbctl keys create). sigv4 accepts only
+  # signatures scoped to `region`, and authenticates without authorizing:
+  # every valid key has full access to every table, stream, backup and
+  # export served (with -cells, to every cell behind the router).
+  auth: sigv4
   logLevel: info
-  fdbRetryBudget: 10s          # -fdb-retry-budget
+  # -fdb-retry-budget. -backup-cut-margin is raised to budget + 10s if
+  # below, and -backup-latest-lag (5 min) to the margin if below.
+  fdbRetryBudget: 10s
   extraArgs: []                # appended to both roles
-  # Admin HTTP listener (-admin-listen, default :9100 in the binary):
-  # /healthz (liveness), /readyz (FDB reachable, catalog readable, 503
-  # while draining) and /metrics, on both roles. With admin.enabled=false
-  # the flag is set empty and the API probes fall back to TCP.
+  # Admin HTTP listener (-admin-listen; the binary defaults to
+  # 127.0.0.1:9100, the chart passes -admin-listen=:<port> so that the
+  # probes and Prometheus reach it): /healthz (liveness), /readyz (FDB
+  # reachable, catalog readable, 503 while draining), /metrics and
+  # /debug/pprof, on both roles, without authentication: restrict it with
+  # networkPolicy below. With admin.enabled=false the flag is set empty
+  # and the API probes fall back to TCP.
   admin:
     enabled: true
     port: 9100
-  env: []                      # extra environment variables
+  # Extra environment variables of both roles. Secrets belong here, from a
+  # Kubernetes Secret, rather than in extraArgs (flags show in the pod spec
+  # and in ps). The S3 keys of export/import (-s3-*) and the region
+  # group's secret (-peer-regions), for example:
+  #   env:
+  #     - name: DYNAFDB_S3_ACCESS_KEY
+  #       valueFrom: {secretKeyRef: {name: dynafdb-s3, key: access-key}}
+  #     - name: DYNAFDB_S3_SECRET_KEY
+  #       valueFrom: {secretKeyRef: {name: dynafdb-s3, key: secret-key}}
+  #     - name: DYNAFDB_REGION_SECRET
+  #       valueFrom: {secretKeyRef: {name: dynafdb-region, key: secret}}
+  env: []
+  # NetworkPolicy on the dynafdb pods (both roles), off by default. When
+  # enabled, the pods accept ingress only on the API port (from apiFrom,
+  # or from anywhere when it is empty: clients authenticate with SigV4;
+  # the inter-region API of -peer-regions uses this port too) and on the
+  # admin port from adminFrom only (empty: no pod; add Prometheus for the
+  # ServiceMonitor). Kubelet probes come from the node, which most CNIs
+  # let through whatever the policy; if yours enforces it on node traffic,
+  # add the node CIDR to adminFrom (the probes, /healthz and /readyz, use
+  # the admin port), for example:
+  #   adminFrom:
+  #     - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+  #       podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+  #     - ipBlock: {cidr: 10.0.0.0/16}   # the nodes (kubelet probes)
+  networkPolicy:
+    enabled: false
+    apiFrom: []                # NetworkPolicy "from" peers of the API port
+    adminFrom: []              # NetworkPolicy "from" peers of the admin port (example above)
 
 serviceAccount:
   create: true

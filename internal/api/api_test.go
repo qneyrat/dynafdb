@@ -27,56 +27,17 @@ var (
 	marshalerT    = reflect.TypeFor[json.Marshaler]()
 )
 
-// avJSONStarted reports whether types.AV has any JSON method yet (its encoding
-// is written in package types). Before that, fixtures holding attribute values
-// cannot round-trip and are skipped; as soon as one method exists they run, so
-// a method on the wrong receiver fails instead of being skipped.
-func avJSONStarted() bool {
-	p := reflect.PointerTo(avType)
-	return p.Implements(unmarshalerT) || p.Implements(marshalerT)
-}
-
-func skipWithoutAV(t *testing.T) {
-	t.Helper()
-	if !avJSONStarted() {
-		t.Skip("types.AV has no JSON encoding yet (value-receiver MarshalJSON and pointer-receiver UnmarshalJSON expected)")
-	}
-}
-
 // TestAVJSONReceivers checks the receivers the structs of this package need:
 // MarshalJSON on the value (map values such as types.Item elements are not
 // addressable, so a pointer-receiver MarshalJSON would be skipped silently)
 // and UnmarshalJSON on the pointer.
 func TestAVJSONReceivers(t *testing.T) {
-	skipWithoutAV(t)
 	if !avType.Implements(marshalerT) {
 		t.Error("types.AV: MarshalJSON must have a value receiver")
 	}
 	if !reflect.PointerTo(avType).Implements(unmarshalerT) {
 		t.Error("*types.AV must implement json.Unmarshaler")
 	}
-}
-
-// reachesAV reports whether values of rt can contain a types.AV.
-func reachesAV(rt reflect.Type, seen map[reflect.Type]bool) bool {
-	if rt == avType {
-		return true
-	}
-	if seen[rt] {
-		return false
-	}
-	seen[rt] = true
-	switch rt.Kind() {
-	case reflect.Pointer, reflect.Slice, reflect.Map:
-		return reachesAV(rt.Elem(), seen)
-	case reflect.Struct:
-		for i := 0; i < rt.NumField(); i++ {
-			if reachesAV(rt.Field(i).Type, seen) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // ---------------------------------------------------------------------------
@@ -436,15 +397,9 @@ func TestRoundTripBotocore(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Run("input", func(t *testing.T) {
-				if fx.InputHasAV {
-					skipWithoutAV(t)
-				}
 				roundTrip(t, fx.Input, o.NewInput())
 			})
 			t.Run("output", func(t *testing.T) {
-				if fx.OutputHasAV {
-					skipWithoutAV(t)
-				}
 				roundTrip(t, fx.Output, o.NewOutput())
 			})
 		})
@@ -480,16 +435,10 @@ func TestRoundTripOracle(t *testing.T) {
 			}
 			t.Run("request", func(t *testing.T) {
 				in := o.NewInput()
-				if reachesAV(reflect.TypeOf(in), map[reflect.Type]bool{}) {
-					skipWithoutAV(t)
-				}
 				roundTrip(t, []byte(ex.Request), in)
 			})
 			t.Run("response", func(t *testing.T) {
 				out := o.NewOutput()
-				if reachesAV(reflect.TypeOf(out), map[reflect.Type]bool{}) {
-					skipWithoutAV(t)
-				}
 				roundTrip(t, []byte(ex.Response), out)
 			})
 		})

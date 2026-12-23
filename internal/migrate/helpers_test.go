@@ -27,11 +27,17 @@ import (
 
 // The second cell runs on a second FDB cluster when DYNAFDB_TEST_CLUSTER2
 // names its cluster file (scripts/dev-fdb-solo start), on the shared
-// cluster otherwise (another root).
+// cluster otherwise (another root). The fallback is logged by every test
+// that takes it rather than skipped: a move between two roots of one
+// cluster runs every step (copy, rounds, fence, drain, publish), but the
+// target's commit versions then follow the source's, so what only two
+// clusters exercise (streams' Gen.SeqOffset above zero, two journals'
+// unrelated versionstamps) goes unchecked, and the log says so.
 func cluster2(t testing.TB) *fdbx.DB {
 	if f := os.Getenv("DYNAFDB_TEST_CLUSTER2"); f != "" {
 		return fdbtest.OpenCluster(t, f)
 	}
+	t.Log("DYNAFDB_TEST_CLUSTER2 unset: cell b runs on the shared cluster (another root), not on a second cluster; cross-cluster versions are not exercised")
 	return fdbtest.Open(t)
 }
 

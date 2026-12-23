@@ -36,6 +36,16 @@ func TestCheckerControls(t *testing.T) {
 			op(4, 5, GetAll(State{{V: 6}, {}, {}}), "getall")}, false},
 		{"move whole", []Op[State]{op(1, 2, Put(0, Item{V: 10}), "put"), op(3, 6, TxMove(0, 1, 4, true, false), "move"),
 			op(4, 5, GetAll(State{{V: 6}, {V: 4}, {}}), "getall")}, true},
+		// BatchWriteItem: item 0 processed, item 1 returned in
+		// UnprocessedItems (no transition), item 2 of a failed call.
+		{"unprocessed request applied", []Op[State]{op(1, 4, BatchPut(0, one), "batch 0 (1 unprocessed)"), op(5, 6, GetAll(State{one, two, {}}), "getall")}, false},
+		{"unprocessed request not applied", []Op[State]{op(1, 4, BatchPut(0, one), "batch 0 (1 unprocessed)"), op(5, 6, GetAll(State{one, {}, {}}), "getall")}, true},
+		{"processed request lost", []Op[State]{op(1, 4, BatchPut(0, one), "batch 0"), op(5, 6, Get(0, Item{}), "get 0")}, false},
+		{"batch requests apply separately", []Op[State]{op(1, 6, BatchPut(0, one), "batch 0"), op(1, 6, BatchPut(1, two), "batch 1"),
+			op(2, 3, GetAll(State{one, {}, {}}), "getall")}, true},
+		{"failed batch applied later", []Op[State]{op(1, Unknown, BatchPut(2, one), "batch 2 ?"), op(3, 4, Get(2, Item{}), "get 0"), op(5, 6, Get(2, one), "get 1")}, true},
+		{"failed batch applied twice", []Op[State]{op(1, Unknown, BatchPut(2, one), "batch 2 ?"), op(3, 4, Get(2, one), "get 1"),
+			op(5, 6, Put(2, two), "put"), op(7, 8, Get(2, one), "get 1")}, false},
 	}
 	for _, c := range cases {
 		if got := Check(c.ops, zero); got != c.want {

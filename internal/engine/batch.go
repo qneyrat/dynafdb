@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -255,11 +254,15 @@ type batchWrite struct {
 
 // BatchWriteItem implements the BatchWriteItem operation. Every request is
 // validated before anything is written; the writes then run in as many FDB
-// transactions as their size needs (batchTxBytes of items each). A
-// transaction that fails while another one committed leaves its requests in
-// UnprocessedItems, and so does a transaction that gave up on contention
-// even when none committed (contended). A transaction whose loop failed
-// after it did commit (its marker is there) is processed.
+// transactions as their size needs (batchTxBytes of items each). Only a
+// group known not to have committed (runGroup settles a group whose commit
+// was attempted) goes to UnprocessedItems: a transaction that fails while
+// another one committed, one that gave up on contention even when none
+// committed (contended), and, once a group committed, one that finds its
+// table gone (moved by package migrate, or dropped) with every group not
+// run yet. A group settled as committed (its marker is there) is
+// processed. A group whose outcome stays unknown fails the request: its
+// requests may have been applied, so they are never reported unprocessed.
 func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput) (*api.BatchWriteItemOutput, error) {
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchWriteEmpty)
@@ -348,54 +351,58 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	}
 	now := e.Now()
 	var (
-		tally     capacity.Tally
-		done      int
-		failed    []batchWrite
-		firstErr  error
-		protoErr  error
-		fatalErr  error // a group of unknown outcome (marker unreadable)
-		groupFrom = 0
-		groupSize = 0
+		tally    capacity.Tally
+		done     int
+		failed   []batchWrite
+		firstErr error
+		protoErr error
+		// unknown is the error of a group whose outcome could not be
+		// settled: the request fails with it.
+		unknown error
+		// halted: a group failed with a client error (its table gone, an
+		// item an index created since refuses) after another group of the
+		// request committed.
+		halted bool
 	)
+	stopped := func() bool { return protoErr != nil || unknown != nil || halted }
 	var run func(ws []batchWrite)
 	run = func(ws []batchWrite) {
-		if len(ws) == 0 { // every write gated (throttling)
+		if stopped() { // second half of a split group
+			failed = append(failed, ws...)
 			return
 		}
-		m := groupMarker(ws)
-		consumed, err := fdbx.RunIdempotent(ctx, e.DB, m, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
-			return e.writeGroup(ctx, origin, now, tr, ws)
-		})
-		if err != nil && len(ws) > 1 && fdbx.IsCode(err, fdbx.CodeTransactionTooLarge) {
+		consumed, maybe, err := e.runGroup(ctx, origin, now, ws)
+		if err != nil && len(ws) > 1 && !maybe && fdbx.IsCode(err, fdbx.CodeTransactionTooLarge) {
 			h := len(ws) / 2
 			run(ws[:h])
 			run(ws[h:])
 			return
 		}
-		_, client := protocol.AsError(err)
-		if err != nil && !client && mayHaveCommitted(err) {
-			// The loop may have given up after a commit that did happen
-			// (commit_unknown_result, then a spent retry budget), or with
-			// an attempt still committing (transaction_timed_out): the
-			// group's marker tells, once groupCommitted has made sure no
-			// attempt can land later. Such a group is processed, never
-			// unprocessed: the client's resend would apply it again, after
-			// the writes made since (an acknowledged write lost). When the
-			// marker cannot be settled, the outcome stays unknown and the
-			// request fails, as a single-item write does.
-			c, committed, rerr := groupCommitted(ctx, e.DB, m)
-			switch {
-			case rerr != nil:
-				if fatalErr == nil {
-					fatalErr = err
-				}
-			case committed:
-				consumed, err = c, nil
-			}
-		}
 		if err != nil {
-			if client && protoErr == nil {
-				protoErr = err
+			if maybe {
+				unknown = err
+				return
+			}
+			if _, ok := protocol.AsError(err); ok {
+				// A client error after a group committed (the table went
+				// away at a move's fence or DeleteTable, an index created
+				// by UpdateTable refuses an item that the request's first
+				// validation accepted): answering it would tell the client
+				// that nothing was written, and make the client, or the
+				// cells router (which replays the whole request in the
+				// table's new cell on ResourceNotFoundException), apply the
+				// committed groups again over writes made since. This
+				// group and the rest go to UnprocessedItems; resent, they
+				// get the error then, with nothing committed before.
+				if done > 0 {
+					halted = true
+					failed = append(failed, ws...)
+					return
+				}
+				if protoErr == nil {
+					protoErr = err
+				}
+				return
 			}
 			if firstErr == nil && !contended(err) {
 				firstErr = err
@@ -408,26 +415,28 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 			tally.Table(w.table).Merge(consumed[i])
 		}
 	}
+	from, size := 0, 0 // first write of the next group, its item bytes
 	for i, w := range writes {
-		if groupSize > 0 && groupSize+w.size > batchTxBytes {
-			run(writes[groupFrom:i])
-			if protoErr != nil {
-				return nil, protoErr
+		if size > 0 && size+w.size > batchTxBytes {
+			run(writes[from:i])
+			from, size = i, 0
+			if stopped() {
+				break
 			}
-			if fatalErr != nil {
-				return nil, fatalErr
-			}
-			groupFrom, groupSize = i, 0
 		}
-		groupSize += w.size
+		size += w.size
 	}
-	run(writes[groupFrom:])
+	if !stopped() {
+		run(writes[from:])
+		from = len(writes)
+	}
+	if unknown != nil {
+		return nil, unknown
+	}
 	if protoErr != nil {
 		return nil, protoErr
 	}
-	if fatalErr != nil {
-		return nil, fatalErr
-	}
+	failed = append(failed, writes[from:]...) // not run: halted
 	if done == 0 && firstErr != nil {
 		return nil, firstErr
 	}
@@ -445,23 +454,15 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 // or a conflict, timeout or too old read version surfaced otherwise. Its
 // requests go to UnprocessedItems, also when no other group committed,
 // rather than failing the request (found by test/differential's load test:
-// 16 clients writing batches of 8 hot items). A group whose retry budget
-// ran out after a commit that did happen (commit_unknown_result, then a
-// spent budget) is not one of them: BatchWriteItem finds its marker
-// (groupCommitted) and counts it as processed.
+// 16 clients writing batches of 8 hot items). Only groups settled as not
+// committed get here: a group whose retry budget ran out after a commit
+// that did happen (commit_unknown_result, then the budget) is settled as
+// committed by runGroup, and one that cannot be settled fails the request
+// (UnprocessedItems are, for the client, requests not applied: its resend
+// would land after writes made since and undo them).
 func contended(err error) bool {
 	var re *fdbx.RetryError
 	return errors.As(err, &re) || fdbx.IsCode(err, fdbx.CodeNotCommitted) || fdbx.IsCode(err, fdbx.CodeTransactionTimedOut) || fdbx.IsCode(err, 1007)
-}
-
-// mayHaveCommitted reports whether a failed group loop may have left a
-// commit behind: false only for a spent retry budget whose attempts all
-// failed before or at commit with a conflict (fdbx.RetryError.MaybeCommitted
-// false), the common case under contention, which then costs no further
-// transaction. Any other error is settled by groupCommitted.
-func mayHaveCommitted(err error) bool {
-	var re *fdbx.RetryError
-	return !errors.As(err, &re) || re.MaybeCommitted
 }
 
 // groupMarker is the idempotency marker of one group of BatchWriteItem
@@ -479,59 +480,86 @@ func groupMarker(ws []batchWrite) fdbx.Marker[[]capacity.Consumed] {
 	}
 }
 
-// abandonedGroup is the marker payload groupCommitted writes for a group
-// that did not commit. It is not JSON, so no Encode of a group yields it.
-var abandonedGroup = []byte("abandoned")
-
-// groupCommitted settles a group whose transaction loop failed: ok when one
-// of its attempts committed (the loop gave up after commit_unknown_result
-// or transaction_timed_out), with the stored consumed capacity.
+// runGroup runs one group's transaction loop (writeGroup under
+// groupMarker).
 //
-// The marker is read first, without committing. Its absence is not enough:
-// an attempt whose loop gave up may still be committing, and land after
-// the read. So when it is absent, a transaction reads it again and, still
-// absent, writes it with the abandonedGroup payload and commits. Every attempt holds a read conflict on the marker key from
-// a read version older than this transaction's, so one still in flight
-// either committed before this read version (the marker is seen), or
-// commits between it and this commit (this transaction conflicts and reads
-// again), or is refused for that conflict. The transaction touches only
-// the group's own marker key: it does not contend with other writers.
-func groupCommitted(ctx context.Context, d *fdbx.DB, m fdbx.Marker[[]capacity.Consumed]) ([]capacity.Consumed, bool, error) {
-	v, err := fdbx.Read(ctx, d, func(tr fdb.ReadTransaction) ([]byte, error) {
-		return fdbx.ReadMarker(tr, m.Key)
-	})
-	if err != nil {
-		return nil, false, err
-	}
-	if v != nil {
-		return decodeGroup(m, v)
-	}
-	v, err = fdbx.Run(ctx, d, func(tr fdb.Transaction) ([]byte, error) {
-		v, err := fdbx.ReadMarker(tr, m.Key)
-		if err != nil || v != nil {
-			return v, err
-		}
-		tr.Set(fdb.Key(m.Key), fdbx.MarkerValue(time.Now(), abandonedGroup))
-		return nil, nil
-	})
-	if err != nil || v == nil {
-		return nil, false, err
-	}
-	return decodeGroup(m, v)
-}
-
-// decodeGroup decodes a group's marker value: not committed when it holds
-// the abandonedGroup payload (written by groupCommitted).
-func decodeGroup(m fdbx.Marker[[]capacity.Consumed], v []byte) ([]capacity.Consumed, bool, error) {
-	p := fdbx.MarkerPayload(v)
-	if bytes.Equal(p, abandonedGroup) {
+// When the loop fails after an attempt reached its commit (the outcome of
+// a commit_unknown_result, or of a timeout while committing, is not known
+// when the retry budget runs out), the group is settled (settleGroup),
+// unless the loop's *fdbx.RetryError says no attempt may have committed
+// (only conflicts): its marker says whether it committed (then the stored
+// response is returned, without error), else the marker key is written so
+// that no attempt still in flight can commit. maybe reports a group whose
+// outcome could not be settled: the writes may have been applied, and err
+// wraps the settling transaction's error (a spent budget: 503), never a
+// client error.
+func (e *Engine) runGroup(ctx context.Context, origin Origin, now time.Time, ws []batchWrite) (_ []capacity.Consumed, maybe bool, _ error) {
+	if len(ws) == 0 { // every write gated (throttling)
 		return nil, false, nil
 	}
-	c, err := m.Decode(p)
-	if err != nil {
-		return nil, false, fmt.Errorf("engine: decode batch marker: %w", err)
+	m := groupMarker(ws)
+	committing := false // an attempt got as far as its commit
+	res, err := fdbx.RunIdempotent(ctx, e.DB, m, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
+		res, err := e.writeGroup(ctx, origin, now, tr, ws)
+		if err == nil {
+			committing = true
+		}
+		return res, err
+	})
+	if err == nil || !committing {
+		return res, false, err
 	}
-	return c, true, nil
+	if re := (*fdbx.RetryError)(nil); errors.As(err, &re) && !re.MaybeCommitted {
+		// The budget ran out on commits that all failed as conflicts
+		// (or were never sent): the group did not commit, nothing to
+		// settle.
+		return nil, false, err
+	}
+	c, committed, serr := e.settleGroup(ctx, m)
+	switch {
+	case serr != nil:
+		// Not err: a ResourceNotFoundException (the table fenced after an
+		// attempt that may have committed) would make the cells router
+		// replay the whole request.
+		return nil, true, fmt.Errorf("engine: batch write of unknown outcome (%v): %w", err, serr)
+	case committed:
+		return c, false, nil
+	}
+	return nil, false, err
+}
+
+// settleGroup decides the outcome of a group transaction that failed after
+// reaching its commit, in one transaction: the marker present (a normal
+// read) means the group committed, and its stored response is returned;
+// absent, the marker key is cleared (a write that stores nothing), so that
+// an attempt still in flight, which holds a read conflict on that key
+// (fdbx.RunIdempotent), can no longer commit: the group did not and will
+// not commit. A read-only check would not do: a commit still in flight
+// could land after it. An error leaves the outcome unknown. It runs within
+// the request's retry budget, often spent already: then it makes one
+// attempt (a fdbx loop always makes one), which on a key no other request
+// writes rarely fails but for an unavailable cluster.
+func (e *Engine) settleGroup(ctx context.Context, m fdbx.Marker[[]capacity.Consumed]) ([]capacity.Consumed, bool, error) {
+	type outcome struct {
+		consumed  []capacity.Consumed
+		committed bool
+	}
+	o, err := fdbx.Run(ctx, e.DB, func(tr fdb.Transaction) (outcome, error) {
+		v, err := fdbx.ReadMarker(tr, m.Key)
+		if err != nil {
+			return outcome{}, err
+		}
+		if v == nil {
+			tr.Clear(fdb.Key(m.Key))
+			return outcome{}, nil
+		}
+		c, err := m.Decode(fdbx.MarkerPayload(v))
+		if err != nil {
+			return outcome{}, fmt.Errorf("engine: decode batch marker: %w", err)
+		}
+		return outcome{consumed: c, committed: true}, nil
+	})
+	return o.consumed, o.committed, err
 }
 
 // writeGroup applies writes in tr (unconditional puts and deletes

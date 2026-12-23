@@ -4,7 +4,7 @@ L'API DynamoDB sur FoundationDB, en Go. Les SDK AWS s'y connectent avec un simpl
 
 Nom provisoire. État au 2026-12-22, au terme du plan (P0 à P6) : plan de contrôle, items, Query/Scan, Batch, LSI/GSI synchrones, transactions, Streams et TTL, throttling, PartiQL, backups à la demande et PITR, export et import S3 tournent sur FoundationDB 7.4. P6 ajoute les cellules (plusieurs clusters FDB derrière un routeur, déplacement d'une table entre cellules sans arrêt) et les global tables : MREC entre régions (réplication asynchrone, dernier écrivain gagnant) et MRSC en approximation sur un cluster FDB multi-région.
 
-Conformité : sur les suites d'ExtendDB et d'Alternator, les 5 895 tests qui passent sur DynamoDB Local passent aussi chez nous (serveur lancé avec `-auth signed`, voir `test/conformance/README.md`). Sur deux cellules, avec des tables déplacées entre elles pendant la passe, 5 892 / 5 895 : les 3 écarts sont des transactions sur des tables placées dans deux cellules, refusées exprès (décision D16).
+Conformité : sur les suites d'ExtendDB et d'Alternator, les 5 895 tests qui passent sur DynamoDB Local passent aussi chez nous (serveur lancé avec `-auth signed`, voir `test/conformance/README.md`). Sur deux cellules, avec des tables déplacées entre elles pendant la passe, 5 892 / 5 895 : les 3 écarts sont des transactions sur des tables placées dans deux cellules, refusées exprès (décision D16). Ces passes datent d'avant les corrections de la revue critique du 22/12/2026 et n'ont pas été refaites ; les déplacements pendant la passe à deux cellules venaient d'une boucle lancée à la main, sans script dans le dépôt.
 
 Ce qui n'est vérifié que par nos tests et nos scénarios, pas contre le vrai service : backups, PITR, export et import, cellules et global tables (DynamoDB Local ne les a pas, le vrai DynamoDB n'est pas accessible). Tout a tourné sur un seul Mac, dans un conteneur, sans vraie latence entre régions. Le détail par phase est dans [docs/01-plan.md](docs/01-plan.md) §8.
 
@@ -14,6 +14,7 @@ Pour une mise en production, il reste à :
 - lancer la suite de conformité contre le vrai DynamoDB et corriger les écarts (le vrai service est l'arbitre, D13) ;
 - déployer sur un vrai cluster Kubernetes avec l'opérateur FDB (le chart n'est validé qu'hors ligne) et mesurer la courbe de passage à l'échelle (sortie de P4) ;
 - monter une CI (rien ne tourne automatiquement aujourd'hui) ;
+- décider d'une autorisation : `-auth sigv4` authentifie sans autoriser, toute clé valide a tous les droits sur toutes les tables ([docs/ops.md](docs/ops.md), « Authentification ») ;
 - tester sur un vrai réseau entre régions : bascule MRSC, RPO d'une perte de région, délai de réplication MREC ;
 - tester la sauvegarde du cluster FDB entier (`FoundationDBBackup`), seul filet contre la perte d'un cluster ;
 - passer à FDB 8.0 sur un cluster de test (D3, Q5) ;
