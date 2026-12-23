@@ -234,15 +234,16 @@
 // UnprocessedItems; when none committed the error is returned, except
 // contention (a spent fdbx retry budget, conflicts, timeouts, a read
 // version too old): those requests are unprocessed too, never a 500. A
-// table that goes away (a move's fence, DeleteTable) once a transaction
-// committed leaves the failed transaction's requests and those not run
-// yet in UnprocessedItems rather than answering ResourceNotFoundException,
-// which the cells router answers by replaying the whole request in the
-// table's new cell (the committed puts would land again over writes made
-// since). Any other client error of a group is the request's answer even
-// after other groups committed, which stay applied: for example a Put
-// refused by Check because a GSI created since PreparePut gives one of its
-// attributes another key type (ItemValidator), a window of one batch.
+// client error of a group once another transaction committed (the table
+// went away at a move's fence or DeleteTable; a Put refused by Check
+// because a GSI created since PreparePut gives one of its attributes
+// another key type, ItemValidator) leaves the failed transaction's
+// requests and those not run yet in UnprocessedItems rather than
+// answering the error: it would say nothing was written, and on
+// ResourceNotFoundException the cells router replays the whole request in
+// the table's new cell (the committed puts would land again over writes
+// made since). Resent, the refused requests get the error, with nothing
+// committed before them (TestBatchWriteClientErrorAfterCommit).
 //
 // Throttling (admit.go): when the context carries a capacity.Gate (the
 // server's throttling), both batch operations ask it, after validation and

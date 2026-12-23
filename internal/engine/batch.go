@@ -359,11 +359,12 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		// unknown is the error of a group whose outcome could not be
 		// settled: the request fails with it.
 		unknown error
-		// vanished: a group found its table gone after another group of
-		// the request committed.
-		vanished bool
+		// halted: a group failed with a client error (its table gone, an
+		// item an index created since refuses) after another group of the
+		// request committed.
+		halted bool
 	)
-	stopped := func() bool { return protoErr != nil || unknown != nil || vanished }
+	stopped := func() bool { return protoErr != nil || unknown != nil || halted }
 	var run func(ws []batchWrite)
 	run = func(ws []batchWrite) {
 		if stopped() { // second half of a split group
@@ -383,13 +384,18 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 				return
 			}
 			if _, ok := protocol.AsError(err); ok {
-				// The table went away (a move's fence, DeleteTable) after
-				// a group committed: answering ResourceNotFoundException
-				// would make the client, or the cells router (which then
-				// replays the whole request in the table's new cell),
-				// apply the committed groups again over writes made since.
-				if done > 0 && protocol.IsError(err, "ResourceNotFoundException") {
-					vanished = true
+				// A client error after a group committed (the table went
+				// away at a move's fence or DeleteTable, an index created
+				// by UpdateTable refuses an item that the request's first
+				// validation accepted): answering it would tell the client
+				// that nothing was written, and make the client, or the
+				// cells router (which replays the whole request in the
+				// table's new cell on ResourceNotFoundException), apply the
+				// committed groups again over writes made since. This
+				// group and the rest go to UnprocessedItems; resent, they
+				// get the error then, with nothing committed before.
+				if done > 0 {
+					halted = true
 					failed = append(failed, ws...)
 					return
 				}
@@ -430,7 +436,7 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	if protoErr != nil {
 		return nil, protoErr
 	}
-	failed = append(failed, writes[from:]...) // not run: the table vanished
+	failed = append(failed, writes[from:]...) // not run: halted
 	if done == 0 && firstErr != nil {
 		return nil, firstErr
 	}
