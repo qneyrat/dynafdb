@@ -125,7 +125,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 	}
 
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector(), obs.BuildInfo())
 	var tracer *otlp.Tracer
 	if *otlpEndpoint != "" {
 		host, _ := os.Hostname()

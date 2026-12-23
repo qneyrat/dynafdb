@@ -1,4 +1,7 @@
 {{- if .Values.fdb.create }}
+{{- if and .Values.fdb.tls.enabled (not .Values.fdb.tls.secretName) }}
+{{- fail "fdb.tls.enabled needs fdb.tls.secretName (tls.crt, tls.key, ca.crt)" }}
+{{- end }}
 {{- $name := include "dynafdb.fdbClusterName" . }}
 {{- $sa := include "dynafdb.fdbServiceAccountName" . }}
 {{- $ctx := . }}
@@ -42,7 +45,20 @@ spec:
   minimumUptimeSecondsForBounce: 60
   routing:
     defineDNSLocalityFields: true
+  {{- if .Values.fdb.tls.enabled }}
+  mainContainer:
+    enableTls: true
+    {{- with .Values.fdb.tls.peerVerificationRules }}
+    peerVerificationRules: {{ . | quote }}
+    {{- end }}
+  {{- end }}
   sidecarContainer:
+    {{- if .Values.fdb.tls.enabled }}
+    enableTls: true
+    {{- with .Values.fdb.tls.peerVerificationRules }}
+    peerVerificationRules: {{ . | quote }}
+    {{- end }}
+    {{- end }}
     enableLivenessProbe: true
     enableReadinessProbe: false
   useExplicitListenAddress: true
@@ -82,9 +98,29 @@ spec:
     - name: foundationdb
       resources:
         {{- toYaml .resources | nindent 8 }}
+      {{- include "dynafdb.fdbTLSMount" .root | nindent 6 }}
     - name: foundationdb-kubernetes-sidecar
       resources:
         {{- toYaml .root.Values.fdb.sidecarResources | nindent 8 }}
+      {{- include "dynafdb.fdbTLSMount" .root | nindent 6 }}
+  {{- with .root.Values.fdb.tls.secretName }}
+  volumes:
+    - name: fdb-tls
+      secret:
+        secretName: {{ . }}
+        defaultMode: 0440
+  {{- end }}
+{{- end -}}
+
+{{- define "dynafdb.fdbTLSMount" -}}
+{{- if .Values.fdb.tls.secretName -}}
+env:
+  {{- include "dynafdb.fdbTLSEnv" . | nindent 2 }}
+volumeMounts:
+  - name: fdb-tls
+    mountPath: /var/fdb-tls
+    readOnly: true
+{{- end -}}
 {{- end -}}
 
 {{- define "dynafdb.fdbVolume" -}}

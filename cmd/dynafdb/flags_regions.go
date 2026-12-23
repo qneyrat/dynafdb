@@ -230,6 +230,9 @@ func (g *regions) openMRSC(ctx context.Context, o frontOpts) (*mrscStack, error)
 	if err != nil {
 		return nil, err
 	}
+	if err := db.CheckFormat(ctx); err != nil {
+		return nil, err
+	}
 	cat, err := catalog.New(ctx, db, catalog.Config{Region: o.region, Account: o.account, Endpoint: o.endpoint})
 	if err != nil {
 		return nil, err

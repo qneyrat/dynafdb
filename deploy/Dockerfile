@@ -4,6 +4,7 @@
 # Build from the repository root (the context is the whole module):
 #   container build -f deploy/Dockerfile -t dynafdb:dev .      # Apple container
 #   docker build -f deploy/Dockerfile -t dynafdb:dev .         # elsewhere
+# Release builds add --build-arg VERSION=1.0.0 --build-arg COMMIT=<sha>.
 #
 # Runtime: debian bookworm-slim, libfdb_c and fdbcli from the official
 # foundationdb-clients package (checksums pinned below), user 10001 without
@@ -46,9 +47,13 @@ RUN --mount=type=cache,target=/root/go/pkg/mod go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 ENV CGO_ENABLED=1 GOFLAGS=-buildvcs=false
+ARG VERSION=dev
+ARG COMMIT=
 RUN --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -ldflags="-s -w" -o /out/dynafdb ./cmd/dynafdb && \
-    go build -trimpath -ldflags="-s -w" -o /out/dynafdbctl ./cmd/dynafdbctl
+    V=github.com/qneyrat/dynafdb/internal/version; \
+    export LDFLAGS="-s -w -X $V.Version=$VERSION -X $V.Commit=$COMMIT"; \
+    go build -trimpath -ldflags="$LDFLAGS" -o /out/dynafdb ./cmd/dynafdb && \
+    go build -trimpath -ldflags="$LDFLAGS" -o /out/dynafdbctl ./cmd/dynafdbctl
 
 # --- runtime ---
 FROM debian:bookworm-slim

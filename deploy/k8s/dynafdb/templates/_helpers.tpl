@@ -65,6 +65,13 @@ app.kubernetes.io/component: {{ .component }}
 {{- else }}
 - -admin-listen=
 {{- end }}
+- -audit-log={{ .Values.dynafdb.auditLog }}
+{{- with .Values.dynafdb.s3Buckets }}
+- {{ printf "-s3-buckets=%s" (join "," .) | quote }}
+{{- end }}
+{{- if .Values.dynafdb.masterKey.secretName }}
+- -master-key-file=/etc/dynafdb/master-key/{{ .Values.dynafdb.masterKey.key }}
+{{- end }}
 {{- range .Values.dynafdb.extraArgs }}
 - {{ . | quote }}
 {{- end }}
@@ -84,6 +91,17 @@ app.kubernetes.io/component: {{ .component }}
   valueFrom:
     resourceFieldRef:
       resource: limits.memory
+{{- if .Values.dynafdb.masterKey.secretName }}
+# For dynafdbctl, run in a pod with kubectl exec.
+- name: DYNAFDB_MASTER_KEYS
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.dynafdb.masterKey.secretName }}
+      key: {{ .Values.dynafdb.masterKey.key }}
+{{- end }}
+{{- if .Values.fdb.tls.secretName }}
+{{ include "dynafdb.fdbTLSEnv" . }}
+{{- end }}
 {{- with .Values.dynafdb.env }}
 {{ toYaml . }}
 {{- end }}
@@ -151,6 +169,28 @@ the operator's config/samples/client.yaml (v2.41.0).
   emptyDir: {}
 - name: tmp
   emptyDir: {}
+{{- if .Values.dynafdb.masterKey.secretName }}
+- name: master-key
+  secret:
+    secretName: {{ .Values.dynafdb.masterKey.secretName }}
+    defaultMode: 0440
+{{- end }}
+{{- if .Values.fdb.tls.secretName }}
+- name: fdb-tls
+  secret:
+    secretName: {{ default .Values.fdb.tls.secretName .Values.fdb.tls.clientSecretName }}
+    defaultMode: 0440
+{{- end }}
+{{- end -}}
+
+{{/* Certificate, key and CA of an FDB process or client (mutual TLS). */}}
+{{- define "dynafdb.fdbTLSEnv" -}}
+- name: FDB_TLS_CERTIFICATE_FILE
+  value: /var/fdb-tls/tls.crt
+- name: FDB_TLS_KEY_FILE
+  value: /var/fdb-tls/tls.key
+- name: FDB_TLS_CA_FILE
+  value: /var/fdb-tls/ca.crt
 {{- end -}}
 
 {{- define "dynafdb.volumeMounts" -}}
@@ -158,6 +198,16 @@ the operator's config/samples/client.yaml (v2.41.0).
   mountPath: /var/dynamic-conf
 - name: tmp
   mountPath: /tmp
+{{- if .Values.dynafdb.masterKey.secretName }}
+- name: master-key
+  mountPath: /etc/dynafdb/master-key
+  readOnly: true
+{{- end }}
+{{- if .Values.fdb.tls.secretName }}
+- name: fdb-tls
+  mountPath: /var/fdb-tls
+  readOnly: true
+{{- end }}
 {{- end -}}
 
 {{/* Probes: /healthz and /readyz on the admin port, TCP without it. */}}

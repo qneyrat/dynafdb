@@ -76,7 +76,8 @@ type DB struct {
 }
 
 // Open selects the API version, opens the cluster and creates (or opens)
-// the root directory of the cell.
+// the root directory of the cell. It refuses a cell whose data has another
+// Format.
 func Open(ctx context.Context, cfg Config) (*DB, error) {
 	if err := SelectAPIVersion(); err != nil {
 		return nil, err
@@ -101,7 +102,14 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 		}
 		path = []string{"dynafdb", cell}
 	}
-	return OpenRoot(ctx, db, path)
+	d, err := OpenRoot(ctx, db, path)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.CheckFormat(ctx); err != nil {
+		return nil, err
+	}
+	return d, nil
 }
 
 // OpenRoot creates or opens the directory at path in db and returns a DB

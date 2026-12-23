@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/server"
 	"github.com/qneyrat/dynafdb/internal/throttle"
+	"github.com/qneyrat/dynafdb/internal/version"
 )
 
 // Namespace prefixes every dynafdb series.
@@ -104,7 +106,7 @@ func New(cfg Config) *Obs {
 	if o.reg == nil {
 		o.reg = prometheus.NewRegistry()
 		o.reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-			collectors.NewBuildInfoCollector())
+			collectors.NewBuildInfoCollector(), BuildInfo())
 	}
 
 	f := o.registerer()
@@ -520,4 +522,13 @@ func (l *labeler) Lookup(name string) string {
 		return name
 	}
 	return Other
+}
+
+// BuildInfo is dynafdb_build_info: 1, labeled with the version and commit of
+// this binary and the data format it writes. One per process registry.
+func BuildInfo() prometheus.Collector {
+	g := prometheus.NewGauge(prometheus.GaugeOpts{Name: "dynafdb_build_info", Help: "Version of this process (always 1).",
+		ConstLabels: prometheus.Labels{"version": version.Version, "commit": version.Commit, "goversion": runtime.Version(), "format": strconv.Itoa(fdbx.Format)}})
+	g.Set(1)
+	return g
 }

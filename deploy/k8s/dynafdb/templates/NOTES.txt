@@ -1,7 +1,7 @@
 dynafdb {{ .Chart.AppVersion }} in namespace {{ .Release.Namespace }}, cell "{{ .Values.dynafdb.cell }}".
 
 DynamoDB endpoint (inside the cluster):
-  http://{{ include "dynafdb.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.api.service.port }}
+  {{ ternary "https" "http" (not (empty .Values.api.tls.secretName)) }}://{{ include "dynafdb.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.api.service.port }}
 
 {{- if .Values.fdb.create }}
 FoundationDB: FoundationDBCluster {{ include "dynafdb.fdbClusterName" . }} (needs the fdb-kubernetes-operator).
@@ -11,8 +11,24 @@ the ConfigMap {{ include "dynafdb.fdbClusterName" . }}-config.
 {{- if eq .Values.dynafdb.auth "sigv4" }}
 
 Create an access key (SigV4):
-  dynafdbctl -cell {{ .Values.dynafdb.cell }} keys create -name admin
+  dynafdbctl -cell {{ .Values.dynafdb.cell }} keys create -name admin -admin
+  dynafdbctl -cell {{ .Values.dynafdb.cell }} keys create -name app -allow @read,@write:orders,orders-*
 (from a pod of the release: the image ships dynafdbctl).
+{{- end }}
+{{- if and (eq .Values.dynafdb.auth "sigv4") (not .Values.dynafdb.masterKey.secretName) }}
+
+WARNING: dynafdb.masterKey.secretName is empty: the secrets of the access
+keys are stored in clear in FoundationDB and in its backups.
+{{- end }}
+{{- if not .Values.api.tls.secretName }}
+
+WARNING: api.tls.secretName is empty: the API speaks HTTP, items cross the
+network in clear unless something in front of the pods encrypts it.
+{{- end }}
+{{- if and .Values.fdb.create (not .Values.fdb.tls.enabled) }}
+
+WARNING: fdb.tls.enabled is false: whoever reaches the FDB pods reads and
+writes everything, access keys included.
 {{- end }}
 
 Runbooks: docs/ops.md in the dynafdb repository.

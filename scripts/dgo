@@ -3,7 +3,10 @@
 # Usage: scripts/dgo test ./internal/engine/...
 # The repo is mounted at /src; the current host subdirectory is preserved.
 set -eu
+# The directory mounted at /src is the main checkout, also when this script
+# runs from one of its worktrees (.worktrees/<name>).
 root=$(cd "$(dirname "$0")/.." && pwd)
+case "$root" in */.worktrees/*) root=${root%/.worktrees/*} ;; esac
 rel=${PWD#"$root"}
 exec container exec -i -w "/src$rel" \
   -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e GOFLAGS=-buildvcs=false \
