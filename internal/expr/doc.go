@@ -165,6 +165,8 @@
 //     :value exists in ExpressionAttributeValues.
 //   - When an expression has both redundant parentheses and a syntax error, the one
 //     reported depends on ANTLR's prediction; parser.go replays it approximately.
+//     The replay shares one lookahead parser across its decisions, so a 4096-unit
+//     expression of nested '(' costs milliseconds (TestDeepParensLinear).
 //   - BETWEEN bound messages print numbers as stored in types.AV (canonical form),
 //     where DynamoDB Local echoes the client's text ("1.50"); binary bounds print as
 //     DynamoDB Local's Java buffer description, whose length is that of the bytes.

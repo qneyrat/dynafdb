@@ -1,0 +1,67 @@
+# Format, vet and the whole test suite under the race detector, against a
+# local FoundationDB 7.4.8 started like the dev container's
+# (deploy/dev/entrypoint.sh: 3 processes, single ssd). Tests that need a
+# second cluster, a multi-region lab or DynamoDB Local skip without their
+# environment variables (docs/dev.md).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      FDB_VERSION: 7.4.8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install FoundationDB
+        run: |
+          set -eux
+          cd "$RUNNER_TEMP"
+          base="https://github.com/apple/foundationdb/releases/download/${FDB_VERSION}"
+          for p in clients server; do
+            f="foundationdb-${p}_${FDB_VERSION}-1_amd64.deb"
+            curl -fsSLO "$base/$f"
+            curl -fsSLO "$base/$f.sha256"
+            sha256sum -c "$f.sha256"
+            # Unpacked, not installed: the package scripts would start a
+            # service on the port the dev cluster uses.
+            sudo dpkg-deb -x "$f" /
+          done
+          sudo ldconfig
+          sudo mkdir -p /etc/foundationdb /var/lib/foundationdb/data /var/log/foundationdb
+
+      - name: Start FoundationDB
+        run: sudo FDB_PROCS=3 sh deploy/dev/entrypoint.sh true
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test -race
+        run: go test -race -count=1 -timeout 35m ./...
+
+      - name: FoundationDB status on failure
+        if: failure()
+        run: fdbcli --exec status --timeout 10 || true

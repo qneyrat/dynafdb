@@ -221,7 +221,8 @@
 // committing, then a spent retry budget) is first settled (runGroup,
 // settleGroup: one transaction reads its marker, and when it is absent
 // writes the marker key so that no attempt still in flight can commit; a
-// read-only check would let such a commit land after it); a spent budget
+// read-only check would let such a commit land after it,
+// TestGroupCommittedFencesLateCommit); a spent budget
 // whose fdbx.RetryError says no attempt may have committed (only
 // conflicts) needs no settling. Found committed, it counts as processed
 // (its stored ConsumedCapacity) and never goes to UnprocessedItems, whose

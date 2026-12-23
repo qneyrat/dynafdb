@@ -79,25 +79,47 @@ type parser struct {
 	far  int // furthest token index on which a rule failed
 	// memo caches the results of or, and and not by rule and position, which keeps
 	// the exploration of '(' alternatives polynomial.
-	memo map[memoKey][]pres
+	memo map[memoKey]multi
 	// single caches operand and setValue, which have at most one parse per position.
 	single map[memoKey]single
+}
+
+// Each cache entry also records far, the furthest failure seen while computing it
+// (-1 for none), and a hit replays it. far then does not depend on which rules
+// were already cached, so one parser can serve several lookaheads (see emu.death).
+type multi struct {
+	res []pres
+	far int
 }
 
 type single struct {
 	n   *pnode
 	end int
 	ok  bool
+	far int
+}
+
+// within runs f with far reset and returns the furthest failure f saw; far ends
+// as if f had run with it in place.
+func (p *parser) within(f func()) int {
+	outer := p.far
+	p.far = -1
+	f()
+	sub := p.far
+	p.far = max(outer, sub)
+	return sub
 }
 
 func (p *parser) memoSingle(rule byte, i int, f func(int) (*pnode, int, bool)) (*pnode, int, bool) {
 	k := memoKey{rule, i}
 	if r, ok := p.single[k]; ok {
+		p.fail(r.far)
 		return r.n, r.end, r.ok
 	}
-	n, end, ok := f(i)
-	p.single[k] = single{n, end, ok}
-	return n, end, ok
+	var r single
+	r.far = p.within(func() { r.n, r.end, r.ok = f(i) })
+	p.single[k] = r
+	return r.n, r.end, r.ok
 }
 
 type memoKey struct {
@@ -106,17 +128,19 @@ type memoKey struct {
 }
 
 func newParser(toks []token) *parser {
-	return &parser{toks: toks, far: -1, memo: map[memoKey][]pres{}, single: map[memoKey]single{}}
+	return &parser{toks: toks, far: -1, memo: map[memoKey]multi{}, single: map[memoKey]single{}}
 }
 
 func (p *parser) memoized(rule byte, i int, f func(int) []pres) []pres {
 	k := memoKey{rule, i}
 	if r, ok := p.memo[k]; ok {
-		return r
+		p.fail(r.far)
+		return r.res
 	}
-	r := f(i)
+	var r multi
+	r.far = p.within(func() { r.res = f(i) })
 	p.memo[k] = r
-	return r
+	return r.res
 }
 
 func (p *parser) kind(i int) tokKind { return p.toks[i].kind }
@@ -488,19 +512,24 @@ const (
 
 type emu struct {
 	p *parser
+	// look runs the lookahead of death. It is shared by every decision, so each
+	// rule is parsed once per position and the replay stays linear in the length.
+	look *parser
 }
+
+func newEmu(toks []token) *emu { return &emu{p: newParser(toks), look: newParser(toks)} }
 
 // redundantFirstCondition reports whether DynamoDB would flag redundant parentheses
 // before the syntax error of this condition.
 func redundantFirstCondition(toks []token) bool {
-	e := &emu{p: newParser(toks)}
+	e := newEmu(toks)
 	_, _, st := e.or(0)
 	return st == emuRedundant
 }
 
 // redundantFirstUpdate is redundantFirstCondition for update expressions.
 func redundantFirstUpdate(toks []token) bool {
-	e := &emu{p: newParser(toks)}
+	e := newEmu(toks)
 	i := 0
 	for {
 		switch e.p.kind(i) {
@@ -572,14 +601,17 @@ func (e *emu) not(i int) (int, bool, emuStatus) {
 // alive marks an alternative that does not fail within the lookahead.
 const alive = int(^uint(0) >> 1)
 
-// death returns how far an alternative gets: the furthest token a fresh parser
-// failed on while trying it, or alive.
+// death returns how far an alternative gets: the furthest token a parser failed on
+// while trying it, or alive. The cached far values make this the same answer a
+// fresh parser would give.
 func (e *emu) death(try func(p *parser) bool) int {
-	p := newParser(e.p.toks)
-	if try(p) {
+	p := e.look
+	ok := false
+	far := p.within(func() { ok = try(p) })
+	if ok {
 		return alive
 	}
-	return p.far
+	return far
 }
 
 func (e *emu) primary(i int) (int, bool, emuStatus) {
