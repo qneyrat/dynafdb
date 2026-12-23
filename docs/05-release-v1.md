@@ -29,7 +29,8 @@ Ce choix retire de la v1 presque tous les « manques connus de P6 » du README.
 - [ ] Fusionner la PR #1 sur GitHub. Ses conflits avec `main` sont résolus et sa CI est verte ; elle est déjà fusionnée, en local, dans `release-v1`.
 - [ ] Fusionner `ci` dans `main` et retirer la branche `ci` du déclencheur. Le premier passage est vert (gofmt, vet, `go test -race`).
 - [ ] Ouvrir la PR de `release-v1` vers ce `main`.
-- [ ] Refaire ce que la PR dit ne pas avoir relancé : conformité à une cellule, `smoke.py`, scénarios de backup et d'export. Le « 5 895 / 5 895 » date d'avant les corrections.
+- [x] Conformité à une cellule refaite le 23/12/2026 sur `release-v1` (Go 1.26.12) : 5 895 / 5 895, aucune 5xx ; `smoke.py` : 31 étapes, aucun écart inattendu.
+- [ ] Refaire les scénarios de backup et d'export de bout en bout.
 - [ ] Refaire 10 000 histoires de linéarisabilité après la résolution des conflits.
 
 Sortie : `main` vert, conformité à une cellule au niveau de référence.
