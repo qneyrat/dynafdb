@@ -65,7 +65,13 @@ type State struct {
 
 // Replica is one replica of a global table.
 type Replica struct {
-	Region      string `json:"region"`
+	Region string `json:"region"`
+	// TableID is the catalog ID of the replica table in its region (MREC
+	// and 2017), the incarnation the inter-region requests about it name
+	// (peer.go). Empty in a state written before it existed, or before
+	// the region answered: requests then fall back to a describe
+	// (delete-replica) or are not bound (put-state, remove-region).
+	TableID     string `json:"tableId,omitempty"`
 	Status      string `json:"status"`
 	Progress    string `json:"progress,omitempty"`
 	Description string `json:"description,omitempty"`
@@ -148,6 +154,15 @@ func (s *State) Witness(r string) *Witness {
 		}
 	}
 	return nil
+}
+
+// tableID returns the table ID of the replica of region r ("" when absent
+// or unknown).
+func (s *State) tableID(r string) string {
+	if x := s.Replica(r); x != nil {
+		return x.TableID
+	}
+	return ""
 }
 
 // RemoveReplica drops the replica of region r.

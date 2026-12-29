@@ -27,6 +27,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/export"
+	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/fdbx/fdbtest"
 	"github.com/qneyrat/dynafdb/internal/jobs"
 	"github.com/qneyrat/dynafdb/internal/server"
@@ -52,6 +53,7 @@ func (c *clock) Add(d time.Duration) {
 
 type env struct {
 	t      *testing.T
+	db     *fdbx.DB
 	srv    *server.Server
 	q      *jobs.Queue
 	reg    *jobs.Registry
@@ -85,7 +87,7 @@ func newEnv(t *testing.T, cfg export.Config) *env {
 	}
 	cfg.Now = clk.Now
 	srv, err := server.New(server.Config{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: reg,
-		Backup: backup.Config{Now: clk.Now, Segments: 4, StepItems: 7}, Export: cfg}, cat, eng)
+		Backup: backup.Config{Now: clk.Now, Segments: 4, StepItems: 7, LatestLag: time.Second}, Export: cfg}, cat, eng)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +99,7 @@ func newEnv(t *testing.T, cfg export.Config) *env {
 			return aws.Credentials{AccessKeyID: "x", SecretAccessKey: "x", Source: "test"}, nil
 		}),
 	})
-	return &env{t: t, srv: srv, q: q, reg: reg, clock: clk, client: client, s3: mem, ctx: ctx}
+	return &env{t: t, db: db, srv: srv, q: q, reg: reg, clock: clk, client: client, s3: mem, ctx: ctx}
 }
 
 func (e *env) runJobs() {
@@ -643,6 +645,10 @@ func TestIncrementalExport(t *testing.T) {
 	_, err := e.client.ExportTableToPointInTime(e.ctx, &dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "inc"), S3Bucket: aws.String("bkt"),
 		ExportType: ddb.ExportTypeIncrementalExport, IncrementalExportSpecification: &ddb.IncrementalExportSpecification{ExportFromTime: aws.Time(to), ExportToTime: aws.Time(from)}})
 	e.wantErr(err, "InvalidExportTimeException", "")
+	// An end after LatestRestorableDateTime (now - LatestLag, 1 s here).
+	_, err = e.client.ExportTableToPointInTime(e.ctx, &dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "inc"), S3Bucket: aws.String("bkt"),
+		ExportType: ddb.ExportTypeIncrementalExport, IncrementalExportSpecification: &ddb.IncrementalExportSpecification{ExportFromTime: aws.Time(from), ExportToTime: aws.Time(e.clock.Now())}})
+	e.wantErr(err, "InvalidExportTimeException", "")
 }
 
 // TestImportCSV imports zstd CSV files with HeaderList and a delimiter:
@@ -808,6 +814,10 @@ func TestErrors(t *testing.T) {
 	e.wantErr(err, "ValidationException", "This action is only supported by accounts that match the resource owner’s account.")
 	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "pitr"), ExportTime: aws.Time(e.clock.Now().Add(-time.Hour))})
 	e.wantErr(err, "InvalidExportTimeException", "")
+	// After LatestRestorableDateTime (now - LatestLag, 1 s here): a time
+	// that recent has no stable cut yet.
+	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "pitr"), ExportTime: aws.Time(e.clock.Now().Add(-500 * time.Millisecond))})
+	e.wantErr(err, "InvalidExportTimeException", "")
 	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "pitr"), S3Bucket: aws.String("-bad")})
 	e.wantErr(err, "ValidationException", `1 validation error detected: Value '-bad' at 's3Bucket' failed to satisfy constraint: Member must satisfy regular expression pattern: ^[a-z0-9A-Z]+[\.\-\w]*[a-z0-9A-Z]+$`)
 	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "pitr"), ExportType: ddb.ExportTypeIncrementalExport})
@@ -916,6 +926,7 @@ func TestParallelWorkers(t *testing.T) {
 	e.enablePITR("par")
 	e.clock.Add(time.Minute)
 	at := e.clock.Now()
+	e.clock.Add(time.Second) // LatestLag
 	ctx, cancel := context.WithCancel(e.ctx)
 	var wg sync.WaitGroup
 	for _, owner := range []string{"w1", "w2"} {
@@ -1195,6 +1206,7 @@ func TestIncrementalDeepItem(t *testing.T) {
 	}
 	e.clock.Add(time.Second)
 	to := e.clock.Now()
+	e.clock.Add(time.Second) // LatestLag
 	out, err := e.client.ExportTableToPointInTime(e.ctx, &dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "deep"), S3Bucket: aws.String("bkt"),
 		S3Prefix: aws.String("deep"), ExportType: ddb.ExportTypeIncrementalExport,
 		IncrementalExportSpecification: &ddb.IncrementalExportSpecification{ExportFromTime: aws.Time(from), ExportToTime: aws.Time(to)}})

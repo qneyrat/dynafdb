@@ -202,7 +202,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 		cells[i] = placement.Cell{Name: st.name, Server: st.srv}
 	}
 	router, err := placement.New(ctx, placement.Config{Cells: cells, Directory: dir, Policy: policy, Auth: o.auth,
-		Credentials: keys.Credentials(), Logger: log, Metrics: front.Metrics()})
+		SigningRegion: o.region, Credentials: keys.Credentials(), Logger: log, Metrics: front.Metrics()})
 	if err != nil {
 		return err
 	}
@@ -237,7 +237,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 	}
 	var hs *http.Server
 	if o.api {
-		hs = &http.Server{Addr: o.listen, Handler: router, ReadHeaderTimeout: 10 * time.Second}
+		hs = apiServer(o.listen, router) // flags_http.go
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -258,7 +258,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 		if ln, err := net.Listen("tcp", *adminListen); err != nil {
 			log.Error("admin listener disabled", "addr", *adminListen, "err", err)
 		} else {
-			admin = &http.Server{Handler: front.Handler(ready), ReadHeaderTimeout: 10 * time.Second}
+			admin = adminServer(front.Handler(ready))
 			go func() {
 				if err := admin.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 					log.Error("admin listener", "err", err)

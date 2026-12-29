@@ -138,12 +138,8 @@ func (e *Engine) PreparePut(t *catalog.Table, in *api.PutItemInput) (*WriteOp, e
 	if err := types.ValidateItemKey(in.Item, t.KeySchema); err != nil {
 		return nil, clientError(err)
 	}
-	for _, h := range e.hooks {
-		if v, ok := h.(ItemValidator); ok {
-			if err := v.ValidateItem(t, WritePut, in.Item); err != nil {
-				return nil, clientError(err)
-			}
-		}
+	if err := e.validateItem(t, WritePut, in.Item); err != nil { // again in Check if t changes
+		return nil, err
 	}
 	cond, err := e.condition(t, in.ConditionExpression, in.Expected, in.ConditionalOperator, in.ExpressionAttributeNames, in.ExpressionAttributeValues, MsgValuesWithoutCond)
 	if err != nil {

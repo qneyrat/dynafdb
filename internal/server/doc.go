@@ -112,7 +112,11 @@
 // signatures are verified by package sigv4 against the access keys stored
 // in the catalog (catalog.CredentialStore, cached 10 s; created with
 // dynafdbctl keys create). Config.SigningRegion restricts the accepted
-// region; empty accepts any. "signed" (AuthSigned, auth_signed.go) behaves
+// region; empty accepts any (cmd/dynafdb sets it to -region in every mode:
+// one cell, the -cells router through placement.Config.SigningRegion, the
+// -peer-regions front through NewAuthenticator). sigv4 authenticates and
+// does not authorize: a valid key may call every operation on every
+// table, and Principal.Data is not read. "signed" (AuthSigned, auth_signed.go) behaves
 // like DynamoDB Local: a request without an Authorization header gets
 // MissingAuthenticationTokenException, any key and signature are accepted;
 // test/conformance needs it for the rows that send unsigned requests.

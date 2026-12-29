@@ -409,7 +409,7 @@ func TestReadyz(t *testing.T) {
 	if st, _ := get(e.admin + "/healthz"); st != 200 {
 		t.Fatalf("healthz: %d", st)
 	}
-	if st, b := get(e.admin + "/debug/pprof/cmdline"); st != 200 || b == "" {
+	if st, b := get(e.admin + "/debug/pprof/heap?debug=1"); st != 200 || b == "" {
 		t.Fatalf("pprof: %d", st)
 	}
 	if m := e.scrape(); m["dynafdb_ready"] != 1 {

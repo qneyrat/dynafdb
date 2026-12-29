@@ -16,9 +16,12 @@ import (
 //	/healthz        200 "ok" while the process runs (liveness)
 //	/readyz         200 "ok", or 503 with the reason (FDB unreachable,
 //	                catalog unreadable, draining): readiness
-//	/debug/pprof/   the net/http/pprof handlers
+//	/debug/pprof/   the net/http/pprof handlers, except cmdline (404):
+//	                the command line carries secrets passed as flags
 //
-// ready may be nil (readyz then answers like healthz).
+// The listener has no authentication: bind it to loopback, or restrict it
+// (cmd/dynafdb defaults -admin-listen to 127.0.0.1:9100). ready may be nil
+// (readyz then answers like healthz).
 func (o *Obs) Handler(ready *Readiness) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.InstrumentMetricHandler(o.reg,
@@ -52,7 +55,12 @@ func (o *Obs) Handler(ready *Readiness) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.HandleFunc("/debug/pprof/", pprof.Index)
-	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	// Not pprof.Cmdline: os.Args holds -s3-secret-key and the like. The
+	// index still lists it; pprof.Index would answer "Unknown profile",
+	// this says why.
+	mux.HandleFunc("/debug/pprof/cmdline", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "cmdline is not served: the command line may carry secrets", http.StatusNotFound)
+	})
 	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)

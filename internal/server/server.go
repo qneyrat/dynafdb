@@ -57,7 +57,8 @@ type Config struct {
 	// nil disables it (the default: DynamoDB Local does not throttle).
 	Throttle *throttle.Config
 	// Backup configures backups and point-in-time recovery (backup.go,
-	// package backup); zero values take the package defaults.
+	// package backup); zero values take the package defaults, but for
+	// Backup.Logger, which defaults to Logger.
 	Backup backup.Config
 	// Export configures S3 exports and imports (export.go, package
 	// export); zero values take the package defaults.

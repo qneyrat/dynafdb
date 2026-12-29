@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -110,7 +113,12 @@ func (r *Router) allExist(ctx context.Context, parts []*part) (bool, error) {
 // the first table it does not hold. Then each cell validates its share
 // (engine.WithValidateOnly) and, only when every share is valid, each
 // share runs; the answers are merged. A share refused while others ran
-// (throttled, or 503) has all its items in Unprocessed*.
+// has all its items in Unprocessed* only when its error proves that none
+// of them was applied (refusedShare); any other error of a BatchWriteItem
+// share fails the whole request (UnprocessedItems are, for the client,
+// requests not applied: its resend would undo the writes made since). A
+// share whose handler panicked (it may have run) fails the whole request
+// with InternalServerError, as a panic does on one cell.
 func (r *Router) batch(ctx context.Context, req *protocol.Request) (any, error) {
 	var top map[string]json.RawMessage
 	var items map[string]json.RawMessage
@@ -172,15 +180,28 @@ func (r *Router) splitBatch(ctx context.Context, req *protocol.Request, top, ite
 		subs[i] = withBody(req, body)
 	}
 	vctx := engine.WithValidateOnly(ctx)
-	_, verrs := r.parallel(vctx, parts, subs)
+	_, verrs, err := r.parallel(vctx, parts, subs)
+	if err != nil {
+		return nil, err
+	}
 	for _, err := range verrs {
 		if err != nil {
 			return nil, err
 		}
 	}
-	outs, errs := r.parallel(ctx, parts, subs)
+	outs, errs, err := r.parallel(ctx, parts, subs)
+	if err != nil {
+		// A share panicked, maybe after it committed: not Unprocessed*.
+		return nil, err
+	}
 	var bodies [][]byte
 	var firstErr error
+	for i := range parts {
+		if errs[i] != nil && !refusedShare(req.Operation, errs[i]) {
+			// Some of the share may have been applied (review C6).
+			return nil, errs[i]
+		}
+	}
 	for i := range parts {
 		if errs[i] != nil {
 			if firstErr == nil {
@@ -201,6 +222,31 @@ func (r *Router) splitBatch(ctx context.Context, req *protocol.Request, top, ite
 	return mergeOutputs(bodies)
 }
 
+// refusedShare reports a share error of a split batch that proves nothing
+// of the share was applied, so that the share can go to Unprocessed*.
+// BatchGetItem: any error (a read; resending it loses nothing).
+// BatchWriteItem: only a refusal before the first transaction group runs:
+// throttling (the admission interceptor, or engine.gateWrites admitting
+// nothing) and ResourceNotFoundException, which the engine answers only
+// when no group committed (once one did, a table gone puts the rest in
+// UnprocessedItems itself). Any other error may follow committed groups:
+// a 5xx (a group of unknown outcome, a 500), or a client error of a later
+// group (the engine answers it whatever committed before).
+func refusedShare(op string, err error) bool {
+	if op != "BatchWriteItem" {
+		return true
+	}
+	pe, ok := protocol.AsError(err)
+	if !ok {
+		return false
+	}
+	switch pe.Name() {
+	case "ThrottlingException", "ProvisionedThroughputExceededException", "RequestLimitExceeded", "ResourceNotFoundException":
+		return true
+	}
+	return false
+}
+
 func countErrs(errs []error) int {
 	n := 0
 	for _, e := range errs {
@@ -211,20 +257,43 @@ func countErrs(errs []error) int {
 	return n
 }
 
-// parallel dispatches subs[i] to parts[i].c concurrently.
-func (r *Router) parallel(ctx context.Context, parts []*part, subs []*protocol.Request) ([]any, []error) {
-	outs := make([]any, len(parts))
-	errs := make([]error, len(parts))
+// parallel dispatches subs[i] to parts[i].c concurrently. err is
+// InternalServerError when a share's handler panicked (dispatchShare): the
+// whole request fails then, since that share may have run.
+func (r *Router) parallel(ctx context.Context, parts []*part, subs []*protocol.Request) (outs []any, errs []error, err error) {
+	outs = make([]any, len(parts))
+	errs = make([]error, len(parts))
+	var panicked atomic.Bool
 	var wg sync.WaitGroup
 	for i := range parts {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			outs[i], errs[i] = parts[i].c.srv.Dispatch(ctx, subs[i])
+			outs[i], errs[i] = r.dispatchShare(ctx, parts[i].c, subs[i], &panicked)
 		}(i)
 	}
 	wg.Wait()
-	return outs, errs
+	if panicked.Load() {
+		return outs, errs, protocol.NewInternalServerError("")
+	}
+	return outs, errs, nil
+}
+
+// dispatchShare runs a share of a request in cell c on a goroutine of its
+// own, where a panic of the handler would kill the process (the recover of
+// protocol.Server covers the request's goroutine only): it is logged as the
+// direct path logs it, panicked is set, and the share answers
+// InternalServerError.
+func (r *Router) dispatchShare(ctx context.Context, c *cellRef, req *protocol.Request, panicked *atomic.Bool) (out any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			panicked.Store(true)
+			r.log.Error("panic serving request", "request_id", req.RequestID, "op", req.Operation, "cell", c.name,
+				"panic", fmt.Sprint(p), "stack", string(debug.Stack()))
+			out, err = nil, protocol.NewInternalServerError("")
+		}
+	}()
+	return c.srv.Dispatch(ctx, req)
 }
 
 // ---- TransactWriteItems, TransactGetItems, ExecuteTransaction
@@ -481,12 +550,18 @@ func (r *Router) batchStatements(ctx context.Context, req *protocol.Request) (an
 			o2, e2 := c.srv.Dispatch(ctx, withBody(req, body))
 			if e2 != nil {
 				// The primary's statements already ran: a refusal of this
-				// share (duplicate keys among its statements, throttling,
-				// 503) becomes the answer of each of its statements rather
-				// than of the request. One cell would refuse the whole
-				// request for duplicates (known difference, doc.go).
+				// share (duplicate keys among its statements, throttling)
+				// becomes the answer of each of its statements rather than
+				// of the request. One cell would refuse the whole request
+				// for duplicates (known difference, doc.go). exec answers
+				// a client error only before it runs any statement (later
+				// ones go in Responses); a server error (500, the 503 of a
+				// spent retry budget) may follow writes of the share, so a
+				// share of writes then fails the whole request, as on one
+				// cell, rather than answering them as failed statements
+				// the client would run again (review C6).
 				pe, ok := protocol.AsError(e2)
-				if !ok {
+				if !ok || pe.Status >= 500 && writesAmong(kinds, idx) {
 					return nil, e2
 				}
 				for _, i := range idx {
@@ -523,6 +598,17 @@ func (r *Router) batchStatements(ctx context.Context, req *protocol.Request) (an
 	}
 	m["Responses"] = b
 	return encodeNoEscape(m)
+}
+
+// writesAmong reports whether one of the statements idx is a write.
+func writesAmong(kinds []partiql.StmtKind, idx []int) bool {
+	for _, i := range idx {
+		switch kinds[i] {
+		case partiql.StmtInsert, partiql.StmtUpdate, partiql.StmtDelete:
+			return true
+		}
+	}
+	return false
 }
 
 // notFoundStatement reports a statement answered ResourceNotFound.

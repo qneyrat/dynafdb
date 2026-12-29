@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -22,6 +23,7 @@ const (
 	DefaultCutMargin     = time.Minute
 	DefaultCompactEvery  = time.Hour
 	DefaultMaintainEvery = time.Minute
+	DefaultReadPinLease  = 5 * time.Minute
 )
 
 // Config configures the backup service. Zero values take the defaults.
@@ -38,12 +40,19 @@ type Config struct {
 	// one undo, replay or compaction step reads.
 	StepItems, StepBytes, StepRecords int
 	// LatestLag is how far LatestRestorableDateTime is behind now (five
-	// minutes, as DynamoDB).
+	// minutes, as DynamoDB). It must be at least CutMargin: a time later
+	// than now - CutMargin has no stable cut yet (a write requested before
+	// it may still commit), so two restores or exports of it could differ.
+	// New does not raise it (tests set a short lag with a fake clock and
+	// no write in flight); the caller checks it (cmd/dynafdb raises a
+	// default lag to the margin, warns on an explicit lower one).
 	LatestLag time.Duration
 	// CutMargin bounds how far journal record times may be out of commit
 	// order (request time taken before the retry loop, clock skew between
 	// API processes): the time-to-version cut scans that far around the
-	// restore time. It must exceed the FDB retry budget plus clock skew.
+	// restore time. It must exceed the FDB retry budget, plus the 5 s life
+	// of a transaction's last attempt (fdbx.TxTimeoutMillis), plus the
+	// clock skew; cmd/dynafdb enforces budget + 10 s (flags_backup.go).
 	CutMargin time.Duration
 	// CompactEvery is how far the PITR base may lag behind the start of the
 	// recovery window before a compaction rolls it forward.
@@ -54,6 +63,15 @@ type Config struct {
 	// Day overrides one day (tests): RecoveryPeriodInDays * Day is the
 	// recovery window.
 	Day time.Duration
+	// ReadPinLease is how long the pin of a MaterializeAt (ReadTableAt)
+	// lives without progress: every step of the read renews it, and the
+	// maintenance job removes a pin whose lease expired (its process died).
+	// Default DefaultReadPinLease (cmd/dynafdb: -backup-read-pin-lease).
+	ReadPinLease time.Duration
+	// Logger receives the warnings of the maintenance job (a PITR base
+	// copy restarted); default slog.Default() (internal/server/backup.go
+	// sets the server's logger).
+	Logger *slog.Logger
 }
 
 // Service implements on-demand backups, point-in-time recovery and
@@ -65,6 +83,12 @@ type Service struct {
 	cfg   Config
 	l     layout
 	store *FDBStore
+	// afterFillStep, when set, runs after each committed step of
+	// fillImage (tests: time passing during a long read).
+	afterFillStep func()
+	// afterSearchShard, when set, runs in each step of a maintenance cut
+	// search (cutSearch), after the shard it searched (tests).
+	afterSearchShard func(kind string, shard int)
 }
 
 // New opens the backup service of the engine's cell.
@@ -98,6 +122,12 @@ func New(ctx context.Context, eng *engine.Engine, cfg Config) (*Service, error) 
 	}
 	if cfg.Day <= 0 {
 		cfg.Day = 24 * time.Hour
+	}
+	if cfg.ReadPinLease <= 0 {
+		cfg.ReadPinLease = DefaultReadPinLease
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
 	}
 	dir, err := eng.DB.Dir(ctx, "backups")
 	if err != nil {

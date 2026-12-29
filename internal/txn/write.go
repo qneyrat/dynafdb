@@ -3,6 +3,7 @@ package txn
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -484,12 +485,17 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 // runWrite is runWriteOnce, run once more when its transaction was too
 // large for FoundationDB and a mutation hook could lighten it
 // (engine.LargeWriteHook: the backup journal writes the old images of an
-// on-demand backup beforehand, in transactions of their own). The loop
-// that failed did not commit its last attempt (transaction_too_large is
-// final); the rerun is a new loop with its own marker.
+// on-demand backup beforehand, in transactions of their own). Only a loop
+// known to have applied nothing, and whose attempts can no longer commit,
+// is run again (errTooLarge): its first attempt's commit was refused as
+// too large (transaction_too_large is final), or a later attempt past
+// fdbx.TxSizeLimit committed the failure record alone. The rerun is a new
+// loop with its own marker. A transaction still too large answers
+// ValidationException MsgPayloadTooLarge with its approximate size.
 func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
 	out, err := x.runWriteOnce(ctx, acts, token, hash, origin)
-	if !fdbx.IsCode(err, fdbx.CodeTransactionTooLarge) {
+	var tl errTooLarge
+	if !errors.As(err, &tl) {
 		return out, err
 	}
 	var targets []engine.WriteTarget
@@ -502,10 +508,26 @@ func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, h
 	if perr != nil {
 		return nil, perr
 	}
-	if !did {
-		return out, err
+	if did {
+		out, err = x.runWriteOnce(next, acts, token, hash, origin)
+		if !errors.As(err, &tl) {
+			return out, err
+		}
 	}
-	return x.runWriteOnce(next, acts, token, hash, origin)
+	// What the request writes beyond its payload makes the difference:
+	// stream records with old and new images, the journal records of a
+	// backup in progress, the whole items small Updates rewrite.
+	return nil, validationf(MsgPayloadTooLarge, tl.size)
+}
+
+// errTooLarge ends a loop whose transaction is too large for FoundationDB
+// (past fdbx.TxSizeLimit) and that applied nothing: no attempt committed
+// the request's writes, and none still can. size is the transaction's
+// approximate size (the payload when it could not be read).
+type errTooLarge struct{ size int64 }
+
+func (e errTooLarge) Error() string {
+	return fmt.Sprintf("txn: transaction too large (%d bytes)", e.size)
 }
 
 // runWriteOnce is one transaction loop (fdbx.RunIdempotent). The marker is
@@ -536,79 +558,190 @@ func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token strin
 			return o, nil
 		},
 	}
-	attempt := 0
+	w := &writeLoop{x: x, acts: acts, token: token, hash: hash, id: id, key: key, origin: origin, now: now}
 	out, err := fdbx.RunIdempotent(ctx, x.DB(), m, func(tr fdb.Transaction) (*outcome, error) {
-		attempt++
-		if token != "" {
-			v, err := fdbx.ReadMarker(tr, key)
-			if err != nil {
-				return nil, err
-			}
-			if v != nil {
-				rec, err := decodeOutcome(fdbx.MarkerPayload(v))
-				if err == nil && rec.Err == nil && now.Sub(rec.time()) < TokenTTL {
-					if string(rec.Hash) != string(hash) {
-						return nil, protocol.NewIdempotentParameterMismatchException("")
-					}
-					for _, a := range acts {
-						// The request succeeded, so its keys fitted: a
-						// table recreated since with another key schema.
-						// DynamoDB Local then answers the key error.
-						if a.op == nil && (a.reason == types.MsgKeyTypeMismatch || a.reason == types.MsgKeyTooLarge) {
-							return nil, validation(a.reason)
-						}
-					}
-					rp, err := x.replay(tr, acts)
-					if err != nil {
-						return nil, err
-					}
-					return nil, errReplay{rp}
-				}
-				// Expired, a committed failure or unreadable: the token is
-				// free. Clear every piece of the old record, so that a
-				// shorter new record does not leave stale pieces behind.
-				mb, me := fdbx.MarkerRange(key)
-				tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(mb), End: fdb.Key(me)})
-			}
-		}
-		o := &outcome{ID: id, Hash: hash, T: now.UnixMilli()}
-		if attempt > x.maxAttempts() {
-			reasons := make([]protocol.CancellationReason, len(acts))
-			for i := range reasons {
-				reasons[i] = protocol.CancellationReason{Code: CodeTransactionConflict, Message: MsgTransactionOngoing}
-			}
-			return o.fail(canceled(reasons)), nil
-		}
-		consumed, err := x.execute(ctx, tr, acts, origin, now)
-		if err != nil {
-			pe, ok := protocol.AsError(err)
-			if !ok {
-				return nil, err // FoundationDB error (retried) or internal error
-			}
-			if attempt == 1 {
-				return nil, pe
-			}
-			// A previous attempt may have committed later than reported
-			// (commit_unknown_result): commit the failure as the request's
-			// record, so that such a late commit conflicts and fails.
-			return o.fail(pe), nil
-		}
-		o.Consumed = consumed
-		return o, nil
+		w.attempt++
+		w.size = 0
+		w.tooLarge = false
+		return w.run(ctx, tr)
 	})
 	if err != nil {
-		if errors.Is(err, errRerun) {
+		var c errCommitted
+		_, client := protocol.AsError(err)
+		switch {
+		case client:
+			return nil, err
+		case errors.Is(err, errRerun):
 			return nil, errRerun
+		case errors.As(err, &c):
+			return c.out, nil
+		case w.attempt == 1 && fdbx.IsCode(err, fdbx.CodeTransactionTooLarge):
+			// The first attempt's commit was refused as too large: no
+			// attempt committed, none will. A later attempt records the
+			// failure instead when its approximate size is past the limit
+			// (try); its transaction_too_large stays an error otherwise:
+			// an earlier attempt may still commit after
+			// commit_unknown_result.
+			size := w.size
+			if size == 0 {
+				for _, a := range acts {
+					size += int64(a.payload())
+				}
+			}
+			return nil, errTooLarge{size}
 		}
 		return nil, err
 	}
+	if w.tooLarge && out.Err != nil {
+		// The size failure was committed as the request's record (try):
+		// earlier attempts can no longer commit.
+		return nil, errTooLarge{w.size}
+	}
 	return out, nil
+}
+
+// writeLoop is the state of one runWriteOnce loop.
+type writeLoop struct {
+	x      *Executor
+	acts   []*action
+	token  string
+	hash   []byte
+	id     string // the loop's records
+	key    []byte // the marker
+	origin engine.Origin
+	now    time.Time
+
+	attempt  int   // calls of run
+	size     int64 // approximate size of the attempt's transaction, once every action is applied
+	tooLarge bool  // the attempt records the failure of a transaction past fdbx.TxSizeLimit
+}
+
+// errCommitted ends an attempt that found, after a reset, the record of an
+// earlier attempt of the same loop: that attempt committed, and its record
+// is the answer.
+type errCommitted struct{ out *outcome }
+
+func (errCommitted) Error() string { return "txn: committed by an earlier attempt" }
+
+// run is one attempt in tr.
+func (w *writeLoop) run(ctx context.Context, tr fdb.Transaction) (*outcome, error) {
+	o, pe, err := w.try(ctx, tr, nil)
+	if pe == nil {
+		return o, err
+	}
+	// The failure came after some actions were applied (a mutation hook's
+	// client error, or a transaction past the size limit): committing the
+	// failure record in this transaction would commit those writes too.
+	// Start the attempt over at a new read version and record only the
+	// failure. The marker is read again first: an earlier attempt may have
+	// committed since this one read it.
+	if err := fdbx.Reset(tr); err != nil {
+		return nil, err
+	}
+	v, err := fdbx.ReadMarker(tr, w.key)
+	if err != nil {
+		return nil, err
+	}
+	if v != nil {
+		if rec, err := decodeOutcome(fdbx.MarkerPayload(v)); err == nil && rec.ID == w.id {
+			return nil, errCommitted{rec}
+		}
+	}
+	o, _, err = w.try(ctx, tr, pe)
+	return o, err
+}
+
+// try runs the attempt: the token record, then the actions (execute),
+// unless failed is set (after a reset): then the token record, then
+// failed as the request's record. reset is a failure decided after some
+// actions were applied in tr, by an attempt after the first (an error of
+// a mutation hook, or a transaction already past fdbx.TxSizeLimit); run
+// records it in a reset transaction.
+func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protocol.Error) (_ *outcome, reset *protocol.Error, _ error) {
+	x, acts, key, now := w.x, w.acts, w.key, w.now
+	if w.token != "" {
+		v, err := fdbx.ReadMarker(tr, key)
+		if err != nil {
+			return nil, nil, err
+		}
+		if v != nil {
+			rec, err := decodeOutcome(fdbx.MarkerPayload(v))
+			if err == nil && rec.Err == nil && now.Sub(rec.time()) < TokenTTL {
+				if string(rec.Hash) != string(w.hash) {
+					return nil, nil, protocol.NewIdempotentParameterMismatchException("")
+				}
+				for _, a := range acts {
+					// The request succeeded, so its keys fitted: a
+					// table recreated since with another key schema.
+					// DynamoDB Local then answers the key error.
+					if a.op == nil && (a.reason == types.MsgKeyTypeMismatch || a.reason == types.MsgKeyTooLarge) {
+						return nil, nil, validation(a.reason)
+					}
+				}
+				rp, err := x.replay(tr, acts)
+				if err != nil {
+					return nil, nil, err
+				}
+				return nil, nil, errReplay{rp}
+			}
+			// Expired, a committed failure or unreadable: the token is
+			// free. Clear every piece of the old record, so that a
+			// shorter new record does not leave stale pieces behind.
+			mb, me := fdbx.MarkerRange(key)
+			tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(mb), End: fdb.Key(me)})
+		}
+	}
+	o := &outcome{ID: w.id, Hash: w.hash, T: now.UnixMilli()}
+	if failed != nil {
+		return o.fail(failed), nil, nil
+	}
+	if w.attempt > x.maxAttempts() {
+		reasons := make([]protocol.CancellationReason, len(acts))
+		for i := range reasons {
+			reasons[i] = protocol.CancellationReason{Code: CodeTransactionConflict, Message: MsgTransactionOngoing}
+		}
+		return o.fail(canceled(reasons)), nil, nil
+	}
+	consumed, applied, err := x.execute(ctx, tr, acts, w.origin, now)
+	if err != nil {
+		pe, ok := protocol.AsError(err)
+		if !ok {
+			return nil, nil, err // FoundationDB error (retried) or internal error
+		}
+		if w.attempt == 1 {
+			return nil, nil, pe
+		}
+		if applied {
+			return nil, pe, nil
+		}
+		// A previous attempt may have committed later than reported
+		// (commit_unknown_result): commit the failure as the request's
+		// record, so that such a late commit conflicts and fails.
+		return o.fail(pe), nil, nil
+	}
+	if n, err := tr.GetApproximateSize().Get(); err == nil {
+		w.size = n
+	}
+	if w.attempt > 1 && w.size > fdbx.TxSizeLimit {
+		// Its commit would fail with transaction_too_large, which
+		// runWriteOnce cannot take as final after a first attempt (that
+		// one may still commit after commit_unknown_result): record the
+		// failure instead, in a reset transaction; runWrite then sees
+		// errTooLarge.
+		w.tooLarge = true
+		pe, _ := protocol.AsError(validationf(MsgPayloadTooLarge, w.size))
+		return nil, pe, nil
+	}
+	o.Consumed = consumed
+	return o, nil, nil
 }
 
 // execute checks every action, then applies them all, in tr. A failed
 // condition, a key of the wrong type or an item growing past 400 KB is a
 // cancellation reason; other client errors fail the whole request.
-func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*action, origin engine.Origin, now time.Time) ([]capacity.Consumed, error) {
+// applied reports that an error came after the first engine.Apply: tr
+// then holds writes of the request.
+func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*action, origin engine.Origin, now time.Time) (_ []capacity.Consumed, applied bool, _ error) {
 	e := x.Engine
 	tx := engine.NewTx(tr, origin, now)
 	checked := make([]*engine.Checked, len(acts))
@@ -634,7 +767,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 				fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: msg})
 				continue
 			}
-			return nil, err
+			return nil, false, err
 		}
 		if ch.Failed {
 			r := protocol.CancellationReason{Code: CodeConditionalCheckFailed, Message: MsgConditionFailed}
@@ -657,14 +790,14 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 		checked[i] = ch
 	}
 	if reasons != nil {
-		return nil, canceled(reasons)
+		return nil, false, canceled(reasons)
 	}
 	var out []capacity.Consumed
 	pos := map[string]int{}
 	for _, ch := range checked {
 		res, err := e.Apply(ctx, tx, ch)
 		if err != nil {
-			return nil, err
+			return nil, true, err
 		}
 		c := res.Consumed
 		c.Scale(capacity.TransactionMultiplier)
@@ -676,7 +809,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 		}
 		out[j].Merge(c)
 	}
-	return out, nil
+	return out, false, nil
 }
 
 // replay answers a request whose token was already used: DynamoDB reports

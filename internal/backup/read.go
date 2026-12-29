@@ -2,7 +2,9 @@ package backup
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -58,7 +60,7 @@ func (s *Service) MaterializeAt(ctx context.Context, table string, at time.Time)
 			return pre{}, err
 		}
 		if st == nil || !st.Enabled || !st.BaseReady {
-			return pre{}, pitrUnavailable(table)
+			return pre{}, pitrNotReady(table, st)
 		}
 		rv, err := tr.GetReadVersion().Get()
 		if err != nil {
@@ -80,7 +82,7 @@ func (s *Service) MaterializeAt(ctx context.Context, table string, at time.Time)
 	if vsLess(cut, p.baseEnd) {
 		cut = p.baseEnd
 	}
-	pin := "read-" + protocol.NewUUID()
+	pin := readPinPrefix + protocol.NewUUID()
 	img := &Image{ID: "t-" + protocol.NewUUID(), Table: p.t, KS: p.t.KeySchema, Cut: cut, At: at}
 	_, err = fdbx.Run(ctx, s.db, func(tr fdb.Transaction) (struct{}, error) {
 		st, err := s.readPITR(tr, p.t.ID)
@@ -102,6 +104,7 @@ func (s *Service) MaterializeAt(ctx context.Context, table string, at time.Time)
 			st.Pins = map[string]keys.Versionstamp{}
 		}
 		st.Pins[pin] = cut
+		s.renewReadPin(tr, p.t.ID, pin)
 		return struct{}{}, s.writePITR(tr, st)
 	})
 	if err != nil {
@@ -112,16 +115,87 @@ func (s *Service) MaterializeAt(ctx context.Context, table string, at time.Time)
 			return struct{}{}, s.unpin(tr, p.t.ID, pin)
 		})
 	}()
-	if err := s.fillImage(ctx, p.st.Base, p.st.LogStart, img); err != nil {
+	if err := s.fillImage(ctx, p.st.Base, p.st.LogStart, img, pin); err != nil {
 		_ = s.store.Drop(context.WithoutCancel(ctx), img.ID)
 		return nil, err
 	}
 	return img, nil
 }
 
+// readPinPrefix starts the names of MaterializeAt's pins.
+const readPinPrefix = "read-"
+
+// legacyReadPinGrace is the lease the maintenance job gives a read pin
+// found without one (set by a version without leases, maybe still alive).
+const legacyReadPinGrace = time.Hour
+
+// ErrReadPinExpired is returned by MaterializeAt (ReadTableAt) when its
+// pin was removed by the maintenance job: no step of the read renewed it
+// for Config.ReadPinLease. A compaction may have moved the base since: the
+// read fails rather than mix two states.
+var ErrReadPinExpired = errors.New("backup: the pin of the read expired (no progress for ReadPinLease)")
+
+// renewReadPin sets the lease of a read pin to now + ReadPinLease.
+func (s *Service) renewReadPin(tr fdb.Transaction, tableID, pin string) {
+	var b [8]byte
+	binary.BigEndian.PutUint64(b[:], uint64(s.cfg.Now().Add(s.cfg.ReadPinLease).UnixMilli()))
+	tr.Set(s.l.pinLeaseKey(tableID, pin), b[:])
+}
+
+// holdReadPin checks, in a step of a read, that its pin still holds (the
+// lease is read with a conflict: a step racing with its expiry retries and
+// fails), and renews it. Every committed step thus read the base and the
+// journal while the pin kept compactions away.
+func (s *Service) holdReadPin(tr fdb.Transaction, tableID, pin string) error {
+	v, err := tr.Get(s.l.pinLeaseKey(tableID, pin)).Get()
+	if err != nil {
+		return err
+	}
+	if v == nil {
+		return ErrReadPinExpired
+	}
+	s.renewReadPin(tr, tableID, pin)
+	return nil
+}
+
+// expireReadPins removes from st the read pins whose lease expired (their
+// process died before unpinning), and gives a lease to those without one
+// (pinned by an earlier version: legacyReadPinGrace, at least
+// ReadPinLease); st is written when a pin went.
+func (s *Service) expireReadPins(tr fdb.Transaction, st *PITR) error {
+	now := s.cfg.Now()
+	gone := false
+	for pin := range st.Pins {
+		if !strings.HasPrefix(pin, readPinPrefix) {
+			continue
+		}
+		k := s.l.pinLeaseKey(st.TableID, pin)
+		v, err := tr.Get(k).Get()
+		if err != nil {
+			return err
+		}
+		if len(v) != 8 {
+			var b [8]byte
+			binary.BigEndian.PutUint64(b[:], uint64(now.Add(max(legacyReadPinGrace, s.cfg.ReadPinLease)).UnixMilli()))
+			tr.Set(k, b[:])
+			continue
+		}
+		if now.UnixMilli() > int64(binary.BigEndian.Uint64(v)) {
+			delete(st.Pins, pin)
+			tr.Clear(k)
+			gone = true
+		}
+	}
+	if !gone {
+		return nil
+	}
+	return s.writePITR(tr, st)
+}
+
 // fillImage copies the base into img then replays the journal from
-// logStart (PITR.LogStart) to img.Cut onto it.
-func (s *Service) fillImage(ctx context.Context, base string, logStart keys.Versionstamp, img *Image) error {
+// logStart (PITR.LogStart) to img.Cut onto it; each step holds the read's
+// pin (holdReadPin).
+func (s *Service) fillImage(ctx context.Context, base string, logStart keys.Versionstamp, img *Image, pin string) error {
 	for seg := range s.cfg.Segments {
 		begin, end, err := s.store.SegmentRange(base, seg, s.cfg.Segments)
 		if err != nil {
@@ -129,12 +203,18 @@ func (s *Service) fillImage(ctx context.Context, base string, logStart keys.Vers
 		}
 		for begin != nil {
 			begin, err = fdbx.Run(ctx, s.db, func(tr fdb.Transaction) ([]byte, error) {
+				if err := s.holdReadPin(tr, img.Table.ID, pin); err != nil {
+					return nil, err
+				}
 				return s.copyRange(tr, s.store.view(base, img.KS), begin, end, func(item types.Item, size int) error {
 					return s.store.PutTx(tr, img.ID, img.KS, item, size, true)
 				})
 			})
 			if err != nil {
 				return err
+			}
+			if s.afterFillStep != nil {
+				s.afterFillStep()
 			}
 		}
 	}
@@ -144,6 +224,9 @@ func (s *Service) fillImage(ctx context.Context, base string, logStart keys.Vers
 		for begin != nil {
 			var err error
 			begin, err = fdbx.Run(ctx, s.db, func(tr fdb.Transaction) (fdb.Key, error) {
+				if err := s.holdReadPin(tr, img.Table.ID, pin); err != nil {
+					return nil, err
+				}
 				ents, more, err := readLog(tr.Snapshot(), sub, begin, vsKey(sub, img.Cut), false, s.cfg.StepRecords, s.cfg.StepBytes)
 				if err != nil {
 					return nil, err
@@ -169,6 +252,9 @@ func (s *Service) fillImage(ctx context.Context, base string, logStart keys.Vers
 			})
 			if err != nil {
 				return err
+			}
+			if s.afterFillStep != nil {
+				s.afterFillStep()
 			}
 		}
 	}

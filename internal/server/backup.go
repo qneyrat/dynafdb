@@ -19,7 +19,11 @@ const OrderBackup = 75
 // compaction and maintenance jobs.
 func init() {
 	RegisterFeature(Feature{Name: "backup", Order: OrderBackup, Setup: func(s *Server) error {
-		svc, err := backup.New(context.Background(), s.Engine, s.Config.Backup)
+		bc := s.Config.Backup
+		if bc.Logger == nil { // the maintenance job's warnings go to the server's log
+			bc.Logger = s.Config.Logger
+		}
+		svc, err := backup.New(context.Background(), s.Engine, bc)
 		if err != nil {
 			return err
 		}
@@ -41,5 +45,8 @@ func init() {
 }
 
 // Backup returns the backup service (export reads consistent table states
-// through it: backup.Service.MaterializeAt, ReadTableAt, ReadBackup).
+// through it: backup.Service.MaterializeAt, ReadTableAt, ReadBackup). The
+// pin of a MaterializeAt read has a lease (Config.Backup.ReadPinLease,
+// renewed by each step): a read that makes no progress for that long
+// fails with backup.ErrReadPinExpired.
 func (s *Server) Backup() *backup.Service { return s.backup }

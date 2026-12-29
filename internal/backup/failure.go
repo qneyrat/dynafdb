@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -29,20 +30,38 @@ import (
 //   - Restore (backup.restore or backup.pitr-replay): the target, CREATING,
 //     is dropped (DescribeTable: ResourceNotFoundException; its name is
 //     free), the backup is no longer in use, the PITR pin is released.
+//   - PITR base copy (backup.pitr-base, PITR.BaseJob): a new copy starts
+//     into a new base (maybeRestartBase), as for a new enable but keeping
+//     PITR.LogStart: the journal holds every write since the enable,
+//     so a fuzzy copy taken later is as good. The partial base is dropped;
+//     the old job, if retried, no longer matches PITR.Base and ends. An
+//     ABORTED copy restarts too: disabling PITR is how to stop it. The
+//     first restart is at once; a copy that keeps failing restarts with a
+//     doubling backoff, 1 min to 1 h (baseBackoff), counted and with the
+//     last failure in the PITR state (BaseRestarts, BaseError), which the
+//     restores' error reports; a copy that ends clears them.
 //   - Compaction (backup.pitr-compact): ended as if done (endCompaction).
 //     A partial compaction is consistent: every journal record it folded
 //     into the base is before CompactVS and was cleared shard by shard
 //     after being applied, the others are still in the journal, and a
-//     restore replays each shard from its start; restores that waited start.
+//     restore replays each shard from PITR.LogStart; restores that waited
+//     start.
 //
 // A job retried after its cleanup does nothing: its steps see the backup
 // DELETED or the target gone and end; backupCopyDone then enqueues an undo
 // that ends at once, and the OnComplete hooks only touch what still
 // belongs to them. A PITR restore waiting for a compaction has no job yet
-// (restoreState.Job empty) and is left alone. Backups and restores started
-// before their job was recorded (Backup.Job, restoreState) have no failure
-// path; neither has the PITR base copy (backup.pitr-base: PITR stays
-// enabled without a restorable window until disabled, or the job retried).
+// (restoreState.Job empty) and is left alone. Backups, restores and PITR
+// base copies started before their job was recorded (Backup.Job,
+// restoreState, PITR.BaseJob), or whose PITR state a version without
+// BaseJob rewrote, have no failure path: such a base copy leaves PITR
+// enabled without a restorable window until disabled, or its job retried.
+//
+// Pins of MaterializeAt ("read-..."), set outside any job, have a lease
+// instead ('pl', Config.ReadPinLease) that each step of the read renews;
+// the maintenance pass removes a pin whose lease expired (expireReadPins),
+// and a pin without a lease (an earlier version's) gets
+// legacyReadPinGrace.
 
 // restoreState is a restore in progress, at ('r', target ID).
 type restoreState struct {
@@ -201,6 +220,92 @@ func (s *Service) failRestore(tr fdb.Transaction, p restoreParams, why string) e
 		return err
 	}
 	return s.cat.DropTx(tr, p.Target, p.TargetID)
+}
+
+// Backoff of the restarts of a failing PITR base copy: the first restart
+// is at once, each next one waits twice as long after the previous one,
+// up to baseRestartMax. A copy that fails every time (a full copy of the
+// table each attempt, a FAILED job left until the prune) is restarted at
+// 0, 1, 3, 7, 15, 31 and 63 minutes, then once an hour.
+const (
+	baseRestartMin = time.Minute
+	baseRestartMax = time.Hour
+)
+
+// baseBackoff is how long after its n-th restart (1-based) a copy is
+// restarted again if it fails.
+func baseBackoff(n int) time.Duration {
+	if n < 1 {
+		n = 1
+	}
+	if n > 7 { // baseRestartMin << 6 > baseRestartMax
+		return baseRestartMax
+	}
+	return min(baseRestartMax, baseRestartMin<<(n-1))
+}
+
+// maybeRestartBase starts a new copy of the PITR base of t when the job
+// copying it failed, was aborted or deleted (st not ready, alive and
+// enabled; read with a conflict, so a concurrent Retry, Abort or the copy's
+// end makes this transaction retry). The failure is recorded at once
+// (PITR.BaseError); the restart, which drops the partial base and copies
+// into a new one, waits for the backoff (PITR.BaseRetryMs, baseBackoff),
+// is counted (BaseRestarts) and logged. Until it, a retry of the failed
+// job (dynafdbctl jobs retry) resumes the copy where it stopped.
+func (s *Service) maybeRestartBase(tr fdb.Transaction, t *catalog.Table, st *PITR) error {
+	if st.BaseReady || st.BaseJob == "" {
+		return nil
+	}
+	why, err := s.failedJob(tr, st.BaseJob)
+	if err != nil || why == "" {
+		return err
+	}
+	now := s.nowMs()
+	if now < st.BaseRetryMs {
+		// The partial base stays: a Queue.Retry of the job meanwhile
+		// resumes from its cursors into it, which must still hold what
+		// they passed.
+		if st.BaseError == why {
+			return nil
+		}
+		st.BaseError = why
+		return s.writePITR(tr, st)
+	}
+	rv, err := tr.GetReadVersion().Get()
+	if err != nil {
+		return err
+	}
+	s.store.DropTx(tr, st.Base)
+	st.Base = newBaseName(t.ID, rv)
+	segs, err := s.tableSegments(t.Prefix)
+	if err != nil {
+		return err
+	}
+	if st.BaseJob, err = s.enqueueID(tr, KindBaseCopy, copyParams{Table: t.Name, TableID: t.ID, Base: st.Base}, segs); err != nil {
+		return err
+	}
+	st.BaseRestarts++
+	st.BaseRetryMs = now + baseBackoff(st.BaseRestarts).Milliseconds()
+	st.BaseError = why
+	// Logged in the transaction: a retried one may log twice.
+	s.cfg.Logger.Warn("backup: PITR base copy failed, restarted", "table", t.Name, "restarts", st.BaseRestarts,
+		"next", time.UnixMilli(st.BaseRetryMs).UTC(), "job", st.BaseJob, "cause", why)
+	return s.writePITR(tr, st)
+}
+
+// pitrNotReady is the error of a restore (or a read) of a table whose
+// PITR base is not ready: pitrUnavailable, saying that the last copy
+// failed when one did, with the restarts and the next attempt. Not why:
+// the cause (BaseError: a job ID, an FDB or handler error) is internal,
+// for the logs (restartBase) and dynafdbctl jobs show, not for any client
+// allowed to restore.
+func pitrNotReady(name string, st *PITR) error {
+	if st == nil || !st.Enabled || st.BaseError == "" {
+		return pitrUnavailable(name)
+	}
+	return ddbError("PointInTimeRecoveryUnavailableException", fmt.Sprintf(
+		"Point in time recovery is not yet available for table '%s': its base copy failed, restarted %d times, next attempt after %s",
+		name, st.BaseRestarts, time.UnixMilli(st.BaseRetryMs).UTC().Format(time.RFC3339)))
 }
 
 // maybeFailCompaction ends st's compaction when its job failed; true when

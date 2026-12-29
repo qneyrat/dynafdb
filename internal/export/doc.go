@@ -27,7 +27,8 @@
 // (backup/materialize.go):
 //
 //   - FULL_EXPORT at ExportTime (default: now, the read version of the
-//     request): backup.MaterializeTx copies the PITR base into an image
+//     request; an explicit time is at most LatestRestorableDateTime, now -
+//     backup Config.LatestLag, as for the restores): backup.MaterializeTx copies the PITR base into an image
 //     (one task per segment) then replays the journal before the cut (one
 //     task per shard).
 //   - INCREMENTAL_EXPORT over [ExportFromTime, ExportToTime): the state at
@@ -86,8 +87,27 @@
 //
 // S3 errors: a permanent one (NoSuchBucket, AccessDenied, ...) ends the
 // export FAILED with FailureCode "S3" + the S3 code (ours, not verified);
-// a transient one fails the step, which the job framework retries, and
-// the 20th ends it FAILED.
+// a transient one fails the step, which the job framework retries.
+//
+// # Failure path
+//
+// Every job kind has a jobs.Handler.OnFail hook: when the framework fails
+// a job (a task failing maxFailures times in a row, 20, or 5 for KindJoin:
+// S3 errors, a handler error, an FDB error such as transaction_too_large
+// raised by the step or its commit, a spent retry budget), the hook ends
+// the export FAILED (cut unpinned, images dropped) or the import FAILED
+// (table ACTIVE with the rows imported so far) in the transaction that
+// fails the job, with FailureCode "S3" + code or UnknownError
+// (TestUnreachableS3, TestJobFailureEndsExport). A job of the
+// materialization (package backup) that fails enqueues KindFail
+// (backup.Next.Fail), which ends the export FAILED the same way; the
+// other materialization of an incremental export then stops, its pin
+// being gone, and writes nothing into the dropped images. A job retried
+// afterwards (dynafdbctl jobs retry) ends at once: its steps see the
+// export or import no longer IN_PROGRESS. A hook whose transaction spends
+// its retry budget runs again at the step's next failure; one that fails
+// otherwise (not seen) leaves the job FAILED, its Error naming the hook,
+// and the export or import IN_PROGRESS: retry the job.
 //
 // # Imports
 //
@@ -185,15 +205,23 @@
 // # Known differences
 //
 //   - FilterSpecification is refused (not implemented).
-//   - ExportTime may be up to now (the restores stop at now -
-//     LatestLag); the default is the request's read version.
-//   - A task whose step fails 20 times (S3 unreachable, timeouts: each
-//     call is bounded to 4 s, without SDK retries, since it runs inside
-//     the step's transaction) ends the export FAILED (cut unpinned,
-//     images dropped) or the import FAILED (table ACTIVE with the rows
-//     imported so far), FailureCode "S3" + code or UnknownError
-//     (TestUnreachableS3). A job aborted by an operator (dynafdbctl jobs
-//     abort) still leaves its export or import IN_PROGRESS.
+//   - ExportTime, ExportFromTime and ExportToTime must be at most
+//     LatestRestorableDateTime (now - 5 minutes by default, ours: a time
+//     closer to now has no stable cut yet); the default ExportTime is the
+//     request's read version.
+//   - A task whose step fails 20 times in a row (S3 unreachable, timeouts:
+//     each call is bounded to 4 s, without SDK retries, since it runs
+//     inside the step's transaction) ends the export or import FAILED
+//     (Failure path). A job aborted by an operator (dynafdbctl jobs abort)
+//     still leaves its export or import IN_PROGRESS, and so does a job
+//     failed by a worker of an earlier version (without the hooks), or
+//     before the upgrade: retry it (dynafdbctl jobs retry) and it ends
+//     the export or import when it fails again.
+//   - During a rolling upgrade, a worker of an earlier version ignores the
+//     pin and the failure job of a materialization a new version enqueued:
+//     it may keep writing into the image of an export that failed (its
+//     image already dropped by the failure hook), and the image data it
+//     leaves is never cleared.
 //   - S3SseAlgorithm and S3SseKmsKeyId are recorded and reported, not sent
 //     to S3 (the bucket's default encryption applies). S3BucketOwner is
 //     recorded, not checked.

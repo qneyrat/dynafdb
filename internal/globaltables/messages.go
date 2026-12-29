@@ -54,6 +54,13 @@ const (
 func msgUnknownRegion(r string) string { return invalid + "Region " + r + " is not a known region" }
 func msgReplicaExists(r string) string { return invalid + "A replica already exists in Region " + r }
 func msgNoReplica(r string) string     { return invalid + "No replica exists in Region " + r }
+
+// msgReplicaFailed refuses a ReplicaUpdates Update of a CREATION_FAILED
+// replica (dynafdb's: DynamoDB's message is not known).
+func msgReplicaFailed(r string) string {
+	return invalid + "The replica in Region " + r + " is CREATION_FAILED: delete it, then create it again"
+}
+
 func msgDisassociateRegion(local string) string {
 	return invalid + "Disassociate must name the Region of the request (" + local + ")"
 }

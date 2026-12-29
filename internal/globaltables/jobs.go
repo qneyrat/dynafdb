@@ -3,6 +3,7 @@ package globaltables
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"time"
 
@@ -133,7 +134,11 @@ func (s *Service) stepCreate(ctx context.Context, c *cell, tr fdb.Transaction, p
 	// 1. The replica table in its region (idempotent: same group).
 	in := createInput(c.cat, t, true)
 	var out describeResponse
-	if err := s.peers.call(ctx, p.Region, opCreateReplica, createReplicaRequest{Input: in, State: st}, &out); err != nil {
+	cs := clone(st)
+	if own := cs.Replica(s.cfg.Region); own != nil {
+		own.TableID = t.ID
+	}
+	if err := s.peers.call(ctx, p.Region, opCreateReplica, createReplicaRequest{Input: in, State: cs}, &out); err != nil {
 		var pe *peerError
 		if asPeerError(err, &pe) && (pe.Code == codeTableExists || pe.Code == "ValidationException") {
 			return true, s.fail(ctx, tr, c, t, st, r, pe.Message)
@@ -143,6 +148,9 @@ func (s *Service) stepCreate(ctx context.Context, c *cell, tr fdb.Transaction, p
 		}
 		s.cfg.Logger.Warn("globaltables: replica creation, region unreachable", "table", t.Name, "region", p.Region, "err", err)
 		return false, nil
+	}
+	if out.ID != "" {
+		r.TableID = out.ID // the incarnation later requests name (saved with the next settle)
 	}
 	// 2. Items: backfill and catch-up, by the replicator.
 	spec := s.spec(t, st, p.Region)
@@ -166,25 +174,40 @@ func (s *Service) stepCreate(ctx context.Context, c *cell, tr fdb.Transaction, p
 	// replica table leaves CREATING only then), then here, then the other
 	// regions (best effort).
 	r.Status, r.Progress, r.Since = StatusActive, "", s.now()
-	if err := s.peers.call(ctx, p.Region, opPutState, tableGroupRequest{Table: t.Name, Group: st.Group, State: st}, nil); err != nil {
+	if err := s.putState(ctx, p.Region, r.TableID, t, st, false); err != nil {
 		s.cfg.Logger.Warn("globaltables: replica activation, region unreachable", "table", t.Name, "region", p.Region, "err", err)
 		return false, nil
 	}
 	if err := settle(tr, c.cat, t, st); err != nil {
 		return false, err
 	}
-	s.pushState(ctx, t.Name, st, false)
+	s.pushState(ctx, t, st, false)
 	return true, nil
 }
 
-// fail marks a replica CREATION_FAILED and removes what was created in its
-// region (best effort).
+// fail marks a replica CREATION_FAILED, removes what was created in its
+// region and tells the other regions (best effort).
 func (s *Service) fail(ctx context.Context, tr fdb.Transaction, c *cell, t *catalog.Table, st *State, r *Replica, why string) error {
 	region := r.Region
 	r.Status, r.Progress, r.Description, r.Since = StatusCreationFailed, "", why, s.now()
-	_ = s.peers.call(ctx, region, opDeleteReplica, tableGroupRequest{Table: t.Name, Group: st.Group}, nil)
+	_ = s.deleteReplica(ctx, region, t.Name, st)
 	_ = s.cfg.Replicator.Stop(ctx, s.spec(t, st, region))
-	return settle(tr, c.cat, t, st)
+	if err := settle(tr, c.cat, t, st); err != nil {
+		return err
+	}
+	// The other regions learn of the failure: one may hold a link pinned
+	// for this creation, which mrec then drops (its outbox is trimmed
+	// again). Not the failed region: just found unreachable, or its table
+	// dropped.
+	for _, o := range st.Regions() {
+		if o == s.cfg.Region || o == region || s.cfg.Peers[o] == "" {
+			continue
+		}
+		if err := s.putState(ctx, o, st.tableID(o), t, st, false); err != nil {
+			s.cfg.Logger.Warn("globaltables: push state", "table", t.Name, "region", o, "err", err)
+		}
+	}
+	return nil
 }
 
 func (s *Service) stepUpdate(ctx context.Context, c *cell, tr fdb.Transaction, p replicaParams) (bool, error) {
@@ -201,7 +224,13 @@ func (s *Service) stepUpdate(ctx context.Context, c *cell, tr fdb.Transaction, p
 		t.Billing.Read = *r.ReadOverride
 	}
 	if p.Region != s.cfg.Region && s.cfg.Peers[p.Region] != "" {
-		if err := s.peers.call(ctx, p.Region, opPutState, tableGroupRequest{Table: t.Name, Group: st.Group, State: st}, nil); err != nil {
+		// A replica table created again there since this state recorded
+		// it gets the state under its new ID (recorded by settle); a region
+		// with no table of the group left can never take it: the update
+		// ends here (only its own leave or a Delete changes that).
+		if err := s.putState(ctx, p.Region, r.TableID, t, st, false); errors.Is(err, errNoReplica) {
+			s.cfg.Logger.Warn("globaltables: replica update, region has no replica table", "table", t.Name, "region", p.Region, "err", err)
+		} else if err != nil {
 			s.cfg.Logger.Warn("globaltables: replica update, region unreachable", "table", t.Name, "region", p.Region, "err", err)
 			return false, nil
 		}
@@ -209,8 +238,27 @@ func (s *Service) stepUpdate(ctx context.Context, c *cell, tr fdb.Transaction, p
 	if err := settle(tr, c.cat, t, st); err != nil {
 		return false, err
 	}
-	s.pushState(ctx, t.Name, st, false)
+	s.pushState(ctx, t, st, false)
 	return true, nil
+}
+
+// deleteReplica drops region's replica table of st's group: the table st
+// records (or, for a state without its ID, the one of the group the region
+// has now); a record older than the region's replica (dropped and created
+// again since, the push missed here) is corrected by callReplica. A region
+// with no table of the group left is done.
+func (s *Service) deleteReplica(ctx context.Context, region, name string, st *State) error {
+	id, err := s.replicaTableID(ctx, region, name, st)
+	if err != nil || id == "" {
+		return err
+	}
+	err = s.callReplica(ctx, region, opDeleteReplica, name, st, id, func(id string) any {
+		return tableGroupRequest{Table: name, Group: st.Group, ID: id}
+	})
+	if errors.Is(err, errNoReplica) {
+		return nil
+	}
+	return err
 }
 
 func (s *Service) stepDelete(ctx context.Context, c *cell, tr fdb.Transaction, p replicaParams) (bool, error) {
@@ -222,7 +270,8 @@ func (s *Service) stepDelete(ctx context.Context, c *cell, tr fdb.Transaction, p
 	if r == nil {
 		return true, nil
 	}
-	if err := s.peers.call(ctx, p.Region, opDeleteReplica, tableGroupRequest{Table: t.Name, Group: st.Group}, nil); err != nil && since(r.Since) < s.cfg.CreateTimeout {
+	err = s.deleteReplica(ctx, p.Region, t.Name, st)
+	if err != nil && since(r.Since) < s.cfg.CreateTimeout {
 		s.cfg.Logger.Warn("globaltables: replica deletion, region unreachable", "table", t.Name, "region", p.Region, "err", err)
 		return false, nil
 	}
@@ -242,7 +291,7 @@ func (s *Service) stepDelete(ctx context.Context, c *cell, tr fdb.Transaction, p
 	if err := settle(tr, c.cat, t, st); err != nil {
 		return false, err
 	}
-	s.pushState(ctx, t.Name, st, false)
+	s.pushState(ctx, t, st, false)
 	return true, nil
 }
 
@@ -265,7 +314,10 @@ func (s *Service) stepDisassociate(ctx context.Context, c *cell, tr fdb.Transact
 		if r == s.cfg.Region || s.cfg.Peers[r] == "" {
 			continue
 		}
-		if err := s.peers.call(ctx, r, opRemoveRegion, tableGroupRequest{Table: t.Name, Group: st.Group, Region: s.cfg.Region}, nil); err != nil {
+		err := s.callReplica(ctx, r, opRemoveRegion, t.Name, st, st.tableID(r), func(id string) any {
+			return tableGroupRequest{Table: t.Name, Group: st.Group, Region: s.cfg.Region, ID: id, RegionID: t.ID}
+		})
+		if err != nil && !errors.Is(err, errNoReplica) {
 			s.cfg.Logger.Warn("globaltables: disassociate, region unreachable", "table", t.Name, "region", r, "err", err)
 			return false, nil
 		}
@@ -283,7 +335,7 @@ func (s *Service) stepLeave(ctx context.Context, p replicaParams) (bool, error) 
 		if s.cfg.Peers[r] == "" {
 			continue
 		}
-		if err := s.peers.call(ctx, r, opRemoveRegion, tableGroupRequest{Table: p.Table, Group: p.Group, Region: s.cfg.Region}, nil); err != nil {
+		if err := s.peers.call(ctx, r, opRemoveRegion, tableGroupRequest{Table: p.Table, Group: p.Group, Region: s.cfg.Region, RegionID: p.ID}, nil); err != nil {
 			s.cfg.Logger.Warn("globaltables: leave, region unreachable", "table", p.Table, "region", r, "err", err)
 			return false, nil
 		}

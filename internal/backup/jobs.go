@@ -91,7 +91,9 @@ func (s *Service) Register(reg *jobs.Registry) {
 	reg.Register(KindCompact, jobs.Handler{Step: s.compactStep, OnComplete: s.compactDone})
 	reg.Register(KindMaintain, jobs.Handler{Step: s.maintainStep})
 	s.registerMaterialize(reg) // materialize.go (exports)
-	reg.Schedule(jobs.Schedule{Kind: KindMaintain, Every: s.cfg.MaintainEvery})
+	// Single: no job while the last one is pending (maintainStep's pass
+	// record covers runners of earlier versions, which enqueue anyway).
+	reg.Schedule(jobs.Schedule{Kind: KindMaintain, Every: s.cfg.MaintainEvery, Single: true})
 }
 
 func (s *Service) enqueue(tr fdb.Transaction, kind string, params any, ranges [][2][]byte) error {
@@ -385,7 +387,8 @@ func (s *Service) baseCopyDone(_ context.Context, tr fdb.Transaction, j *jobs.Jo
 	if err != nil || st == nil || st.Base != p.Base {
 		return err
 	}
-	st.BaseReady, st.BaseMs = true, s.nowMs()
+	st.BaseReady, st.BaseMs, st.BaseJob = true, s.nowMs(), ""
+	st.BaseRestarts, st.BaseRetryMs, st.BaseError = 0, 0, ""
 	setVersionstamp(tr, s.l.baseEndKey(p.TableID))
 	return s.writePITR(tr, st)
 }
@@ -563,6 +566,7 @@ func (s *Service) unpin(tr fdb.Transaction, tableID, pin string) error {
 		return nil
 	}
 	delete(st.Pins, pin)
+	tr.Clear(s.l.pinLeaseKey(tableID, pin))
 	return s.writePITR(tr, st)
 }
 
@@ -582,9 +586,16 @@ func (s *Service) compactStep(_ context.Context, tr fdb.Transaction, task *jobs.
 	}
 	shard := s.l.logShard(p.TableID, task.Index)
 	lo, _ := shard.FDBRangeKeys()
-	ents, more, err := readLog(tr, shard, vsKey(shard, st.LogStart), vsKey(shard, p.Cut), false, s.cfg.StepRecords, s.cfg.StepBytes)
-	if err != nil || len(ents) == 0 {
-		return jobs.Step{Done: err == nil}, err
+	from := vsKey(shard, st.LogStart)
+	ents, more, err := readLog(tr, shard, from, vsKey(shard, p.Cut), false, s.cfg.StepRecords, s.cfg.StepBytes)
+	if err != nil {
+		return jobs.Step{}, err
+	}
+	if len(ents) == 0 {
+		// Nothing of this period before the cut: the records before
+		// LogStart (an earlier period's) are cleared all the same.
+		tr.ClearRange(fdb.KeyRange{Begin: lo.FDBKey(), End: from})
+		return jobs.Step{Done: true}, nil
 	}
 	ks, err := s.baseKeySchema(tr, st)
 	if err != nil {

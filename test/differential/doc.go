@@ -7,7 +7,9 @@
 // The tests run in the dev container (they start dynafdb in-process on a
 // private FoundationDB root, with a worker for GSI backfills and the TTL
 // sweep) and reach DynamoDB Local on the host at http://192.168.64.1:8001
-// (DYNAFDB_ORACLE overrides it; the tests skip when it is unreachable).
+// (DYNAFDB_ORACLE overrides it). The tests that need it skip, with the
+// reason, when it does not answer; DYNAFDB_REQUIRE_ORACLE=1 makes them
+// fail instead (for a run whose point is the comparison).
 // scripts/dgo does not forward environment variables, so pass them with
 // container exec -e, for example:
 //
