@@ -439,6 +439,9 @@ func TestCollapseAndEscape(t *testing.T) {
 	if got := canonicalQuery("z=1&a=2&a=1&sp=x%20y&e"); got != "a=1&a=2&e=&sp=x%20y&z=1" {
 		t.Errorf("canonicalQuery = %q", got)
 	}
+	if got := canonicalQuery("X-Amz-Signature=00&x-amz-signature=1"); got != "x-amz-signature=1" {
+		t.Errorf("canonicalQuery with a signature = %q", got)
+	}
 	if got := escape("/a%20b/~c", false); got != "/a%2520b/~c" {
 		t.Errorf("escape = %q", got)
 	}
