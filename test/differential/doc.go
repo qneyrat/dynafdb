@@ -96,6 +96,9 @@
 //   - It never deletes expired items of a table that has a secondary
 //     index (LSI or GSI); the generator only expires items in tables
 //     without index.
+//   - Once TTL has been enabled on another attribute, it may still delete
+//     items by the first one (seed 70088, after a few minutes of run); the
+//     episode is aborted.
 //   - Under load it sometimes loses a table or an index, answers 500, or
 //     leaves an index CREATING or DELETING for more than a minute.
 //   - It shows the stream of a deleted table on a recreated table of the
@@ -103,9 +106,8 @@
 //   - TransactWriteItems capacity: with several actions on a table, Local
 //     often charges equal amounts, or new items, once (not by value alone:
 //     two replaced items are both charged); a Delete of a missing item
-//     costs 1 unit. We charge 2 units per item and per index, as documented
-//     for transactions. Index capacity of transactions is therefore only
-//     compared with one action per table.
+//     costs 1 unit. We charge 2 units per item, and the indexes once, as the
+//     real service does; Local doubles the units of the indexes too.
 //   - TransactWriteItems with two actions on one item: a failing
 //     ConditionCheck cancels the request (with the Put's item as the old
 //     item) instead of the documented ValidationException.

@@ -39,6 +39,8 @@ func Exec(ctx context.Context, s *Side, op *Op, names *Names) any {
 		out := map[string]any{"PutItem": Norm(r)}
 		if r.Status == 200 {
 			out["Deleted"] = waitDeleted(ctx, s, body)
+			d := s.Call(ctx, "DescribeTimeToLive", map[string]any{"TableName": names.Table(op.Slot)})
+			out["TimeToLive"] = Norm(d)
 		}
 		return out
 	}
@@ -345,6 +347,28 @@ type Result struct {
 	// Before and After are the items a write touches, read on our side
 	// around the op (only for ops with RangeGSIs), for known.go.
 	Before, After []any
+	// Indexed holds the tables, by name, that have an index on our side
+	// (only for TransactWriteItems), for known.go.
+	Indexed map[string]bool
+}
+
+// indexedTables tells which tables of a TransactWriteItems have an index.
+func indexedTables(ctx context.Context, s *Side, op *Op, names *Names) map[string]bool {
+	out := map[string]bool{}
+	items, _ := decode(names.Expand(op.Body))["TransactItems"].([]any)
+	for _, it := range items {
+		actions, _ := it.(map[string]any)
+		for _, a := range actions {
+			m, _ := a.(map[string]any)
+			name, _ := m["TableName"].(string)
+			if _, seen := out[name]; seen || name == "" {
+				continue
+			}
+			t, _ := s.Call(ctx, "DescribeTable", map[string]any{"TableName": name}).Body["Table"].(map[string]any)
+			out[name] = t["GlobalSecondaryIndexes"] != nil || t["LocalSecondaryIndexes"] != nil
+		}
+	}
+	return out
 }
 
 // currentItems reads the items a write targets (PutItem, UpdateItem,
@@ -423,12 +447,25 @@ func Episode(ctx context.Context, oracle, ours *Side, ops []*Op, names *Names, o
 			after = currentItems(ctx, ours, op, names)
 		}
 		r := Result{Index: i, Op: op, Oracle: a, Ours: b, Diffs: Compare(a, b), Before: before, After: after}
+		if op.Target == "TransactWriteItems" && len(r.Diffs) > 0 {
+			r.Indexed = indexedTables(ctx, ours, op, names)
+		}
 		r.Abort = oracleFailure(r)
 		onResult(r)
 		if r.Abort != "" {
 			return
 		}
 	}
+}
+
+// expires reports whether the item a ttlExpire op puts has the attribute
+// that an answer of DescribeTimeToLive names.
+func expires(op *Op, ttl any) bool {
+	m, _ := ttl.(map[string]any)
+	d, _ := m["TimeToLiveDescription"].(map[string]any)
+	name, _ := d["AttributeName"].(string)
+	item, _ := body(op)["Item"].(map[string]any)
+	return item[name] != nil
 }
 
 func errMessage(v any) string {
@@ -481,6 +518,10 @@ func oracleFailure(r Result) string {
 			// TTL deletes within 48 hours on the real service; DynamoDB
 			// Local, busy, sometimes takes more than our 30 s.
 			return "DynamoDB Local did not delete an expired item within 30 s"
+		}
+		if ma["Deleted"] == true && mb["Deleted"] == false && !expires(r.Op, mb["TimeToLive"]) {
+			// Its sweep may keep the attribute of an earlier setting.
+			return "DynamoDB Local deleted an item that has no TTL date (another attribute is enabled)"
 		}
 	}
 	if r.Op.Kind == KindTableWait {
