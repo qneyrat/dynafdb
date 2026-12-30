@@ -4,9 +4,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/qneyrat/dynafdb/internal/catalog"
-	"github.com/qneyrat/dynafdb/internal/protocol"
 )
 
 // checkARNShape answers ValidationException "Invalid StreamArn" for a
@@ -22,8 +19,9 @@ import (
 // Local). DynamoDB Local answers ResourceNotFoundException (DescribeStream,
 // GetShardIterator) or an empty list (ListStreams); shorter values keep
 // Local's answers, which the real service gives a length error (not
-// implemented). A well-formed ARN of another account is an
-// AccessDeniedException, as on the service.
+// implemented). A well-formed ARN of another account is not refused here
+// (the real service answers AccessDeniedException; we answer as for a
+// stream that does not exist).
 //
 // With scope false (ListStreams' ExclusiveStartStreamArn), only the shape
 // counts: any partition, service, region and account, even empty, is
@@ -44,9 +42,6 @@ func (s *Service) checkARNShape(arn string, scope bool) error {
 	if !strings.HasPrefix(f[5], "table/") || !ok || name == "" || label == "" || strings.Contains(label, "/") || strings.Contains(name, "/") ||
 		strings.ContainsFunc(name, unicode.IsControl) || strings.ContainsFunc(label, unicode.IsControl) {
 		return validation(MsgInvalidStreamArn)
-	}
-	if scope && f[4] != own[4] {
-		return protocol.NewAccessDeniedException(catalog.MsgAccessDenied)
 	}
 	return nil
 }

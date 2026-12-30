@@ -422,6 +422,11 @@ func parseGet(pe *string, attrs []string, names map[string]string, invalid inval
 	if err := invalid.at("Key"); err != nil {
 		return nil, err
 	}
+	for _, name := range attrs {
+		if len(name) > types.MaxAttributeName {
+			return nil, validation(types.MsgNameTooLarge)
+		}
+	}
 	p, _, err := parseReadProjection(pe, attrs, env)
 	if err != nil {
 		return nil, err

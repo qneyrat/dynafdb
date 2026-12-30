@@ -178,6 +178,9 @@ func TestConfMiscExpressionSizes(t *testing.T) {
 			confAnswer{400, "ValidationException", "1 validation error detected: Invalid ConditionExpression: Expression size has exceeded the maximum allowed size;", nil}},
 		{"long attribute name in UpdateItem", "UpdateItem", `{"TableName":"cm1","Key":{"pk":{"S":"k"}},"UpdateExpression":"SET #n = :v","ExpressionAttributeNames":{"#n":"` + strings.Repeat("é", 32768) + `"},"ExpressionAttributeValues":{":v":{"S":"x"}}}`,
 			confAnswer{400, "ValidationException", "1 validation error detected: Attribute name is too large, must be less than 65536 bytes for key #n", nil}},
+		// As DynamoDB Local for BatchGetItem.
+		{"long attribute name in AttributesToGet", "GetItem", `{"TableName":"cm1","Key":{"pk":{"S":"k"}},"AttributesToGet":["` + strings.Repeat("b", 65536) + `"]}`,
+			confAnswer{400, "ValidationException", "Attribute name is too large, must be less than 65536 bytes", nil}},
 		{"attribute name at the limit", "UpdateItem", `{"TableName":"cm1","Key":{"pk":{"S":"k"}},"UpdateExpression":"SET #n = :v","ExpressionAttributeNames":{"#n":"` + strings.Repeat("b", 65535) + `"},"ExpressionAttributeValues":{":v":{"S":"x"}}}`,
 			confAnswer{200, "", "", nil}},
 	} {
