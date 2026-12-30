@@ -73,6 +73,10 @@ func addNameFaults(c *protocol.Constraints, name string, n int, member string) {
 	}
 }
 
+// NameLength is the length of a table name as the service counts it, in
+// UTF-16 code units.
+func NameLength(name string) int { return utf16Len(name) }
+
 // CheckTableName validates a plain table name of the control plane (nil
 // means absent). Catalog.ControlTableName also takes an ARN.
 func CheckTableName(name *string) error {

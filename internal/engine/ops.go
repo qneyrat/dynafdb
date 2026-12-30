@@ -215,6 +215,9 @@ func (e *Engine) requestTable(ctx context.Context, name *string, m *writeMembers
 	if err != nil {
 		return nil, nil, err
 	}
+	if req, ok := protocol.RequestFromContext(ctx); ok {
+		m.order = func(member string) []string { return protocol.BodyKeys(req.Body, member) }
+	}
 	r, err := parseWrite(m, invalidValues{})
 	if err != nil {
 		return nil, nil, err

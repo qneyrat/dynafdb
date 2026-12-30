@@ -287,12 +287,7 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate) (*expr.Update, er
 		}
 		action := "PUT"
 		if a.Action != nil {
-			action = string(*a.Action)
-		}
-		switch action {
-		case "PUT", "ADD", "DELETE":
-		default:
-			return nil, validation("Member must satisfy enum value set: [ADD, DELETE, PUT]")
+			action = string(*a.Action) // valid: checkMembers
 		}
 		if a.Value == nil {
 			if action != "DELETE" {

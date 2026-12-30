@@ -49,7 +49,8 @@ import (
 //
 // Older checks: a body the service cannot read into typed values goes through
 // checks that word and order things otherwise (protocol.OlderChecks);
-// invalidValues.older says so, and parse* branch on it.
+// invalidValues.older says so, and parse* branch on it. Those of the writes
+// start with the list of older.go.
 
 // requestTableName checks TableName and returns the table it names.
 func requestTableName(name *string) (string, error) {
@@ -196,6 +197,10 @@ type writeMembers struct {
 	condExpr   *string
 	names      map[string]string
 	values     types.Values
+
+	// order gives the names of a map member as the request orders them (nil:
+	// not known), for the checks that list several entries.
+	order func(member string) []string
 }
 
 // writeRequest is a write past its request stage.
@@ -276,6 +281,11 @@ func (m *writeMembers) checkMembers(r *writeRequest) error {
 	}
 	if err == nil {
 		r.rv, err = checkReturnValues(m.returnValues, m.isUpdate)
+	}
+	if err == nil {
+		var c protocol.Constraints
+		m.addActions(&c)
+		err = c.Err()
 	}
 	return err
 }
@@ -777,35 +787,23 @@ func checkSegments(seg, total *int32) error {
 // DeleteItem input whose body holds an invalid attribute value (invalid,
 // from protocol.Unmarshal): that of the first check that fails, the value's
 // own when none comes before it (server precheck, protocol.TypedPrecheck).
-func PrecheckItem(in any, invalid error) error {
+func (e *Engine) PrecheckItem(in any, invalid error) error {
 	v := invalidValues{invalid}
-	var name *string
-	var parse func() error
-	write := func(m *writeMembers) func() error {
-		return func() error {
-			_, err := parseWrite(m, v)
-			return err
-		}
-	}
 	switch in := in.(type) {
 	case *api.PutItemInput:
-		name, parse = in.TableName, write(putMembers(in))
+		return e.precheckWrite(in.TableName, putMembers(in), putOrder, in.Item, v)
 	case *api.DeleteItemInput:
-		name, parse = in.TableName, write(deleteMembers(in))
+		return e.precheckWrite(in.TableName, deleteMembers(in), deleteOrder, in.Key, v)
 	case *api.UpdateItemInput:
-		name, parse = in.TableName, write(updateMembers(in))
+		return e.precheckWrite(in.TableName, updateMembers(in), updateOrder, in.Key, v)
 	case *api.GetItemInput:
-		name, parse = in.TableName, func() error {
-			_, err := parseGetItem(in, v)
+		if _, err := requestTableName(in.TableName); err != nil {
 			return err
 		}
-	default:
-		return invalid
-	}
-	if _, err := requestTableName(name); err != nil {
+		_, err := parseGetItem(in, v)
 		return err
 	}
-	return parse()
+	return invalid
 }
 
 func parseGetItem(in *api.GetItemInput, invalid invalidValues) (*Projector, error) {

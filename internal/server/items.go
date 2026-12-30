@@ -13,14 +13,17 @@ import (
 func init() {
 	RegisterFeature(Feature{Name: "items", Order: OrderItems, Setup: func(s *Server) error {
 		e := s.Engine
-		s.Handle("PutItem", protocol.TypedPrecheck(itemPrecheck[api.PutItemInput], e.PutItem))
-		s.Handle("GetItem", protocol.TypedPrecheck(itemPrecheck[api.GetItemInput], e.GetItem))
-		s.Handle("UpdateItem", protocol.TypedPrecheck(itemPrecheck[api.UpdateItemInput], e.UpdateItem))
-		s.Handle("DeleteItem", protocol.TypedPrecheck(itemPrecheck[api.DeleteItemInput], e.DeleteItem))
+		pre := e.PrecheckItem
+		s.Handle("PutItem", protocol.TypedPrecheck(itemPrecheck[api.PutItemInput](pre), e.PutItem))
+		s.Handle("GetItem", protocol.TypedPrecheck(itemPrecheck[api.GetItemInput](pre), e.GetItem))
+		s.Handle("UpdateItem", protocol.TypedPrecheck(itemPrecheck[api.UpdateItemInput](pre), e.UpdateItem))
+		s.Handle("DeleteItem", protocol.TypedPrecheck(itemPrecheck[api.DeleteItemInput](pre), e.DeleteItem))
 		s.Jobs.Register(engine.KindMarkerGC, e.MarkerGCHandler())
 		s.Jobs.Schedule(jobs.Schedule{Kind: engine.KindMarkerGC, Every: engine.MarkerGCEvery})
 		return nil
 	}})
 }
 
-func itemPrecheck[In any](in *In, invalid error) error { return engine.PrecheckItem(in, invalid) }
+func itemPrecheck[In any](pre func(in any, invalid error) error) func(*In, error) error {
+	return func(in *In, invalid error) error { return pre(in, invalid) }
+}
