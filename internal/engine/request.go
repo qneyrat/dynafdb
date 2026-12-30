@@ -810,6 +810,11 @@ func parseGetItem(in *api.GetItemInput, invalid invalidValues) (*Projector, erro
 	if err := checkReturnConsumedCapacity(in.ReturnConsumedCapacity); err != nil {
 		return nil, err
 	}
+	if in.AttributesToGet != nil && len(in.AttributesToGet) == 0 { // Alternator suite, test_item.py
+		var c protocol.Constraints
+		c.At("AttributesToGet", protocol.MinLength(1))
+		return nil, c.Err()
+	}
 	return parseGet(in.ProjectionExpression, in.AttributesToGet, in.ExpressionAttributeNames, invalid)
 }
 
