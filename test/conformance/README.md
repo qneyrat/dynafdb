@@ -58,10 +58,34 @@ Durée : une quinzaine de minutes par cible avec `JOBS=8`.
   pour les deux cibles) et `tmp/conformance/dynafdb-failures.tsv` (les tests
   de référence qui échouent sur dynafdb).
 
+### La note « service »
+
+C'est elle qui dit si dynafdb répond comme le vrai DynamoDB. `report` la donne
+après le tableau de référence et l'écrit dans `tmp/conformance/service.md` ;
+les tests qui y échouent sont dans `tmp/conformance/service-failures.tsv`.
+
+- Elle compte tous les tests qui ont tourné sur dynafdb, que Local les passe
+  ou non, sauf les ignorés (et xfail) et les exclus. Passés, échoués et exclus
+  par fichier et au total, puis le nombre d'exclus par raison.
+- Les exclus viennent de `excluded/*.tsv`, un fichier par domaine. Une ligne
+  par règle, trois colonnes séparées par des tabulations : regexp sur
+  `suite/fichier` (sans `.py`), regexp sur le nom du test
+  (`classe::test[paramètres]`), raison. Les regexps sont cherchées, pas
+  ancrées : mettre `^` et `$` au besoin. `#` en début de ligne commente.
+- On n'exclut que ce qui est hors sujet : l'utilisateur administrateur
+  d'ExtendDB, l'IAM, la recherche vectorielle... Un test difficile à passer
+  reste un échec. Une règle qui ne correspond à aucun test est signalée.
+
 Les deux suites visent le vrai DynamoDB : ExtendDB a mesuré ses attentes sur
 le service (us-east-1), Alternator les a écrites contre lui. Un test qui
 échoue sur Local décrit souvent un comportement du vrai service que Local
-n'a pas ; il sort de la référence, pas forcément de la cible (décision D13).
+n'a pas ; il sort de la référence, pas de la note « service » (décision D13).
+
+Limite de la note : une vingtaine de fichiers d'ExtendDB portent deux attentes,
+celle du service et celle d'ExtendDB, et choisissent la seconde dès que
+`EXTENDDB_TEST_ENDPOINT` est posé (`_is_real_dynamodb()` dans `conftest.py`),
+donc toujours ici. Répondre comme le service y fait échouer le test : lire le
+test avant de suivre son message, et garder la réponse du service.
 
 ## Adaptations
 

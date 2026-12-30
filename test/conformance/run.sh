@@ -78,8 +78,10 @@ run() { # target url
 
 report() {
   "$PY" "$here/conformance.py" report --ref local --target dynafdb \
-    --markdown "$out/report.md" --failures "$out/dynafdb-failures.tsv"
+    --markdown "$out/report.md" --failures "$out/dynafdb-failures.tsv" \
+    --service-markdown "$out/service.md" --service-failures "$out/service-failures.tsv"
   echo "table: $out/report.md; dynafdb failures (reference tests only): $out/dynafdb-failures.tsv"
+  echo "service score: $out/service.md; its failures: $out/service-failures.tsv"
 }
 
 case "${1:-all}" in

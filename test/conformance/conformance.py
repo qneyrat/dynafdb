@@ -5,6 +5,7 @@ compare them, using DynamoDB Local as the reference.
     conformance.py run    --target local   --url http://localhost:8001 [--suites ...] [--files RE] [-j N]
     conformance.py run    --target dynafdb --url http://localhost:8000
     conformance.py report --ref local --target dynafdb [--markdown FILE] [--failures FILE]
+                          [--service-markdown FILE] [--service-failures FILE]
 
 `run` starts one pytest process per test file (junit XML in
 OUT/<target>/<suite>/<file>.xml, output in .log next to it). A file that has
@@ -15,6 +16,11 @@ passed: DynamoDB Local and the FDB cluster are shared, and a few tests
 `report` keeps as reference only the tests that passed on the reference
 target (skipped, xfail and failed ones are dropped), then prints, per file,
 how many of them pass and fail on the other target.
+
+It then prints the service score: every test that ran on that target,
+whatever it does on the reference, minus the skipped ones and those out of
+scope (excluded/*.tsv). The suites' expectations were measured on the real
+service, which is what dynafdb must answer like (decision D13).
 
 The suites are expected under ROOT/tmp (see run.sh, which fetches them).
 """
@@ -184,6 +190,69 @@ def cmd_run(a):
             print(f"  {suite:12s} {os.path.basename(f):55s} {n:4d}/{tot:<4d} {dt:6.1f}s", flush=True)
 
 
+def read_exclusions():
+    """[(file regexp, test regexp, reason, where)] from excluded/*.tsv."""
+    d = os.path.join(HERE, "excluded")
+    rules = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not f.endswith(".tsv"):
+            continue
+        with open(os.path.join(d, f)) as fh:
+            for n, line in enumerate(fh, 1):
+                line = line.rstrip("\n")
+                if not line.strip() or line.startswith("#"):
+                    continue
+                cols = line.split("\t")
+                if len(cols) != 3 or not all(c.strip() for c in cols):
+                    sys.exit(f"excluded/{f}:{n}: want file regexp, test regexp and reason, separated by tabs")
+                rules.append((re.compile(cols[0]), re.compile(cols[1]), cols[2], f"excluded/{f}:{n}"))
+    return rules
+
+
+def service_score(tgt, rules):
+    """Service score of a target: (markdown, failing tests)."""
+    rows, fails = [], []
+    reasons = {}
+    used = set()
+    skipped = 0
+    for key in sorted(tgt):
+        suite, f = key
+        file_rules = [r for r in rules if r[0].search(f"{suite}/{f}")]
+        p = n = x = 0
+        for name, out in sorted(tgt[key].items()):
+            if out not in ("passed", "failed", "error"):
+                skipped += 1
+                continue
+            rule = next((r for r in file_rules if r[1].search(name)), None)
+            if rule:
+                used.add(rule[3])
+                reasons[rule[2]] = reasons.get(rule[2], 0) + 1
+                x += 1
+            elif out == "passed":
+                p += 1
+            else:
+                n += 1
+                fails.append(f"{suite}\t{f}\t{name}\t{out}")
+        rows.append((suite, f, p, n, x))
+    p, n, x = (sum(r[i] for r in rows) for i in (2, 3, 4))
+    lines = ["| suite | file | passed | failed | excluded |", "|---|---|---:|---:|---:|"]
+    lines += [f"| {s} | {f} | {a} | {b} | {c} |" for s, f, a, b, c in rows]
+    lines.append(f"| **total** | {len(rows)} files | {p} | {n} | {x} |")
+    pct = 100 * p / (p + n) if p + n else 0
+    lines += ["", f"service: {p} of {p + n} passed ({pct:.1f} %), {n} failed, {x} excluded, {skipped} skipped", ""]
+    lines += ["| excluded because | tests |", "|---|---:|"]
+    lines += [f"| {r} | {c} |" for r, c in sorted(reasons.items(), key=lambda i: (-i[1], i[0]))]
+    unused = [r[3] for r in rules if r[3] not in used]
+    if unused:
+        lines += ["", "rules that match no test of this run: " + ", ".join(unused)]
+    return "\n".join(lines) + "\n", fails
+
+
+def write_list(path, lines):
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines) + ("\n" if lines else ""))
+
+
 def cmd_report(a):
     ref = read_results(a.ref)
     tgt = read_results(a.target)
@@ -222,8 +291,14 @@ def cmd_report(a):
         with open(a.markdown, "w") as fh:
             fh.write(text)
     if a.failures:
-        with open(a.failures, "w") as fh:
-            fh.write("\n".join(fails) + ("\n" if fails else ""))
+        write_list(a.failures, fails)
+    text, fails = service_score(tgt, read_exclusions())
+    print(text)
+    if a.service_markdown:
+        with open(a.service_markdown, "w") as fh:
+            fh.write(text)
+    if a.service_failures:
+        write_list(a.service_failures, fails)
 
 
 def main():
@@ -243,6 +318,8 @@ def main():
     q.add_argument("--target", default="dynafdb")
     q.add_argument("--markdown")
     q.add_argument("--failures")
+    q.add_argument("--service-markdown", help="write the service score")
+    q.add_argument("--service-failures", help="write the tests the service score counts as failed")
     q.add_argument("--only-failing", action="store_true")
     a = p.parse_args()
     {"run": cmd_run, "report": cmd_report}[a.cmd](a)
