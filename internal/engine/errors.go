@@ -17,7 +17,7 @@ const (
 	MsgNullKey               = "Cannot have null key for GetItem, DeleteItem, or UpdateItem"
 	MsgNamesWithoutExpr      = "ExpressionAttributeNames can only be specified when using expressions"
 	MsgValuesWithoutExpr     = "ExpressionAttributeValues can only be specified when using expressions"
-	MsgDuplicateAttr         = "Cannot have two attributes with the same name"
+	MsgDuplicateAttr         = "One or more parameter values were invalid: Duplicate value in attribute name: " // the service says "Duplicate" (Alternator suite, test_item.py), the other words are not verified
 	MsgCondOpWithoutExpected = "ConditionalOperator cannot be used without Filter or Expected"
 	MsgLegacyTypeMismatch    = "Type mismatch for attribute to update"
 )

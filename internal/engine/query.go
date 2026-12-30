@@ -616,7 +616,7 @@ func parseReadProjection(pe *string, attrs []string, env *expr.Env) (*Projector,
 	p := &Projector{}
 	for _, a := range attrs {
 		if seen[a] {
-			return nil, nil, validation(MsgDuplicateAttr)
+			return nil, nil, validation(MsgDuplicateAttr + a)
 		}
 		seen[a] = true
 		p.paths = append(p.paths, expr.Path{{Name: a}})
