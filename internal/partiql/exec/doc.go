@@ -104,11 +104,10 @@
 // an INSERT of an existing item a DuplicateItem reason (DynamoDB Local says
 // ValidationError); key problems are cancellation reasons found before
 // anything runs (above).
-// The ClientRequestToken hash covers the statements, their parameters and
-// ReturnConsumedCapacity (absent is NONE; DynamoDB Local ignores it);
-// a reused token with another request is IdempotentParameterMismatchException
-// "Specified idempotent token was used with different request parameters
-// within the idempotency window".
+// A ClientRequestToken compares what the statements do and
+// ReturnConsumedCapacity (package txn, "ClientRequestToken"): the WHERE
+// clause without the key, nested as written (WriteKey), where a comparison
+// with TRUE or FALSE counts (Fold.Written).
 //
 // # Request constraints
 //

@@ -48,7 +48,7 @@ Une partie est hors périmètre ou propre à ExtendDB. Le nombre d'écarts réel
 - [ ] Refaire le passage sur `release-v1`.
 - [ ] Ajouter à `conformance.py` une seconde note, « service », avec une liste d'exclusions justifiées une par une. Publier les deux notes dans le README.
 - [ ] Corriger `docs/dev.md` : Local sert à aller vite, la suite mesurée tranche.
-- [ ] Traiter d'abord ce qui change le comportement : requêtes acceptées à tort, requêtes refusées à tort. Exemple : un `ClientRequestToken` rejoué avec un placeholder renommé répond `IdempotentParameterMismatchException`, alors que la suite attend un succès.
+- [ ] Traiter d'abord ce qui change le comportement : requêtes acceptées à tort, requêtes refusées à tort. Fait : un `ClientRequestToken` rejoué avec un placeholder renommé est un rejeu.
 - [ ] Puis les messages, par famille : `test_expected_operand_types` (215), `test_request_nesting_depth` (212), `test_empty_expression` (198), `test_expression_semantics` (178), `test_binary_base64` (158). Une même cause en couvre souvent beaucoup.
 - [ ] Adapter `test/smoke.py` et `test/differential`, qui comparent à Local.
 

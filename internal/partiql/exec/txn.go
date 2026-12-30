@@ -28,20 +28,37 @@ func memberError(i int, err error) error {
 	return validation(sprintf("Validation failed in TransactStatements[%d]: %s", i, pe.Message))
 }
 
-// RequestHash identifies an ExecuteTransaction for ClientRequestToken: the
-// statements and their parameters, in order, and ReturnConsumedCapacity,
-// absent being NONE (ExtendDB suite; DynamoDB Local ignores it).
+// RequestHash identifies an ExecuteTransaction as written, for
+// ClientRequestToken: the statements and their parameters, in order. It is
+// compared with the token records of the versions that compared nothing else
+// (package txn, identity), so it does not change.
 func RequestHash(in *api.ExecuteTransactionInput) []byte {
 	b, _ := json.Marshal(in.TransactStatements)
-	if r := in.ReturnConsumedCapacity; r != nil && *r != api.ReturnConsumedCapacityNone {
-		b = append(b, *r...)
-	}
 	h := sha256.Sum256(b)
 	return h[:]
 }
 
-// MsgTokenMismatch is ExecuteTransaction's IdempotentParameterMismatchException.
-const MsgTokenMismatch = "Specified idempotent token was used with different request parameters within the idempotency window"
+// tokenCondition is the condition of a write member that a
+// ClientRequestToken compares when it is not op's (txn.Prepared.Where): a
+// DELETE also accepts a missing item.
+func tokenCondition(c *compiled, op *engine.WriteOp) expr.Condition {
+	if c.plan.Kind != partiql.StmtDelete || op.Cond == nil {
+		return nil
+	}
+	_, rest, _ := partiql.WriteKey(c.plan.Cond, c.t.KeySchema, false, c.plan.Folded)
+	return rest
+}
+
+// written is txn.Prepared.Written for the conditions of a plan.
+func written(p *partiql.Plan) func(expr.Condition) (expr.Condition, string) {
+	return func(c expr.Condition) (expr.Condition, string) {
+		f := p.Folded[c]
+		if n, ok := c.(*expr.NotCondition); ok && f.Negated {
+			return n.Cond, f.Written
+		}
+		return c, f.Written
+	}
+}
 
 // ExecuteTransaction implements the ExecuteTransaction operation.
 func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransactionInput) (*api.ExecuteTransactionOutput, error) {
@@ -182,7 +199,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 			stage(i, protocol.CancellationReason{Code: txn.CodeValidationError, Message: pe.Message})
 			continue
 		}
-		ps[i] = txn.Prepared{Op: op, Duplicate: dup}
+		ps[i] = txn.Prepared{Op: op, Duplicate: dup, Where: tokenCondition(c, op), Written: written(c.plan)}
 	}
 	if staged {
 		for i := range reasons {
@@ -201,9 +218,6 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	}
 	consumed, units, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in), in.ReturnConsumedCapacity)
 	if err != nil {
-		if protocol.IsError(err, "IdempotentParameterMismatchException") {
-			return nil, protocol.NewIdempotentParameterMismatchException(MsgTokenMismatch)
-		}
 		return nil, err
 	}
 	out := &api.ExecuteTransactionOutput{Responses: []api.ItemResponse{}}

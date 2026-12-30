@@ -94,6 +94,8 @@ type Plan struct {
 type Fold struct {
 	Literal bool
 	Negated bool
+	// Written is every comparison made in turn, "= true" or "<> false".
+	Written string
 }
 
 // Proj is one projected path and the name of the attribute that holds it in
@@ -638,13 +640,19 @@ func (a *analyzer) fold(n *Node, op expr.CompareOp, b bool) (expr.Condition, err
 	if err != nil {
 		return nil, err
 	}
+	written := op.String() + " " + strconv.FormatBool(b)
 	if (op == expr.CmpEQ) != b {
 		nc := &expr.NotCondition{Cond: c}
-		a.folded[nc] = Fold{Literal: b, Negated: true}
+		a.folded[nc] = Fold{Literal: b, Negated: true, Written: written}
 		return nc, nil
 	}
-	if _, ok := a.folded[c]; !ok && !IsConstant(c) {
-		a.folded[c] = Fold{Literal: b}
+	if !IsConstant(c) {
+		f, ok := a.folded[c]
+		if !ok {
+			f.Literal = b
+		}
+		f.Written += written
+		a.folded[c] = f
 	}
 	return c, nil
 }

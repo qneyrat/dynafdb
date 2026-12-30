@@ -111,13 +111,14 @@ func keyPathTested(t expr.Condition, ks types.KeySchema, folded map[expr.Conditi
 // WHERE condition: one equality with a value on every key attribute among
 // the top-level AND terms. The other terms are the condition on the item.
 // With firstWins (EXISTS), a second equality on a key attribute is part of
-// the condition instead of a refusal.
+// the condition instead of a refusal. The condition keeps the nesting of the
+// others as written: a ClientRequestToken compares it (package txn).
 func WriteKey(c expr.Condition, ks types.KeySchema, firstWins bool, folded map[expr.Condition]Fold) (types.Item, expr.Condition, error) {
 	if c == nil {
 		return nil, nil, errf(MsgMandatoryKey)
 	}
 	key := types.Item{}
-	var rest []expr.Condition
+	taken := map[expr.Condition]bool{} // the equalities that give the key
 	for _, t := range conjuncts(c) {
 		if k := keyPathTested(t, ks, folded); k != "" {
 			return nil, nil, errf(msgKeyScalar, k)
@@ -126,15 +127,13 @@ func WriteKey(c expr.Condition, ks types.KeySchema, firstWins bool, folded map[e
 		if ok && (name == ks.PartitionKey || (ks.HasSortKey() && name == ks.SortKey)) {
 			if _, dup := key[name]; dup {
 				if firstWins {
-					rest = append(rest, t)
 					continue
 				}
 				return nil, nil, errf(msgMultipleOnKey, name)
 			}
 			key[name] = v
-			continue
+			taken[t] = true
 		}
-		rest = append(rest, t)
 	}
 	if _, ok := key[ks.PartitionKey]; !ok {
 		return nil, nil, errf(MsgMandatoryKey)
@@ -147,7 +146,33 @@ func WriteKey(c expr.Condition, ks types.KeySchema, firstWins bool, folded map[e
 	if err := checkKeyTypes(key, ks); err != nil {
 		return nil, nil, err
 	}
-	return key, and(rest), nil
+	return key, without(c, taken, folded), nil
+}
+
+// without is c without the terms taken out of its top-level ANDs, nil when
+// none is left.
+func without(c expr.Condition, taken map[expr.Condition]bool, folded map[expr.Condition]Fold) expr.Condition {
+	if taken[c] {
+		return nil
+	}
+	a, ok := c.(*expr.AndCondition)
+	if !ok {
+		return c
+	}
+	l, r := without(a.Left, taken, folded), without(a.Right, taken, folded)
+	switch {
+	case l == nil:
+		return r
+	case r == nil:
+		return l
+	case l == a.Left && r == a.Right:
+		return c
+	}
+	n := &expr.AndCondition{Left: l, Right: r}
+	if f, ok := folded[c]; ok {
+		folded[n] = f
+	}
+	return n
 }
 
 // checkKeyTypes checks the key values of a key: the sort key first.

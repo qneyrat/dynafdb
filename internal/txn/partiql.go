@@ -31,7 +31,7 @@ type Prepared struct {
 	// Table is the member's table when Op is nil (a token replay reads it).
 	Table *catalog.Table
 	// Where is the condition a ClientRequestToken compares, nested as the
-	// statement writes it; it is not always Op.Cond.
+	// statement writes it, when it is not Op.Cond (nil).
 	Where expr.Condition
 	// Written returns, for a condition compared with TRUE or FALSE in the
 	// statement, the condition and the comparisons as written ("" for the
@@ -55,8 +55,12 @@ func statementIdentity(raw []byte, ps []Prepared, mode *api.ReturnConsumedCapaci
 		if p.Op.Kind == engine.WritePut {
 			key = p.Op.Item
 		}
+		where := p.Where
+		if where == nil {
+			where = p.Op.Cond
+		}
 		m.written = p.Written
-		m.member(p.Op.Kind, p.Op.Table.Name, key, p.Where, p.Op.Update, p.Op.ReturnOldOnFailure && p.Op.Kind != engine.WriteCheck)
+		m.member(p.Op.Kind, p.Op.Table.Name, key, where, p.Op.Update, p.Op.ReturnOldOnFailure && p.Op.Kind != engine.WriteCheck)
 	}
 	return identity{raw: raw, meaning: m.sum()}
 }

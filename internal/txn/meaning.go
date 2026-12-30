@@ -234,7 +234,10 @@ func (m *meaning) cond(c expr.Condition) {
 		if inner, cmp := m.written(c); cmp != "" {
 			m.tag('=')
 			m.str(cmp)
-			c = inner
+			if inner != c {
+				m.cond(inner)
+				return
+			}
 		}
 	}
 	switch c := c.(type) {
