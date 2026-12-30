@@ -114,3 +114,28 @@ func TestParseFileItem(t *testing.T) {
 		}
 	}
 }
+
+// A member of the wrong JSON type is reported before the nesting of the value
+// that holds it, as far down as values are read.
+func TestTypeUnderNesting(t *testing.T) {
+	deep := func(levels int, leaf string) []byte {
+		return []byte(`{"a":` + strings.Repeat(`{"M":{"n":`, levels) + leaf + strings.Repeat(`}}`, levels) + `}`)
+	}
+	for _, c := range []struct {
+		levels int
+		leaf   string
+		reason Reason
+	}{
+		{31, `{"S":"x"}`, 0},
+		{100, `{"S":"x"}`, ReasonNesting},
+		{100, `{"S":5}`, ReasonSyntax},
+		{100, `{"L":[{"B":"!"}]}`, ReasonSyntax},
+		{4000, `{"S":5}`, ReasonNesting},
+	} {
+		_, err := ParseItem(deep(c.levels, c.leaf))
+		var te *Error
+		if errors.As(err, &te); (te == nil) != (c.reason == 0) || te != nil && te.Reason != c.reason {
+			t.Errorf("%d levels of %s: %v", c.levels, c.leaf, err)
+		}
+	}
+}

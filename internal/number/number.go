@@ -393,8 +393,10 @@ func cmpAbs(a, b Decimal) int {
 	return bytes.Compare(a.digits, b.digits)
 }
 
-// Add returns d+o, or an error if the result needs more than 38 significant
-// digits (checked first) or leaves DynamoDB's range.
+// Add returns d+o, or an error if the result leaves DynamoDB's range or needs
+// more than 38 significant digits. The service calls both an overflow
+// (Alternator suite, test_number.py, test_update_expression_plus_imprecise),
+// where DynamoDB Local counts the digits.
 func (d Decimal) Add(o Decimal) (Decimal, error) {
 	if d.IsZero() {
 		return o, nil
@@ -471,14 +473,13 @@ func normalize(neg bool, raw []byte, exp int) (Decimal, error) {
 	if len(raw) == 0 {
 		return Decimal{}, nil
 	}
-	if exp-1 > MaxExponent {
+	switch {
+	case exp-1 > MaxExponent:
 		return Decimal{}, errOverflow
-	}
-	if exp-1 < MinExponent {
+	case exp-1 < MinExponent:
 		return Decimal{}, errUnderflow
-	}
-	if len(raw) > MaxDigits {
-		return Decimal{}, errPrecision
+	case len(raw) > MaxDigits:
+		return Decimal{}, errOverflow // the service's word for it (see Add)
 	}
 	return Decimal{neg: neg, digits: bytes.Clone(raw), exp: exp}, nil
 }

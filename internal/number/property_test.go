@@ -141,7 +141,7 @@ func refResult(q *big.Rat) (string, string) {
 	case adj < MinExponent:
 		return "", MsgUnderflow
 	case len(sig) > MaxDigits:
-		return "", MsgPrecision
+		return "", MsgOverflow // not MsgPrecision: Add
 	}
 	// Plain notation of sig * 10^(adj+1-len(sig)).
 	var b strings.Builder

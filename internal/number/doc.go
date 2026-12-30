@@ -51,7 +51,7 @@
 //
 // Cmp, Add and Sub are exact. Add and Sub never round: a result out of range
 // fails with MsgOverflow or MsgUnderflow, then one that needs more than 38
-// significant digits with MsgPrecision (same order as Parse), as
+// significant digits with MsgOverflow (not MsgPrecision, as in Parse), as
 // DynamoDB does for "SET a = a + :v", "SET a = a - :v" and "ADD a :v".
 // Results are canonical (see the deviation note below).
 //

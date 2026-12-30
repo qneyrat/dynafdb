@@ -63,9 +63,10 @@ func deeper(v AV, n int) bool {
 const standaloneNesting = MaxNesting + 1
 
 // maxReadNesting is the nesting down to which a value past the limit is still
-// read, so that a member of the wrong JSON type in it is reported first; it is
-// that of a body of 128 JSON levels, where the older reader's checks start.
-const maxReadNesting = 64
+// read, so that a member of the wrong JSON type in it is reported first, as
+// the service does (measured 100 levels down). Deeper, only the syntax is
+// checked: this bounds the recursion.
+const maxReadNesting = 1000
 
 // maxSkipDepth bounds the recursion when skipping unknown JSON members, like
 // encoding/json's own limit.
