@@ -153,8 +153,8 @@
 // key not in key list", projection), every table, the key pass, duplicates.
 // Capacity: Transactional(ReadUnits(size,
 // true)) per item on its whole size, a missing item 1, summed per table.
-// The response may not exceed 4 MB: DynamoDB Local counts the projected
-// item sizes plus 4 bytes per Get ("Payload in response is too large.N").
+// The projected items may not exceed 4 MB, counted as the service does
+// (readsize.go), for ExecuteTransaction too.
 //
 // A table ARN in TableName is not resolved here (ResourceNotFoundException,
 // as DynamoDB Local answers; the single-item operations accept it). The

@@ -16,10 +16,6 @@ import (
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
-// responseOverhead is what DynamoDB Local adds per Get to the response
-// size it checks against 4 MB (a missing item counts this alone).
-const responseOverhead = 4
-
 type getAction struct {
 	t    *catalog.Table
 	key  types.Item
@@ -170,15 +166,14 @@ func (x *Executor) ReadPartiQL(ctx context.Context, in *api.TransactGetItemsInpu
 	size := 0
 	for i, a := range acts {
 		s := stored[i]
-		size += responseOverhead
 		if s.Item != nil {
 			it := a.proj.Apply(s.Item)
 			if it == nil {
 				it = types.Item{}
 			}
 			resp.Responses[i].Item = it
-			size += types.ItemSize(it)
 		}
+		size += readSize(resp.Responses[i].Item)
 		j, ok := pos[a.t.Name]
 		if !ok {
 			j = len(consumed)
@@ -188,7 +183,7 @@ func (x *Executor) ReadPartiQL(ctx context.Context, in *api.TransactGetItemsInpu
 		consumed[j].AddTable(capacity.Transactional(capacity.ReadUnits(s.Size, true)))
 	}
 	if size > MaxPayload {
-		return nil, validationf(MsgResponseTooLarge, size)
+		return nil, validation(MsgResponseTooLarge)
 	}
 	created := make(map[string]time.Time, len(consumed))
 	for _, a := range acts {

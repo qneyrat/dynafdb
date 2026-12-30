@@ -20,7 +20,7 @@ const (
 	MsgSeveralActions     = "TransactItems can only contain one of Check, Put, Update or Delete"
 	MsgDuplicateItem      = "Transaction request cannot include multiple operations on one item"
 	MsgPayloadTooLarge    = "Transaction payload size cannot exceed 4MB. Payload Size: %d"
-	MsgResponseTooLarge   = "Payload in response is too large.%d"
+	MsgResponseTooLarge   = "Payload in response is too large." // DynamoDB Local appends its own count
 	MsgGetTableNameNull   = "Requested resource not found"
 	MsgGetKeyNull         = "Get Condition for key not in key list"
 	MsgConditionFailed    = "The conditional request failed"
