@@ -142,6 +142,9 @@ var knownRules = []knownRule{
 		reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
 		return len(reqs) > 1
 	}},
+	{"BatchWriteItem: an item to put without its sort key does not match the schema, as on the real service (ExtendDB suite, tests/test_expression_semantics.py)", func(r Result, d Diff) bool {
+		return r.Op.Target == "BatchWriteItem" && d.Path == "message" && d.Oracle == "One of the required keys was not given a value" && d.Ours == "The provided key element does not match the schema"
+	}},
 	{"TransactWriteItems: an Update that cannot apply to its item is a ValidationError reason, as on the real service; DynamoDB Local fails the request with its message, as it does for a key that does not fit the key schema (package txn doc.go)", func(r Result, d Diff) bool {
 		if r.Op.Target != "TransactWriteItems" || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "TransactionCanceledException" {
 			return false
