@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/qneyrat/dynafdb/internal/number"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -186,14 +187,39 @@ func serviceText(local string) string {
 	return local
 }
 
-func TestEvalCorpus(t *testing.T) { replayEval(t, "testdata/eval.json") }
+func TestEvalCorpus(t *testing.T) { replayEval(t, "eval") }
 
 // TestAdvEvalCorpus replays testdata/adv_eval.json: adversarial evaluation cases
 // (written by tmp/exprverif/probe.py) answered by DynamoDB Local.
-func TestAdvEvalCorpus(t *testing.T) { replayEval(t, "testdata/adv_eval.json") }
+func TestAdvEvalCorpus(t *testing.T) { replayEval(t, "adv_eval") }
 
-func replayEval(t *testing.T, path string) {
-	cases := loadEvalCases(t, path)
+func replayEval(t *testing.T, golden string) {
+	cases := loadEvalCases(t, "testdata/"+golden+".json")
+	service := servicetest.Load(t, golden)
+	// same compares an outcome (outcome, expectedOutcome) with DynamoDB Local's, or
+	// with the service's when testdata/service has one.
+	same := func(key, got, want string) {
+		t.Helper()
+		answer := func(s string) servicetest.Answer {
+			if m, ok := strings.CutPrefix(s, "error: "); ok {
+				return servicetest.Answer{Type: "ValidationException", Message: serviceText(m)}
+			}
+			return servicetest.Answer{}
+		}
+		diff, done := service.Check(key, answer(want), answer(got))
+		if !done && answer(got) == (servicetest.Answer{}) && got != want {
+			diff = fmt.Sprintf(" got %s\nwant %s", got, want)
+		}
+		if diff != "" {
+			t.Errorf("%s\n%s", key, diff)
+		}
+	}
+	failure := func(err error) string {
+		if err == nil {
+			return "success"
+		}
+		return "error: " + err.Error()
+	}
 	counts := map[string]int{}
 	for i := range cases {
 		c := &cases[i]
@@ -202,16 +228,10 @@ func replayEval(t *testing.T, path string) {
 		name := fmt.Sprintf("%d %s %q", i, c.Op, c.Expr)
 		switch c.Op {
 		case "cond":
-			got := outcome(runEvalCondition(t, c, false, item))
-			if want := expectedOutcome(t, c.Result.Cond); got != want {
-				t.Errorf("%s (item %v): ConditionExpression gives %s, want %s", name, item != nil, got, want)
-			}
+			same("#"+name, outcome(runEvalCondition(t, c, false, item)), expectedOutcome(t, c.Result.Cond))
 			counts["condition"]++
 			if len(c.Result.Filter) > 0 {
-				got := outcome(runEvalCondition(t, c, true, item))
-				if want := expectedOutcome(t, c.Result.Filter); got != want {
-					t.Errorf("%s: FilterExpression gives %s, want %s", name, got, want)
-				}
+				same("#"+name+" filter", outcome(runEvalCondition(t, c, true, item)), expectedOutcome(t, c.Result.Filter))
 				counts["filter"]++
 			}
 		case "update":
@@ -236,13 +256,15 @@ func replayEval(t *testing.T, path string) {
 				old = evalKey(c.Table)
 			}
 			var got types.Item
+			if err == nil && item == nil && upd.OnlyRemoves() {
+				// The service writes nothing (engine.Check), whatever Local answers.
+				continue
+			}
 			if err == nil {
 				got, err = upd.ApplyUpdate(old, ks)
 			}
 			if c.Result.Error != "" {
-				if err == nil || err.Error() != serviceText(c.Result.Error) {
-					t.Errorf("%s: got %s, want error %q", name, outcome(false, err), c.Result.Error)
-				}
+				same("#"+name, failure(err), "error: "+c.Result.Error)
 				continue
 			}
 			if err != nil {
@@ -256,10 +278,22 @@ func replayEval(t *testing.T, path string) {
 			if item != nil {
 				oldItem = old
 			}
-			if want, got := parseItemJSON(t, c.Result.UpdatedOld), upd.ReturnedAttributes(oldItem); !sameItem(want, got) {
+			// Local returns whole attributes, the service the parts the paths name.
+			part := func(raw json.RawMessage) types.Item {
+				whole := parseItemJSON(t, raw)
+				var paths []Path
+				for _, a := range upd.Actions {
+					paths = append(paths, a.Path)
+				}
+				if it := Project(whole, paths); len(it) > 0 {
+					return it
+				}
+				return nil
+			}
+			if want, got := part(c.Result.UpdatedOld), upd.ReturnedAttributes(oldItem); !sameItem(want, got) {
 				t.Errorf("%s: UPDATED_OLD\n got  %s\n want %s", name, itemString(got), itemString(want))
 			}
-			if want, got := parseItemJSON(t, c.Result.UpdatedNew), upd.ReturnedAttributes(got); !sameItem(want, got) {
+			if want, got := part(c.Result.UpdatedNew), upd.ReturnedAttributes(got); !sameItem(want, got) {
 				t.Errorf("%s: UPDATED_NEW\n got  %s\n want %s", name, itemString(got), itemString(want))
 			}
 		case "proj":
@@ -277,9 +311,7 @@ func replayEval(t *testing.T, path string) {
 				err = CheckKeyPaths(proj, ks)
 			}
 			if c.Result.Error != "" {
-				if err == nil || err.Error() != serviceText(c.Result.Error) {
-					t.Errorf("%s: got %v, want error %q", name, err, c.Result.Error)
-				}
+				same("#"+name, failure(err), "error: "+c.Result.Error)
 				continue
 			}
 			if err != nil {
@@ -304,10 +336,12 @@ func replayEval(t *testing.T, path string) {
 			if err == nil {
 				kc, err = CheckKeyCondition(cond, ks)
 			}
-			if c.Result.Error != "" || err != nil {
-				if err == nil || err.Error() != serviceText(c.Result.Error) {
-					t.Errorf("%s: got %v, want error %q", name, err, c.Result.Error)
-				}
+			if c.Result.Error != "" {
+				same("#"+name, failure(err), "error: "+c.Result.Error)
+				continue
+			}
+			if err != nil {
+				t.Errorf("%s: unexpected error %v", name, err)
 				continue
 			}
 			var got []types.Item

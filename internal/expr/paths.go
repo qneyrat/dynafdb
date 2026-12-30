@@ -101,6 +101,21 @@ func childBucket(e PathElement, n int) uint32 {
 	return javaSpread(h+pathPickOffset) & (javaCapacity(n) - 1)
 }
 
+// meet returns the message format of two paths that overlap (one is a prefix of the
+// other) or conflict (they part at a map key in one and a list index in the other), ""
+// for two paths that go together.
+func meet(a, b Path) string {
+	for i := range min(len(a), len(b)) {
+		switch {
+		case a[i].IsIndex != b[i].IsIndex:
+			return msgConflict
+		case a[i] != b[i]:
+			return ""
+		}
+	}
+	return msgOverlap
+}
+
 // actionOrder returns the indexes of paths (the targets of an update, which do not
 // overlap) in the order DynamoDB Local applies them: a depth-first walk of the tree
 // built from the paths in reverse textual order, visiting the children of a node in

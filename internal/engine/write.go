@@ -45,11 +45,11 @@ type WriteOp struct {
 	// Legacy is true when Update comes from AttributeUpdates (run-time
 	// type errors then use the legacy message).
 	Legacy bool
-	// KeyUpdateErr is the ValidationException of an UpdateItem that writes
-	// or removes a key attribute ("Cannot update attribute pk. This
+	// KeyUpdateErr is the ValidationException of a PartiQL UPDATE that
+	// writes or removes a key attribute ("Cannot update attribute pk. This
 	// attribute is part of the key"). DynamoDB Local evaluates the
 	// condition first: Check answers a failed condition as such, and this
-	// error only when the condition holds.
+	// error only when the condition holds. UpdateItem refuses it before.
 	KeyUpdateErr error
 }
 
@@ -70,7 +70,8 @@ type Checked struct {
 	Op    *WriteOp
 	Table *catalog.Table // descriptor read in this transaction
 	Old   Stored
-	// New is the item after the write (nil for Delete and ConditionCheck).
+	// New is the item after the write (nil for Delete, ConditionCheck and an
+	// Update that only removes, on a key without item: expr.Update.OnlyRemoves).
 	New     types.Item
 	NewSize int
 	// Failed is true when the condition is false; nothing must be applied.
@@ -133,9 +134,13 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 			// that depend on the request only came from PrepareUpdate.
 			return nil, op.KeyUpdateErr
 		}
-		if op.Update == nil {
+		switch {
+		case op.Update == nil:
 			ch.New = types.CloneItem(base)
-		} else {
+		case old.Item == nil && op.Update.OnlyRemoves():
+			// Nothing to remove, and the item is not created.
+			return ch, nil
+		default:
 			n, err := op.Update.ApplyUpdate(base, t.KeySchema)
 			if err != nil {
 				var ee *expr.Error
@@ -181,6 +186,10 @@ func (e *Engine) Apply(ctx context.Context, tx *Tx, ch *Checked) (*WriteResult, 
 		res.Consumed.AddTable(capacity.WriteUnits(0))
 		return res, nil
 	case WritePut, WriteUpdate:
+		if ch.New == nil { // expr.Update.OnlyRemoves, no item
+			res.Consumed.AddTable(capacity.WriteUnits(0))
+			break
+		}
 		if err := putItem(tx.Tr, t, op.Key, ch.New); err != nil {
 			return nil, err
 		}

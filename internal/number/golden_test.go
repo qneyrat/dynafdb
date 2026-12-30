@@ -7,9 +7,12 @@ package number
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 type parseRow struct {
@@ -69,6 +72,7 @@ func TestParseGolden(t *testing.T) {
 		t.Fatalf("golden too small: %d rows", len(rows))
 	}
 	ok, seenDev := 0, 0
+	service := servicetest.Load(t, "parse")
 	for _, r := range rows {
 		d, err := Parse(r.In)
 		if dev, isDev := parseDeviations[r.In]; isDev {
@@ -97,8 +101,12 @@ func TestParseGolden(t *testing.T) {
 			continue
 		}
 		var ne *Error
-		if !errors.As(err, &ne) || ne.Message != serviceText(*r.Msg, r.In) {
+		if !errors.As(err, &ne) {
 			t.Errorf("Parse(%q) = %v, %v; oracle error %q", r.In, d, err, *r.Msg)
+			continue
+		}
+		if diff, _ := service.Check(r.In, message(serviceText(*r.Msg, r.In)), message(ne.Message)); diff != "" {
+			t.Errorf("Parse(%q):\n%s", r.In, diff)
 		}
 	}
 	if seenDev != len(parseDeviations) {
@@ -126,16 +134,25 @@ func serviceText(local, in string) string {
 	return local
 }
 
+// message is a refusal as the overrides of package servicetest record it.
+func message(m string) servicetest.Answer {
+	return servicetest.Answer{Type: "ValidationException", Message: m}
+}
+
 func TestArithGolden(t *testing.T) {
 	var rows []arithRow
 	loadJSON(t, "arith.json", &rows)
-	for _, r := range rows {
+	service := servicetest.Load(t, "arith")
+	for i, r := range rows {
+		key := fmt.Sprintf("#%d %s %s %s", i, r.A, r.Op, r.B)
 		a := MustParse(r.A) // a was stored with PutItem, so it is valid
 		if r.Msg != nil && strings.HasPrefix(*r.Msg, eavPrefix) {
 			// :v itself was rejected: "<prefix><number message> for key :v".
 			want := serviceText(strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v"), r.B)
-			if _, err := Parse(r.B); err == nil || err.Error() != want {
-				t.Errorf("Parse(%q) = %v, oracle %q", r.B, err, want)
+			if _, err := Parse(r.B); err == nil {
+				t.Errorf("Parse(%q) accepted, oracle %q", r.B, want)
+			} else if diff, _ := service.Check(key, message(want), message(err.Error())); diff != "" {
+				t.Errorf("Parse(%q):\n%s", r.B, diff)
 			}
 			continue
 		}
@@ -163,8 +180,10 @@ func TestArithGolden(t *testing.T) {
 			}
 			continue
 		}
-		if err == nil || err.Error() != serviceText(*r.Msg, "") {
-			t.Errorf("%s %s %s = %v, %v; oracle %q", r.A, r.Op, r.B, got, err, *r.Msg)
+		if err == nil {
+			t.Errorf("%s = %v; oracle %q", key, got, *r.Msg)
+		} else if diff, _ := service.Check(key, message(serviceText(*r.Msg, "")), message(err.Error())); diff != "" {
+			t.Errorf("%s:\n%s", key, diff)
 		}
 	}
 }

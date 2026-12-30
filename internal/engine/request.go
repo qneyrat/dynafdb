@@ -162,12 +162,18 @@ func requestEnv(names map[string]string, values types.Values, useNames, useValue
 
 // writeRequestError gives a request-stage error of PutItem, UpdateItem or
 // DeleteItem the service's form: the prefix "1 validation error detected: ",
-// and a value nested too deep named without its
-// ExpressionAttributeValues entry.
+// and a value nested too deep, or holding a name that is too long, named
+// without its ExpressionAttributeValues entry; a name of
+// ExpressionAttributeNames that is too long keeps its entry, not its member.
 func writeRequestError(err error) error {
 	var te *types.Error
-	if errors.As(err, &te) && te.Reason == types.ReasonNesting {
+	if errors.As(err, &te) && (te.Reason == types.ReasonNesting || te.Reason == types.ReasonNameTooLarge) {
 		err = validation(te.Message)
+	}
+	if pe, ok := protocol.AsError(err); ok {
+		if msg := strings.TrimPrefix(pe.Message, "ExpressionAttributeNames contains invalid value: "); strings.HasPrefix(msg, types.MsgNameTooLarge) {
+			err = validation(msg)
+		}
 	}
 	return protocol.WithValidationPrefix(err)
 }
@@ -199,6 +205,7 @@ type writeRequest struct {
 	legacy     bool // no expression: cond and update come from Expected and AttributeUpdates
 	statement  int  // size of the update (400 KB at most)
 	expectSize int  // size of Expected (400 KB at most)
+	deepValue  bool // a value of ExpressionAttributeValues that no item holds (checkValueDepth)
 }
 
 func putMembers(in *api.PutItemInput) *writeMembers {
@@ -309,6 +316,9 @@ func (m *writeMembers) parse(r *writeRequest, invalid invalidValues) error {
 	if err := invalid.at("Item", "Key", "AttributeUpdates"); err != nil {
 		return err
 	}
+	for _, v := range m.values {
+		r.deepValue = r.deepValue || types.TooDeep(v)
+	}
 	if !hasExpr {
 		r.legacy = true
 		if r.update, err = legacyUpdate(m.updates); err != nil {
@@ -322,6 +332,9 @@ func (m *writeMembers) parse(r *writeRequest, invalid invalidValues) error {
 			return err
 		}
 		if err := invalid.at("Expected"); err != nil {
+			return err
+		}
+		if err := checkExpectedOperators(m.expected); err != nil {
 			return err
 		}
 		r.expectSize = expectedSize(m.expected)
@@ -366,13 +379,25 @@ func (r *writeRequest) checkSizes() error {
 	return nil
 }
 
+// checkValueDepth refuses a value of ExpressionAttributeValues nested one
+// level deeper than an item attribute may be, used or not: the last check of
+// PutItem, UpdateItem and DeleteItem before the item is read (ExtendDB suite,
+// tests/test_item_operations.py and tests/test_key_attribute_paths.py).
+// Transactions and reads accept it.
+func (r *writeRequest) checkValueDepth() error {
+	if !r.deepValue {
+		return nil
+	}
+	return writeRequestError(validation(types.MsgNesting))
+}
+
 // checkConditionPaths refuses nested paths into key attributes in a
-// ConditionExpression: table keys, then index keys.
+// ConditionExpression.
 func (r *writeRequest) checkConditionPaths(t *catalog.Table) error {
 	if r.legacy || r.cond == nil {
 		return nil
 	}
-	return clientError(checkKeyPaths(r.cond, t, allIndexKeySchemas(t)))
+	return checkWritePaths(r.cond, t)
 }
 
 // ParseReadProjection checks the ProjectionExpression or AttributesToGet of
@@ -412,7 +437,7 @@ func (p *Projector) CheckKeyPaths(t *catalog.Table) error {
 	if p == nil || !p.parsed {
 		return nil
 	}
-	return clientError(expr.CheckKeyPaths(&expr.Projection{Paths: p.paths}, t.KeySchema))
+	return checkReadPaths(&expr.Projection{Paths: p.paths}, t, nil)
 }
 
 // readMembers are the members Query and Scan share.
@@ -479,6 +504,7 @@ func parseRead(m *readMembers, invalid invalidValues) (*readRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+	env.ReportSize = !m.query
 	if err := checkConditionalOperator(m.condOp, len(m.filter)); err != nil {
 		return nil, err
 	}

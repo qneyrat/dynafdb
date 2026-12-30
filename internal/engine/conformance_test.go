@@ -350,8 +350,8 @@ func TestConfLegacyConditions(t *testing.T) {
 	runConfCases(t, nil, cases)
 }
 
-// Nested paths into secondary index keys: conditions (table keys, then
-// index keys), then UpdateExpression operands; local index keys first.
+// Nested paths into secondary index keys, and values of the wrong type for
+// them, in the service's order (keypaths.go).
 func TestConfIndexKeyPaths(t *testing.T) {
 	const create = `{"TableName":"conf","BillingMode":"PAY_PER_REQUEST",` +
 		`"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"},{"AttributeName":"sk","AttributeType":"S"},` +
@@ -364,11 +364,18 @@ func TestConfIndexKeyPaths(t *testing.T) {
 	upd := func(rest string) string { return `{"TableName":"conf",` + key + `,` + rest + `}` }
 	cases := []confCase{
 		{"operands, local index first", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(gk.x, :v), m = if_not_exists(lsk.x, :v)","ExpressionAttributeValues":{":v":{"S":"q"}}`), scalar + "IndexKey: lsk"},
-		{"list index", "UpdateItem", upd(`"UpdateExpression":"SET n = gk[0]"`), scalar + "IndexKey: gk"},
-		{"condition first", "UpdateItem", upd(`"UpdateExpression":"SET n = lsk.x","ConditionExpression":"attribute_exists(gk.x)"`), scalar + "IndexKey: gk"},
-		{"put condition", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"}},"ConditionExpression":"attribute_exists(gk.x)"}`, scalar + "IndexKey: gk"},
+		{"list index", "UpdateItem", upd(`"UpdateExpression":"SET n = gk[0]"`), scalar + "Key: gk"},
+		{"condition first", "UpdateItem", upd(`"UpdateExpression":"SET n = lsk.x","ConditionExpression":"attribute_exists(gk.x)"`), scalar + "Key: gk"},
+		{"put condition", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"}},"ConditionExpression":"attribute_exists(gk.x)"}`, scalar + "Key: gk"},
 		{"put condition, table key first", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"}},"ConditionExpression":"attribute_exists(gk.x) AND attribute_exists(pk.x)"}`, scalar + "Key: pk"},
-		{"delete condition", "DeleteItem", `{"TableName":"conf",` + key + `,"ConditionExpression":"lsk[0] = :v","ExpressionAttributeValues":{":v":{"S":"q"}}}`, scalar + "IndexKey: lsk"},
+		{"delete condition", "DeleteItem", `{"TableName":"conf",` + key + `,"ConditionExpression":"lsk[0] = :v","ExpressionAttributeValues":{":v":{"S":"q"}}}`, scalar + "Key: lsk"},
+		{"function of the table key", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(sk.x, :v)","ExpressionAttributeValues":{":v":{"S":"q"}}`), ""},
+		{"function of the partition key, a local index", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(pk.x, :v)","ExpressionAttributeValues":{":v":{"S":"q"}}`), scalar + "IndexKey: pk"},
+		{"index type before the paths", "UpdateItem", upd(`"UpdateExpression":"SET gk = :n, m = gk.x","ConditionExpression":"attribute_exists(pk.x)","ExpressionAttributeValues":{":n":{"N":"1"}}`),
+			"One or more parameter values were invalid: Type mismatch for Index Key gk Expected: S Actual: N IndexName: gx1"},
+		{"index type of a computed value", "UpdateItem", upd(`"UpdateExpression":"SET gk = list_append(m, :l)","ConditionExpression":"attribute_exists(zz)","ExpressionAttributeValues":{":l":{"L":[]}}`),
+			"One or more parameter values were invalid: Type mismatch for Index Key gk Expected: S Actual: L IndexName: gx1"},
+		{"index type known from the item, condition first", "UpdateItem", upd(`"UpdateExpression":"SET lsk = if_not_exists(nope, :n)","ConditionExpression":"attribute_exists(zz)","ExpressionAttributeValues":{":n":{"N":"1"}}`), "The conditional request failed"},
 		{"top-level index keys", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(lsk, :v), m = if_not_exists(gk, :v)","ConditionExpression":"attribute_not_exists(gk)","ExpressionAttributeValues":{":v":{"S":"q"}}`), ""},
 	}
 	runConfCasesOn(t, create, nil, cases)
@@ -401,29 +408,28 @@ func TestConfExpressionSizes(t *testing.T) {
 	runConfCases(t, nil, cases)
 }
 
-// UpdateItem of a key attribute: DynamoDB Local evaluates the condition
-// first (ConditionalCheckFailedException, with the old item for
-// ReturnValuesOnConditionCheckFailure ALL_OLD), and answers the
-// ValidationException only when the condition holds or there is none.
-// Probed on DynamoDB Local, 2026-12-21.
-func TestConfUpdateKeyAfterCondition(t *testing.T) {
+// UpdateItem of a key attribute is refused before the item is read, whatever
+// the condition: the service refuses it even before a condition whose paths
+// are wrong (ExtendDB suite, tests/test_key_attribute_paths.py). DynamoDB
+// Local evaluates the condition first, and answered the cases whose
+// condition fails with ConditionalCheckFailedException (probed 2026-12-21).
+func TestConfUpdateKeyBeforeCondition(t *testing.T) {
 	const (
-		ccf    = "The conditional request failed"
 		keyPK  = "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key"
 		keySK  = "One or more parameter values were invalid: Cannot update attribute sk. This attribute is part of the key"
 		keyTbl = `"TableName":"conf","Key":{"pk":{"S":"a"},"sk":{"S":"b"}}`
 	)
 	setup := []confCase{{"seed", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"},"x":{"N":"1"}}}`, ""}}
 	cases := []confCase{
-		{"condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
+		{"condition would fail", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, keyPK},
 		{"condition holds", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :one","ExpressionAttributeValues":{":v":{"S":"z"},":one":{"N":"1"}}}`, keyPK},
-		{"missing item, condition fails", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ConditionExpression":"attribute_exists(pk)","ExpressionAttributeValues":{":v":{"S":"z"}}}`, ccf},
+		{"missing item, condition fails", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ConditionExpression":"attribute_exists(pk)","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keySK},
 		{"no condition", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
 		{"missing item, no condition", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keySK},
-		{"REMOVE, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"REMOVE sk","ConditionExpression":"x = :two","ExpressionAttributeValues":{":two":{"N":"2"}}}`, ccf},
-		{"legacy, Expected fails", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"2"}}}}`, ccf},
+		{"REMOVE, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"REMOVE sk","ConditionExpression":"x = :two","ExpressionAttributeValues":{":two":{"N":"2"}}}`, keySK},
+		{"legacy, Expected fails", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"2"}}}}`, keyPK},
 		{"legacy, Expected holds", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"1"}}}}`, keyPK},
-		{"both keys, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET sk = :v, pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
+		{"both keys, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET sk = :v, pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, keyPK},
 		{"run-time error first", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = x + :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`,
 			"1 validation error detected: Invalid UpdateExpression: Incorrect operand type for operator or function; operator or function: +, operand type: S"},
 		{"nested key path", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk.leaf = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
@@ -431,11 +437,11 @@ func TestConfUpdateKeyAfterCondition(t *testing.T) {
 		{"ADD of the wrong type, missing item", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"ADD sk :n","ExpressionAttributeValues":{":n":{"N":"4"}}}`, keySK},
 		{"item-dependent type error", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = pk + :n","ExpressionAttributeValues":{":v":{"S":"z"},":n":{"N":"1"}}}`, keyPK},
 		{"missing operand", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = nope + :n","ExpressionAttributeValues":{":v":{"S":"z"},":n":{"N":"1"}}}`, keyPK},
-		{"ALL_OLD", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"attribute_not_exists(x)","ExpressionAttributeValues":{":v":{"S":"z"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD"}`, ccf},
+		{"ALL_OLD", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"attribute_not_exists(x)","ExpressionAttributeValues":{":v":{"S":"z"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD"}`, keyPK},
 	}
 	runConfCasesOn(t, confCreateSK, setup, cases)
 
-	// The ALL_OLD failure carries the item, as Local does.
+	// The ALL_OLD failure of an update that is allowed carries the item.
 	ctx := context.Background()
 	e, cat := newEngine(t)
 	var in api.CreateTableInput
@@ -448,7 +454,7 @@ func TestConfUpdateKeyAfterCondition(t *testing.T) {
 	if _, err := callConf(ctx, e, "PutItem", []byte(setup[0].body)); err != nil {
 		t.Fatal(err)
 	}
-	_, err := callConf(ctx, e, "UpdateItem", []byte(cases[len(cases)-1].body))
+	_, err := callConf(ctx, e, "UpdateItem", []byte(strings.Replace(cases[len(cases)-1].body, "SET pk", "SET y", 1)))
 	pe, ok := protocol.AsError(err)
 	if !ok || pe.Name() != "ConditionalCheckFailedException" || pe.Extra["Item"] == nil {
 		t.Fatalf("ALL_OLD: %v %+v", err, pe)

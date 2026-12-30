@@ -27,10 +27,14 @@
 //
 //  1. syntax, and that the decimal scale (fraction digits minus exponent)
 //     fits in a 32-bit integer, even for zero: MsgNotANumber;
-//  2. at most 38 significant digits once leading and trailing zeros are
-//     dropped: MsgPrecision;
-//  3. magnitude below 1E126: MsgOverflow;
-//  4. magnitude at least 1E-130: MsgUnderflow.
+//  2. magnitude below 1E126: MsgOverflow;
+//  3. magnitude at least 1E-130: MsgUnderflow;
+//  4. at most 38 significant digits once leading and trailing zeros are
+//     dropped: MsgPrecision.
+//
+// DynamoDB Local counts the digits before the magnitude; the service the
+// other way round (ExtendDB suite, tests/test_partiql_numbers.py and
+// tests/test_item_operations.py).
 //
 // "-0" is zero. Errors are *Error values whose Message is DynamoDB's text,
 // without the "ValidationException" code.
@@ -45,9 +49,9 @@
 //
 // # Arithmetic
 //
-// Cmp, Add and Sub are exact. Add and Sub never round: a result that needs
-// more than 38 significant digits fails with MsgPrecision, then a result out
-// of range fails with MsgOverflow or MsgUnderflow (same order as Parse), as
+// Cmp, Add and Sub are exact. Add and Sub never round: a result out of range
+// fails with MsgOverflow or MsgUnderflow, then one that needs more than 38
+// significant digits with MsgPrecision (same order as Parse), as
 // DynamoDB does for "SET a = a + :v", "SET a = a - :v" and "ADD a :v".
 // Results are canonical (see the deviation note below).
 //

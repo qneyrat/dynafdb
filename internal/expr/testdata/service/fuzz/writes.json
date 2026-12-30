@@ -1,0 +1,4 @@
+[
+  {"case":"#3862 cond sizesize(#na) = :w","type":"ValidationException","message":"Invalid ConditionExpression: An expression attribute name used in the document path is not defined; attribute name: #na","why":"one check walk in textual order, each node after its operands (ExtendDB suite, tests/test_expression_semantics.py)"},
+  {"case":"#4647 cond containscontains(:w3, :v)","type":"ValidationException","message":"Invalid ConditionExpression: An expression attribute value used in expression is not defined; attribute value: :w3","why":"one check walk in textual order, each node after its operands (ExtendDB suite, tests/test_expression_semantics.py)"}
+]

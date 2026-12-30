@@ -43,6 +43,8 @@ type action struct {
 	// type or too large (op is nil), or an update of a key attribute (op then only
 	// checks the item's condition, which DynamoDB evaluates first).
 	reason string
+	// badKey is set when reason is about the primary key.
+	badKey bool
 	// dup makes a failed condition a DuplicateItem reason (a PartiQL
 	// INSERT of ExecuteTransaction, partiql.go).
 	dup bool
@@ -105,7 +107,7 @@ func (a *action) parseExpressions() error {
 	if a.cond == nil && a.update == nil {
 		return nil
 	}
-	env := &expr.Env{Names: a.names, Values: a.values}
+	env := &expr.Env{Names: a.names, Values: a.values, ReportSize: true}
 	if err := env.Validate(); err != nil {
 		return exprError(err)
 	}
@@ -333,7 +335,7 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 			// ValidationError reason: the other actions are still checked,
 			// and the item takes no part in the duplicate check (DynamoDB
 			// Local).
-			a.reason = te.Message
+			a.reason, a.badKey = te.Message, true
 			continue
 		}
 		op, err := x.prepare(a)
@@ -345,11 +347,12 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 					return err
 				}
 				a.reason = msg
-			} else if msg, ok := indexKeyReason(err); ok && a.kind == engine.WritePut {
-				// A secondary index key of the wrong type or too large in
-				// a Put is a ValidationError reason (DynamoDB Local).
+			} else if msg, ok := indexKeyReason(err); ok {
+				// A secondary index key of the wrong type (in a Put, or a
+				// literal of an Update) or too large in a Put is a
+				// ValidationError reason.
 				a.reason = msg
-				id, err := itemID(t, types.KeyOf(a.item, t.KeySchema))
+				id, err := itemID(t, types.KeyOf(a.key, t.KeySchema))
 				if err != nil {
 					return err
 				}
@@ -482,7 +485,11 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	for _, c := range out.Consumed {
 		capacity.Record(ctx, kind, c)
 	}
-	return x.writeOutput(in, acts, out), nil
+	res := x.writeOutput(in, acts, out)
+	if rp.out != nil && len(res.ItemCollectionMetrics) == 0 {
+		res.ItemCollectionMetrics = nil // a replay leaves the empty map out
+	}
+	return res, nil
 }
 
 // runWrite is runWriteOnce, run once more when its transaction was too
@@ -677,7 +684,7 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 					// The request succeeded, so its keys fitted: a
 					// table recreated since with another key schema.
 					// DynamoDB Local then answers the key error.
-					if a.op == nil && (a.reason == types.MsgKeyTypeMismatch || a.reason == types.MsgKeyTooLarge) {
+					if a.op == nil && a.badKey {
 						return nil, nil, validation(a.reason)
 					}
 				}
@@ -889,43 +896,13 @@ func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, 
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}
 	}
-	if in.ReturnItemCollectionMetrics != nil && *in.ReturnItemCollectionMetrics == api.ReturnItemCollectionMetricsSize {
-		out.ItemCollectionMetrics = itemCollectionMetrics(acts)
-	}
-	return out
-}
-
-// itemCollectionMetrics lists, per table with local secondary indexes, the
-// item collections (partition keys) written by the transaction. The size
-// is not measured: the estimate is always [0, 1] GB.
-func itemCollectionMetrics(acts []*action) map[string][]api.ItemCollectionMetrics {
-	var out map[string][]api.ItemCollectionMetrics
-	seen := map[string]bool{}
-	for _, a := range acts {
-		if a.kind == engine.WriteCheck || len(a.t.LSIs) == 0 || a.op == nil {
-			continue
+	if c := engine.NewCollections(in.ReturnItemCollectionMetrics); c != nil {
+		for _, a := range acts {
+			if a.kind != engine.WriteCheck && a.op != nil {
+				c.Add(a.t, a.op.Key)
+			}
 		}
-		pk := a.t.KeySchema.PartitionKey
-		v, ok := a.op.Key[pk]
-		if !ok {
-			continue
-		}
-		enc, err := keys.AppendKeyValue(nil, v)
-		if err != nil {
-			continue
-		}
-		id := a.t.Name + "\x00" + string(enc)
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		if out == nil {
-			out = map[string][]api.ItemCollectionMetrics{}
-		}
-		out[a.t.Name] = append(out[a.t.Name], api.ItemCollectionMetrics{
-			ItemCollectionKey:   types.Item{pk: v},
-			SizeEstimateRangeGB: []api.Double{0, 1},
-		})
+		out.ItemCollectionMetrics = c.Tables
 	}
 	return out
 }

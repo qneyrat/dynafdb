@@ -3,7 +3,10 @@
 
 package types
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Error codes carried by *Error.
 const (
@@ -26,25 +29,30 @@ const (
 	MsgNesting       = "Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit"
 	MsgNestingShort  = "Nesting Levels have exceeded supported limits"
 	MsgEmptyName     = "Empty attribute name"
+	MsgNameTooLarge  = "Attribute name is too large, must be less than 65536 bytes"
 	MsgNullValue     = "The supplied Item contains a null AttributeValue"
 	MsgItemTooLarge  = "Item size has exceeded the maximum allowed size"
 	// MsgUpdateItemTooLarge is MsgItemTooLarge's counterpart for UpdateItem
 	// (UpdateExpression or AttributeUpdates growing the item past 400 KB).
 	MsgUpdateItemTooLarge = "Item size to update has exceeded the maximum allowed size"
-	MsgKeyTooLarge        = "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+	MsgHashKeyTooLarge    = "One or more parameter values were invalid: Size of hashkey has exceeded the maximum size limit of2048 bytes"
+	MsgRangeKeyTooLarge   = "One or more parameter values were invalid: Aggregated size of all range keys has exceeded the size limit of1024 bytes"
 
-	// Secondary index keys in a written item (no checker here yet: the
-	// index layer owns them, see doc.go). MsgIndexKeyEmptyPut is followed by
+	// Secondary index keys in a written item (checked by package index and
+	// engine.IndexKeyMismatch). MsgIndexKeyEmptyPut is followed by
 	// "IndexName: <index>, IndexKey: <attribute>".
-	MsgIndexKeyTooLarge     = "One or more parameter values were invalid: Size limit exceeded"
-	MsgIndexKeyTypeMismatch = "One or more parameter values were invalid: Type mismatch for Index Key"
-	MsgIndexKeyEmptyPut     = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty string value. "
-	MsgIndexKeyEmptyUpdate  = "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
-	MsgKeyCount             = "The number of conditions on the keys is invalid"
-	MsgKeyMissing           = "One of the required keys was not given a value"
-	MsgKeyTypeMismatch      = "One or more parameter values were invalid: Type mismatch for key"
-	MsgKeyInvalidType       = "Invalid attribute value type"
+	MsgIndexKeyTooLarge    = "One or more parameter values were invalid: Size limit exceeded"
+	MsgIndexKeyEmptyPut    = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty string value. "
+	MsgIndexKeyEmptyUpdate = "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
+	// MsgIndexKeyComputed is an update that gives an index key a value of
+	// another type taken from the item.
+	MsgIndexKeyComputed = "The update expression attempted to update the secondary index key to unsupported type"
+	// MsgKeySchema is a Key without the attributes of the key schema.
+	MsgKeySchema = "The provided key element does not match the schema"
 
+	msgIndexKeyType = "One or more parameter values were invalid: Type mismatch for Index Key %s Expected: %s Actual: %s IndexName: %s"
+	msgKeyMissing   = "One or more parameter values were invalid: Missing the key %s in the item"
+	msgKeyType      = "One or more parameter values were invalid: Type mismatch for key %s expected: %s actual: %s"
 	msgDuplicatesSS = "One or more parameter values were invalid: Input collection %s contains duplicates"
 	msgKeyEmptyS    = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty string value. Key: "
 	msgKeyEmptyB    = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty binary value. Key: "
@@ -64,6 +72,7 @@ const (
 	ReasonNumber                            // N or NS element rejected by number.Parse
 	ReasonNesting                           // too many nested L and M
 	ReasonEmptyName                         // "" as an item attribute name or map key
+	ReasonNameTooLarge                      // an item attribute name or map key over MaxAttributeName
 	ReasonNullValue                         // JSON null in place of an attribute value
 	ReasonSyntax                            // malformed JSON, wrong JSON type, invalid base64 (SerializationException)
 	ReasonKeyCount                          // Key has more or fewer attributes than the key schema
@@ -72,6 +81,7 @@ const (
 	ReasonKeyTypeMismatch                   // a key attribute has another scalar type than declared
 	ReasonKeyEmpty                          // a key attribute is an empty string or binary
 	ReasonKeyTooLarge                       // a partition key over 2048 bytes or a sort key over 1024
+	ReasonIndexKeyType                      // a secondary index key has another type than declared
 	ReasonItemTooLarge                      // an item over MaxItemSize (MsgItemTooLarge or MsgUpdateItemTooLarge)
 )
 
@@ -133,6 +143,12 @@ func (e *Error) ClientMessage() string {
 
 func validationErr(r Reason, msg string) *Error {
 	return &Error{Code: CodeValidation, Reason: r, Message: msg}
+}
+
+// IndexKeyTypeError is the error of key attribute name of index, declared
+// want, written as got.
+func IndexKeyTypeError(name string, want, got Kind, index string) *Error {
+	return &Error{Code: CodeValidation, Reason: ReasonIndexKeyType, Message: fmt.Sprintf(msgIndexKeyType, name, want, got, index), Name: name}
 }
 
 func syntaxErr(msg string) *Error {

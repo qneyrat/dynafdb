@@ -18,7 +18,7 @@
 //	proj, err := expr.ParseProjection(src, env)             // *Projection
 //	kc, err := expr.ParseKeyCondition(src, env)             // Condition
 //	if err := env.CheckUnused(); err != nil { ... }         // unused #names / :values
-//	err = expr.CheckKeyPaths(cond, schema)                  // pk.x, sk[0], ... (also filters,
+//	k := expr.NestedKey(cond, isKey)                        // pk.x, sk[0], ... (also filters,
 //	                                                        // projections, update values)
 //	err = expr.CheckUpdateKeys(upd, schema)                 // SET/REMOVE/ADD/DELETE on a key
 //	key, err := expr.CheckKeyCondition(kc, schema)          // *KeyCondition
@@ -43,25 +43,25 @@
 // request order to reproduce DynamoDB's ordering exactly (it lists keys in Java
 // HashMap order, which depends on insertion order on hash collisions).
 //
-// # Order of checks within a request (observed on DynamoDB Local)
+// # Order of checks within a request
 //
 // Callers must run the steps in this order so that a request with several errors
 // reports the same one as DynamoDB:
 //
 //   - every operation: Env.Validate (names map before values map);
-//   - PutItem, DeleteItem: ConditionExpression, CheckUnused, CheckKeyPaths(condition);
-//   - UpdateItem: UpdateExpression, ConditionExpression, CheckUnused,
-//     CheckKeyPaths(condition), CheckUpdateKeys(update), CheckKeyPaths(update);
-//   - GetItem: ProjectionExpression, CheckUnused, CheckKeyPaths(projection);
-//   - Scan: FilterExpression, ProjectionExpression, CheckUnused, CheckKeyPaths(filter)
-//     (DynamoDB Local does not check the projection of a Scan);
+//   - PutItem, DeleteItem: ConditionExpression, CheckUnused;
+//   - UpdateItem: UpdateExpression, ConditionExpression, CheckUnused;
+//   - GetItem: ProjectionExpression, CheckUnused;
+//   - Scan: FilterExpression, ProjectionExpression, CheckUnused;
 //   - Query: FilterExpression, ProjectionExpression, KeyConditionExpression
-//     (ParseKeyCondition), CheckUnused, CheckKeyPaths(filter),
-//     CheckKeyPaths(projection), CheckKeyCondition.
+//     (ParseKeyCondition), CheckUnused;
+//   - then, with the table, the nested paths into key attributes (NestedKey,
+//     NestedOperandKey: package engine, keypaths.go), CheckUpdateKeys and
+//     CheckKeyCondition.
 //
 // Each Parse* function fully validates its expression (syntax and semantics) before
-// the next one is looked at. Within one expression the passes run in the order listed
-// in check.go. Errors that depend on the item (an attribute of the wrong type at run
+// the next one is looked at. Within one expression the first error in the text wins,
+// but for the exceptions listed in check.go. Errors that depend on the item (an attribute of the wrong type at run
 // time, a list index past the end, ...) are not raised here.
 //
 // # Limits
@@ -102,8 +102,8 @@
 // run-time messages (MsgUpdateInvalidPath, MsgUpdateBadType, MsgUpdateMissing, the
 // number package's precision and range messages, types.MsgNestingShort and
 // types.MsgUpdateItemTooLarge) and the order in which they win over each other are
-// documented on ApplyUpdate. ReturnedAttributes gives what DynamoDB Local returns for
-// UPDATED_OLD and UPDATED_NEW: whole top-level attributes whose action path exists.
+// documented on ApplyUpdate. ReturnedAttributes gives UPDATED_OLD and UPDATED_NEW: the
+// paths of the actions, projected (DynamoDB Local returns whole top-level attributes).
 //
 // Project packs list elements in index order and merges paths into the same element;
 // what selects nothing is left out, and containers left empty are dropped.
@@ -170,10 +170,6 @@
 //   - BETWEEN bound messages print numbers as stored in types.AV (canonical form),
 //     where DynamoDB Local echoes the client's text ("1.50"); binary bounds print as
 //     DynamoDB Local's Java buffer description, whose length is that of the bytes.
-//   - A character outside the Basic Multilingual Plane in a syntax error is reported
-//     as U+FFFD where DynamoDB sends a lone UTF-16 surrogate.
 //   - size of an S follows DynamoDB Local (UTF-16 code units); the real service is
 //     documented as counting characters, unverified for characters outside the BMP.
-//   - ReturnedAttributes follows DynamoDB Local (whole top-level attributes); the real
-//     service may return only the updated nested paths, unverified.
 package expr

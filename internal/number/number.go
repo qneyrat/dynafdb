@@ -144,15 +144,15 @@ exponent:
 		return Decimal{}, true, nil
 	}
 	// value = digits(sig, without the pending trailing zeros) * 10^(pending-scale)
-	if sig > MaxDigits {
-		return Decimal{}, true, errPrecision
-	}
 	adj := int64(sig) - 1 + int64(pending) - scale
 	if adj > MaxExponent {
 		return Decimal{}, true, errOverflow
 	}
 	if adj < MinExponent {
 		return Decimal{}, true, errUnderflow
+	}
+	if sig > MaxDigits {
+		return Decimal{}, true, errPrecision
 	}
 	return Decimal{neg: neg, digits: bytes.Clone(buf[:sig]), exp: int(adj) + 1}, true, nil
 }
@@ -471,14 +471,14 @@ func normalize(neg bool, raw []byte, exp int) (Decimal, error) {
 	if len(raw) == 0 {
 		return Decimal{}, nil
 	}
-	if len(raw) > MaxDigits {
-		return Decimal{}, errPrecision
-	}
 	if exp-1 > MaxExponent {
 		return Decimal{}, errOverflow
 	}
 	if exp-1 < MinExponent {
 		return Decimal{}, errUnderflow
+	}
+	if len(raw) > MaxDigits {
+		return Decimal{}, errPrecision
 	}
 	return Decimal{neg: neg, digits: bytes.Clone(raw), exp: exp}, nil
 }

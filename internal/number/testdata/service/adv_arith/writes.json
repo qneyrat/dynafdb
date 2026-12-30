@@ -1,0 +1,3 @@
+[
+  {"case":"#94 9.9999999999999999999999999999999999999e125 sub -9.9999999999999999999999999999999999999e125","type":"ValidationException","message":"Number overflow. Attempting to store a number with magnitude larger than supported range","why":"the magnitude is checked before the number of digits (tests/test_partiql_numbers.py, tests/test_item_operations.py)"}
+]

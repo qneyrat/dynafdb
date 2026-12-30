@@ -1,23 +1,25 @@
 // Package expr: semantic validation of parse trees and conversion to the AST.
 //
-// The passes run in DynamoDB's order (observed on DynamoDB Local), so that an
-// expression with several problems reports the same one:
+// The passes run in the service's order (ExtendDB suite, tests/test_expression_semantics.py,
+// test_list_index_range.py, test_document_path_length.py,
+// test_update_expression_reserved_order.py), so that an expression with several
+// problems reports the same one:
 //
 //  1. empty expression, then size above 4096 UTF-16 code units;
 //  2. syntax, except that redundant parentheses ("((x))") completed before the
 //     syntax error win (see redundantFirstCondition);
 //  3. redundant parentheses anywhere;
-//  4. one walk in textual order (node before its children) checking function names,
-//     where functions may appear, reserved words used as bare names and list indexes
-//     that do not fit in a signed 32-bit integer;
-//  5. UpdateExpression only: a clause used twice;
-//  6. a walk resolving placeholders and checking arity, operand types, distinct
-//     operands, path depth and IN list length. Conditions are walked left to right,
-//     children before their node. Update actions are walked in reverse textual order:
-//     first their target paths, each one resolved then checked against the paths
-//     after it for overlaps and conflicts, then their values. Projections resolve
-//     and check their paths in reverse order too;
-//  7. more than 300 operators.
+//  4. one walk in textual order, each node checked after its operands. A path: its
+//     elements one by one (undefined #name, reserved word, list index over a signed
+//     32-bit integer), then its length. A function: its arguments, its name, where it
+//     may appear, arity, operand types. ADD and DELETE: path, value, type of the
+//     value. A clause used twice: once its own actions are checked. The paths of a
+//     projection: each one checked, then compared with those before it;
+//  5. UpdateExpression only: overlapping and conflicting target paths;
+//  6. more than 300 operators.
+//
+// DynamoDB Local differs in 4: function names, reserved words and list indexes in a
+// first walk, then update actions and projection paths from the last to the first.
 
 package expr
 
@@ -41,12 +43,12 @@ type checker struct {
 }
 
 // prepare runs the checks shared by every expression type before parsing.
-func prepare(et ExprType, src string) ([]token, error) {
+func prepare(et ExprType, src string, env *Env) ([]token, error) {
 	if src == "" {
 		return nil, invalid(et, msgEmpty)
 	}
 	if n := utf16Len(src); n > maxExpressionSize {
-		return nil, sizeError(et, n)
+		return nil, sizeError(et, n, env.ReportSize)
 	}
 	return lex(src), nil
 }
@@ -78,7 +80,7 @@ func ParseKeyCondition(src string, env *Env) (Condition, error) {
 }
 
 func parseCondition(et ExprType, src string, env *Env) (Condition, error) {
-	toks, err := prepare(et, src)
+	toks, err := prepare(et, src, env)
 	if err != nil {
 		return nil, err
 	}
@@ -93,9 +95,6 @@ func parseCondition(et ExprType, src string, env *Env) (Condition, error) {
 	if hasRedundantParens(tree) {
 		return nil, c.fail(msgRedundantParens)
 	}
-	if err := c.forward(tree, posCondition); err != nil {
-		return nil, err
-	}
 	cond, err := c.cond(tree)
 	if err != nil {
 		return nil, err
@@ -108,7 +107,7 @@ func parseCondition(et ExprType, src string, env *Env) (Condition, error) {
 
 // ParseUpdate parses and validates an UpdateExpression.
 func ParseUpdate(src string, env *Env) (*Update, error) {
-	toks, err := prepare(UpdateExpression, src)
+	toks, err := prepare(UpdateExpression, src, env)
 	if err != nil {
 		return nil, err
 	}
@@ -127,91 +126,29 @@ func ParseUpdate(src string, env *Env) (*Update, error) {
 			}
 		}
 	}
-	for _, cl := range clauses {
-		for _, a := range cl.actions {
-			if err := c.forward(a.path, posOperand); err != nil {
-				return nil, err
-			}
-			if cl.kind == tSet {
-				if err := c.forward(a.value, posSetValue); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
+	u := &Update{}
+	ops := 0
 	seen := map[tokKind]bool{}
 	for _, cl := range clauses {
+		for _, a := range cl.actions {
+			ua, err := c.action(cl.kind, a)
+			if err != nil {
+				return nil, err
+			}
+			ops = countOperandOps(ua.Value, ops)
+			u.Actions = append(u.Actions, ua)
+		}
 		if seen[cl.kind] {
 			return nil, c.fail(msgDupSection, strings.ToUpper(c.toks[cl.tok].text))
 		}
 		seen[cl.kind] = true
 	}
-
-	type flat struct {
-		kind  tokKind
-		a     paction
-		path  Path
-		value Operand
-	}
-	var acts []flat
-	for _, cl := range clauses {
-		for _, a := range cl.actions {
-			acts = append(acts, flat{kind: cl.kind, a: a})
-		}
-	}
-	// Each target path is resolved then inserted into the overlap tree, in reverse
-	// textual order: "SET #undefined = :v, x = :v, x = :w" reports the overlap.
+	// The last path that meets a later one is path one: insert them from the last.
 	var tree pathTree
-	for i := len(acts) - 1; i >= 0; i-- {
-		p, err := c.path(acts[i].a.path)
-		if err != nil {
-			return nil, err
-		}
-		if msg, ok := tree.insert(p); !ok {
+	for i := len(u.Actions) - 1; i >= 0; i-- {
+		if msg, ok := tree.insert(u.Actions[i].Path); !ok {
 			return nil, c.fail("%s", msg)
 		}
-		acts[i].path = p
-	}
-	for i := len(acts) - 1; i >= 0; i-- {
-		a := &acts[i]
-		switch a.kind {
-		case tSet:
-			v, err := c.setValue(a.a.value)
-			if err != nil {
-				return nil, err
-			}
-			a.value = v
-		case tAdd, tDelete:
-			v, err := c.value(a.a.value)
-			if err != nil {
-				return nil, err
-			}
-			name, allowed := "ADD", addKinds
-			if a.kind == tDelete {
-				name, allowed = "DELETE", deleteKinds
-			}
-			if !allowed[v.Value.Kind] {
-				return nil, c.fail(msgAddDeleteType, name, longTypeName(v.Value.Kind), name)
-			}
-			a.value = v
-		}
-	}
-	u := &Update{}
-	ops := 0
-	for _, a := range acts {
-		ua := UpdateAction{Path: a.path, Value: a.value}
-		switch a.kind {
-		case tSet:
-			ua.Kind = ActionSet
-			ops = countOperandOps(a.value, ops)
-		case tRemove:
-			ua.Kind = ActionRemove
-		case tAdd:
-			ua.Kind = ActionAdd
-		case tDelete:
-			ua.Kind = ActionDelete
-		}
-		u.Actions = append(u.Actions, ua)
 	}
 	if ops > maxOperators {
 		return nil, c.fail(msgTooManyOps, maxOperators+1)
@@ -219,12 +156,39 @@ func ParseUpdate(src string, env *Env) (*Update, error) {
 	return u, nil
 }
 
+// action checks one action of an update clause.
+func (c *checker) action(clause tokKind, a paction) (UpdateAction, error) {
+	p, err := c.path(a.path)
+	if err != nil {
+		return UpdateAction{}, err
+	}
+	switch clause {
+	case tSet:
+		v, err := c.setValue(a.value)
+		return UpdateAction{Kind: ActionSet, Path: p, Value: v}, err
+	case tRemove:
+		return UpdateAction{Kind: ActionRemove, Path: p}, nil
+	}
+	v, err := c.value(a.value)
+	if err != nil {
+		return UpdateAction{}, err
+	}
+	kind, allowed := ActionAdd, addKinds
+	if clause == tDelete {
+		kind, allowed = ActionDelete, deleteKinds
+	}
+	if !allowed[v.Value.Kind] {
+		return UpdateAction{}, c.fail(msgAddDeleteType, kind, longTypeName(v.Value.Kind), kind)
+	}
+	return UpdateAction{Kind: kind, Path: p, Value: v}, nil
+}
+
 var addKinds = map[types.Kind]bool{types.KindN: true, types.KindSS: true, types.KindNS: true, types.KindBS: true}
 var deleteKinds = map[types.Kind]bool{types.KindSS: true, types.KindNS: true, types.KindBS: true}
 
 // ParseProjection parses and validates a ProjectionExpression.
 func ParseProjection(src string, env *Env) (*Projection, error) {
-	toks, err := prepare(ProjectionExpression, src)
+	toks, err := prepare(ProjectionExpression, src, env)
 	if err != nil {
 		return nil, err
 	}
@@ -233,22 +197,19 @@ func ParseProjection(src string, env *Env) (*Projection, error) {
 	if bad >= 0 {
 		return nil, c.syntax(bad)
 	}
+	paths := make([]Path, 0, len(tree))
 	for _, n := range tree {
-		if err := c.forward(n, posOperand); err != nil {
-			return nil, err
-		}
-	}
-	paths := make([]Path, len(tree))
-	var pt pathTree
-	for i := len(tree) - 1; i >= 0; i-- {
-		p, err := c.path(tree[i])
+		p, err := c.path(n)
 		if err != nil {
 			return nil, err
 		}
-		if msg, ok := pt.insert(p); !ok {
-			return nil, c.fail("%s", msg)
+		// The latest earlier path it meets is path one.
+		for i := len(paths) - 1; i >= 0; i-- {
+			if format := meet(paths[i], p); format != "" {
+				return nil, c.fail(format, formatPathList(paths[i]), formatPathList(p))
+			}
 		}
-		paths[i] = p
+		paths = append(paths, p)
 	}
 	return &Projection{Paths: paths}, nil
 }
@@ -283,95 +244,42 @@ var conditionFuncs = map[Func]bool{
 	FuncBeginsWith: true, FuncContains: true,
 }
 
-// forward is pass 4: function names and placement, and reserved words, in textual
-// order with each node checked before its children.
-func (c *checker) forward(n *pnode, pos position) error {
-	switch n.kind {
-	case pPath:
-		for _, i := range n.elems {
-			t := c.toks[i]
-			switch t.kind {
-			case tIdent:
-				if _, ok := reservedWords[strings.ToUpper(t.text)]; ok {
-					return c.fail(msgReserved, t.text)
-				}
-			case tIndex:
-				// Checked here, before path depth and placeholders: "a.b...[2147483648]"
-				// with 33 elements reports the index.
-				if _, err := strconv.ParseInt(t.text, 10, 32); err != nil {
-					return c.fail(msgIndexRange, t.text)
-				}
-			}
-		}
-		return nil
-	case pValue:
-		return nil
-	case pCall:
-		name := c.toks[n.tok].text
-		f, ok := funcByName[name]
-		if !ok {
-			return c.fail(msgInvalidFunc, name)
-		}
-		if c.et.isCondition() {
-			switch {
-			case f == FuncIfNotExists || f == FuncListAppend:
-				return c.fail(msgFuncInCondition, name)
-			case pos == posCondition && f == FuncSize, pos != posCondition && conditionFuncs[f]:
-				return c.fail(msgFuncMisused, name)
-			}
-		} else {
-			switch {
-			case conditionFuncs[f] || f == FuncSize:
-				return c.fail(msgFuncInUpdate, name)
-			case pos != posSetValue && f == FuncListAppend:
-				// list_append only stands alone on the right of '=': not under + or -,
-				// nor as an argument of another function.
-				return c.fail(msgFuncMisused, name)
-			}
-		}
-		for _, k := range n.kids {
-			if err := c.forward(k, posOperand); err != nil {
-				return err
-			}
-		}
-		return nil
-	case pParen:
-		return c.forward(n.kids[0], pos)
-	case pArith:
-		for _, k := range n.kids {
-			if err := c.forward(k, posArith); err != nil {
-				return err
-			}
-		}
-		return nil
-	case pAnd, pOr, pNot:
-		for _, k := range n.kids {
-			if err := c.forward(k, posCondition); err != nil {
-				return err
-			}
-		}
-		return nil
-	default: // pCompare, pBetween, pIn
-		for _, k := range n.kids {
-			if err := c.forward(k, posOperand); err != nil {
-				return err
-			}
+// placement refuses an unknown function, then a function its position does not take.
+func (c *checker) placement(name string, pos position) error {
+	f, ok := funcByName[name]
+	if !ok {
+		return c.fail(msgInvalidFunc, name)
+	}
+	if c.et.isCondition() {
+		switch {
+		case f == FuncIfNotExists || f == FuncListAppend:
+			return c.fail(msgFuncInCondition, name)
+		case pos == posCondition && f == FuncSize, pos != posCondition && conditionFuncs[f]:
+			return c.fail(msgFuncMisused, name)
 		}
 		return nil
 	}
+	switch {
+	case conditionFuncs[f] || f == FuncSize:
+		return c.fail(msgFuncInUpdate, name)
+	case pos != posSetValue && f == FuncListAppend:
+		// list_append only stands alone on the right of '=': not under + or -,
+		// nor as an argument of another function.
+		return c.fail(msgFuncMisused, name)
+	}
+	return nil
 }
 
-// path resolves a path node: depth first, then placeholders (forward has already
-// checked the indexes).
+// path resolves a path node: its elements in order, then its length.
 func (c *checker) path(n *pnode) (Path, error) {
-	if len(n.elems) > maxPathDepth {
-		return nil, c.fail(msgDepth, len(n.elems))
-	}
 	p := make(Path, 0, len(n.elems))
 	for _, i := range n.elems {
 		t := c.toks[i]
 		switch t.kind {
 		case tIdent:
+			if _, ok := reservedWords[strings.ToUpper(t.text)]; ok {
+				return nil, c.fail(msgReserved, t.text)
+			}
 			p = append(p, PathElement{Name: t.text})
 		case tName, tValue: // a :value after '.' is looked up as a name, like DynamoDB does
 			name, ok := c.env.Names[t.text]
@@ -381,9 +289,15 @@ func (c *checker) path(n *pnode) (Path, error) {
 			c.env.Used.useName(t.text)
 			p = append(p, PathElement{Name: name})
 		case tIndex:
-			idx, _ := strconv.ParseInt(t.text, 10, 32) // range checked by forward
+			idx, err := strconv.ParseInt(t.text, 10, 32)
+			if err != nil {
+				return nil, c.fail(msgIndexRange, t.text)
+			}
 			p = append(p, PathElement{Index: int(idx), IsIndex: true})
 		}
+	}
+	if len(p) > maxPathDepth {
+		return nil, c.fail(msgDepth, len(p))
 	}
 	return p, nil
 }
@@ -405,7 +319,7 @@ func unparen(n *pnode) *pnode {
 	return n
 }
 
-// cond is pass 6 for conditions.
+// cond checks a condition node after its operands.
 func (c *checker) cond(n *pnode) (Condition, error) {
 	n = unparen(n)
 	switch n.kind {
@@ -429,7 +343,7 @@ func (c *checker) cond(n *pnode) (Condition, error) {
 		}
 		return &NotCondition{Cond: x}, nil
 	case pCompare:
-		ops, err := c.operands(n.kids)
+		ops, err := c.operands(n.kids, posOperand)
 		if err != nil {
 			return nil, err
 		}
@@ -446,7 +360,7 @@ func (c *checker) cond(n *pnode) (Condition, error) {
 		}
 		return &CompareCondition{Op: op, Left: ops[0], Right: ops[1]}, nil
 	case pBetween:
-		ops, err := c.operands(n.kids)
+		ops, err := c.operands(n.kids, posOperand)
 		if err != nil {
 			return nil, err
 		}
@@ -473,19 +387,19 @@ func (c *checker) cond(n *pnode) (Condition, error) {
 		}
 		return &BetweenCondition{Value: ops[0], Low: ops[1], High: ops[2]}, nil
 	case pIn:
-		ops, err := c.operands(n.kids)
+		ops, err := c.operands(n.kids, posOperand)
 		if err != nil {
-			return nil, err
-		}
-		if err := c.distinct("IN", ops); err != nil {
 			return nil, err
 		}
 		if len(ops)-1 > maxInOperands {
 			return nil, c.fail(msgInTooMany, len(ops)-1)
 		}
+		if err := c.distinct("IN", ops); err != nil {
+			return nil, err
+		}
 		return &InCondition{Value: ops[0], List: ops[1:]}, nil
 	case pCall:
-		f, args, err := c.call(n)
+		f, args, err := c.call(n, posCondition)
 		if err != nil {
 			return nil, err
 		}
@@ -498,10 +412,10 @@ var compareOps = map[tokKind]CompareOp{
 	tEq: CmpEQ, tNe: CmpNE, tLt: CmpLT, tLe: CmpLE, tGt: CmpGT, tGe: CmpGE,
 }
 
-func (c *checker) operands(ns []*pnode) ([]Operand, error) {
+func (c *checker) operands(ns []*pnode, pos position) ([]Operand, error) {
 	out := make([]Operand, len(ns))
 	for i, n := range ns {
-		o, err := c.operand(n)
+		o, err := c.operand(n, pos)
 		if err != nil {
 			return nil, err
 		}
@@ -510,8 +424,8 @@ func (c *checker) operands(ns []*pnode) ([]Operand, error) {
 	return out, nil
 }
 
-// operand is pass 6 for an operand (conditions and SET values alike).
-func (c *checker) operand(n *pnode) (Operand, error) {
+// operand checks an operand of a condition or of a SET value.
+func (c *checker) operand(n *pnode, pos position) (Operand, error) {
 	n = unparen(n)
 	switch n.kind {
 	case pPath:
@@ -523,7 +437,7 @@ func (c *checker) operand(n *pnode) (Operand, error) {
 	case pValue:
 		return c.value(n)
 	case pCall:
-		f, args, err := c.call(n)
+		f, args, err := c.call(n, pos)
 		if err != nil {
 			return nil, err
 		}
@@ -532,13 +446,13 @@ func (c *checker) operand(n *pnode) (Operand, error) {
 	return nil, fmt.Errorf("expr: unexpected operand node %d", n.kind)
 }
 
-// setValue is pass 6 for the right-hand side of a SET action.
+// setValue checks the right-hand side of a SET action.
 func (c *checker) setValue(n *pnode) (Operand, error) {
 	n = unparen(n)
 	if n.kind != pArith {
-		return c.operand(n)
+		return c.operand(n, posSetValue)
 	}
-	ops, err := c.operands(n.kids)
+	ops, err := c.operands(n.kids, posArith)
 	if err != nil {
 		return nil, err
 	}
@@ -578,14 +492,17 @@ func operandType(o Operand) string {
 	return ""
 }
 
-// call validates a function call (name and placement were checked by forward).
-func (c *checker) call(n *pnode) (Func, []Operand, error) {
+// call checks a function call: arguments, name, placement, arity, operand types.
+func (c *checker) call(n *pnode, pos position) (Func, []Operand, error) {
 	name := c.toks[n.tok].text
-	f := funcByName[name]
-	args, err := c.operands(n.kids)
+	args, err := c.operands(n.kids, posOperand)
 	if err != nil {
 		return 0, nil, err
 	}
+	if err := c.placement(name, pos); err != nil {
+		return 0, nil, err
+	}
+	f := funcByName[name]
 	if len(args) != arity[f] {
 		return 0, nil, c.fail(msgArity, name, len(args))
 	}

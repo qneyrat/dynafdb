@@ -25,6 +25,9 @@ type Env struct {
 	// are taken in sorted order before applying the HashMap order.
 	NameKeys  []string
 	ValueKeys []string
+	// ReportSize gives the size of a ConditionExpression or FilterExpression over the
+	// limit in its error: the service does so in Scan and TransactWriteItems only.
+	ReportSize bool
 	// Used records the placeholders the parsed expressions referenced.
 	Used Usage
 }
@@ -96,11 +99,6 @@ func (e *Env) Validate() error {
 	return e.ValidateValueKeys()
 }
 
-// MaxAttributeName is the longest attribute name an ExpressionAttributeNames
-// value may hold, in bytes of UTF-8 (DynamoDB Local, every operation; the
-// ExtendDB suite measured the same limit on Amazon DynamoDB).
-const MaxAttributeName = 65535
-
 // ValidateNames checks ExpressionAttributeNames when present: not empty, no
 // key over MaxPlaceholderKey bytes, the names (ValidateNameValues), then keys
 // of the form #[A-Za-z0-9_]+: the service reports the names before the form
@@ -132,14 +130,14 @@ func (e *Env) checkNameMap() error {
 }
 
 // ValidateNameValues refuses a name that is empty or longer than
-// MaxAttributeName.
+// types.MaxAttributeName.
 func (e *Env) ValidateNameValues() error {
 	for _, k := range javaOrder(e.nameKeys()) {
 		if e.Names[k] == "" {
 			return errorf("ExpressionAttributeNames contains invalid value: Empty attribute name for key %s", k)
 		}
-		if len(e.Names[k]) > MaxAttributeName {
-			return errorf("ExpressionAttributeNames contains invalid value: Attribute name is too large, must be less than 65536 bytes for key %s", k)
+		if len(e.Names[k]) > types.MaxAttributeName {
+			return errorf("ExpressionAttributeNames contains invalid value: "+types.MsgNameTooLarge+" for key %s", k)
 		}
 	}
 	return nil

@@ -97,7 +97,9 @@ func TestSyntaxErrorNear(t *testing.T) {
 		{"a = ", `Syntax error; token: "<EOF>", near: "= "`},
 		{"  _a", `Syntax error; token: "_", near: "  _a"`},
 		{"a = 3  ", `Syntax error; token: "3", near: "= 3  "`},
-		{"😀", "Syntax error; token: \"�\", near: \"😀\""},
+		{"😀", `Syntax error; token: "😀", near: "😀"`},
+		{"= 😀x", `Syntax error; token: "=", near: "= 😀"`},
+		{"a \x00 = b", `Syntax error; token: "", near: "a  ="`},
 	} {
 		_, err := ParseCondition(tc.src, testEnv())
 		if err == nil || err.Error() != "Invalid ConditionExpression: "+tc.want {

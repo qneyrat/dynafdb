@@ -24,6 +24,7 @@ const (
 	MsgConditionFailed    = "The conditional request failed"
 	MsgCheckFailed        = "The conditional request failed." // ConditionCheck, with a period
 	MsgTransactionOngoing = "Transaction is ongoing for the item"
+	msgIndexKeyTypePrefix = "One or more parameter values were invalid: Type mismatch for Index Key "
 	msgKeyUpdatePrefix    = "One or more parameter values were invalid: Cannot update attribute "
 )
 
@@ -79,8 +80,8 @@ func indexKeyReason(err error) (string, bool) {
 	if !ok || pe.Name() != "ValidationException" {
 		return "", false
 	}
-	switch pe.Message {
-	case types.MsgIndexKeyTypeMismatch, types.MsgIndexKeyTooLarge:
+	if pe.Message == types.MsgIndexKeyComputed || pe.Message == types.MsgIndexKeyTooLarge ||
+		strings.HasPrefix(pe.Message, msgIndexKeyTypePrefix) {
 		return pe.Message, true
 	}
 	return "", false

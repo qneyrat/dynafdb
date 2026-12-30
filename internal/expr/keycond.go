@@ -233,58 +233,91 @@ func walkKey(c Condition, leaves map[string]keyLeaf) error {
 
 const msgKeyUpdate = "One or more parameter values were invalid: Cannot update attribute %s. This attribute is part of the key"
 
-// CheckKeyPaths returns DynamoDB's "Key attributes must be scalars" error when x (a
-// Condition, a *Projection or an *Update) reads a key attribute of ks through a nested
-// path (pk.x, pk[0]). The partition key is checked before the sort key. For an *Update
-// only the values are checked; see CheckUpdateKeys for the target paths. Like
-// CheckKeyCondition, it runs after Env.CheckUnused (see doc.go for the order per
-// operation).
+// CheckKeyPaths returns the "Key attributes must be scalars" error when x (a Condition, a
+// *Projection or an *Update) reads a key attribute of ks through a nested path (pk.x,
+// pk[0]): the first such path of NestedKey. Like CheckKeyCondition, it runs after
+// Env.CheckUnused (see doc.go for the order per operation).
 func CheckKeyPaths(x any, ks types.KeySchema) error {
-	keys := []string{ks.PartitionKey}
-	if ks.HasSortKey() {
-		keys = append(keys, ks.SortKey)
-	}
-	for _, k := range keys {
-		isKey := func(name string) bool { return name == k }
-		found := false
-		switch x := x.(type) {
-		case Condition:
-			_, found = firstNestedKey(x, isKey)
-		case *Projection:
-			for _, p := range x.Paths {
-				found = found || len(p) > 1 && p[0].Name == k
-			}
-		case *Update:
-			for _, a := range x.Actions {
-				if a.Kind == ActionSet {
-					found = found || operandHasNestedKey(a.Value, isKey)
-				}
-			}
-		}
-		if found {
-			return errorf(msgKeyScalar, k)
-		}
+	k := NestedKey(x, func(name string) bool { return name == ks.PartitionKey || ks.HasSortKey() && name == ks.SortKey })
+	if k != "" {
+		return KeyPathError(k)
 	}
 	return nil
 }
 
-func operandHasNestedKey(o Operand, isKey func(string) bool) bool {
-	switch o := o.(type) {
-	case *PathOperand:
-		return len(o.Path) > 1 && isKey(o.Path[0].Name)
-	case *FuncOperand:
-		for _, a := range o.Args {
-			if operandHasNestedKey(a, isKey) {
-				return true
+// KeyPathError is the error of a nested path into key attribute name.
+func KeyPathError(name string) error { return errorf(msgKeyScalar, name) }
+
+// NestedKey returns the first attribute, in textual order, that isKey accepts and x reads
+// through a nested path, "" when there is none. x is a Condition, a *Projection or an
+// *Update. Of an update it takes the target paths and the paths that are the whole right
+// side of a SET; those inside a function or an arithmetic are NestedOperandKey's.
+func NestedKey(x any, isKey func(string) bool) string {
+	switch x := x.(type) {
+	case Condition:
+		k, _ := firstNestedKey(x, isKey)
+		return k
+	case *Projection:
+		for _, p := range x.Paths {
+			if k := nestedKey(p, isKey); k != "" {
+				return k
 			}
 		}
-	case *ArithOperand:
-		return operandHasNestedKey(o.Left, isKey) || operandHasNestedKey(o.Right, isKey)
-	case *CondOperand:
-		_, ok := firstNestedKey(o.Cond, isKey)
-		return ok
+	case *Update:
+		for _, a := range x.Actions {
+			if k := nestedKey(a.Path, isKey); k != "" {
+				return k
+			}
+			if p, ok := a.Value.(*PathOperand); ok {
+				if k := nestedKey(p.Path, isKey); k != "" {
+					return k
+				}
+			}
+		}
 	}
-	return false
+	return ""
+}
+
+// NestedOperandKey is NestedKey for the paths inside the functions and arithmetics of the
+// SET values of u.
+func NestedOperandKey(u *Update, isKey func(string) bool) string {
+	var visit func(o Operand) string
+	visit = func(o Operand) string {
+		var in []Operand
+		switch o := o.(type) {
+		case *PathOperand:
+			return nestedKey(o.Path, isKey)
+		case *FuncOperand:
+			in = o.Args
+		case *ArithOperand:
+			in = []Operand{o.Left, o.Right}
+		case *CondOperand:
+			k, _ := firstNestedKey(o.Cond, isKey)
+			return k
+		}
+		for _, x := range in {
+			if k := visit(x); k != "" {
+				return k
+			}
+		}
+		return ""
+	}
+	for _, a := range u.Actions {
+		if _, plain := a.Value.(*PathOperand); plain || a.Value == nil {
+			continue
+		}
+		if k := visit(a.Value); k != "" {
+			return k
+		}
+	}
+	return ""
+}
+
+func nestedKey(p Path, isKey func(string) bool) string {
+	if len(p) > 1 && isKey(p[0].Name) {
+		return p[0].Name
+	}
+	return ""
 }
 
 // CheckUpdateKeys returns DynamoDB's error when an action of u writes or removes a key

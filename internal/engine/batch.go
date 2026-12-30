@@ -129,6 +129,11 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 		tables = append(tables, &batchGetTable{name: name, t: t, req: ka, proj: projs[i], consistent: ka.ConsistentRead != nil && *ka.ConsistentRead})
 	}
 	for _, bt := range tables {
+		if err := bt.proj.CheckKeyPaths(bt.t); err != nil {
+			return nil, err
+		}
+	}
+	for _, bt := range tables {
 		seen := map[string]bool{}
 		for _, k := range bt.req.Keys {
 			if err := checkKey(k, bt.t); err != nil {
@@ -143,9 +148,6 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 			}
 			seen[string(p)] = true
 			bt.keys = append(bt.keys, types.KeyOf(k, bt.t.KeySchema))
-		}
-		if err := bt.proj.CheckKeyPaths(bt.t); err != nil {
-			return nil, err
 		}
 	}
 	if ValidateOnly(ctx) { // placement.go
@@ -197,6 +199,9 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 		c := tally.Table(bt.name)
 		for j, s := range stored[i] {
 			if s.Item == nil {
+				// An absent key costs the minimum read (ExtendDB suite,
+				// tests/test_legacy_condition_parity.py).
+				c.AddTable(capacity.ReadUnits(0, bt.consistent))
 				continue
 			}
 			if total+s.Size > BatchGetBytes {
@@ -324,7 +329,13 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 				if len(r.PutRequest.Item) == 0 {
 					return nil, validation(MsgPutItemNull)
 				}
-				op, err := e.PreparePut(t, &api.PutItemInput{TableName: &name, Item: r.PutRequest.Item})
+				item := r.PutRequest.Item
+				if types.ItemSize(item) <= types.MaxItemSize { // PreparePut refuses a larger item first
+					if err := types.KeySchemaError(types.ValidateItemKey(item, t.KeySchema)); err != nil {
+						return nil, clientError(err)
+					}
+				}
+				op, err := e.PreparePut(t, &api.PutItemInput{TableName: &name, Item: item})
 				if err != nil {
 					return nil, err
 				}
@@ -365,11 +376,13 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	}
 	now := e.Now()
 	var (
-		tally    capacity.Tally
-		done     int
-		failed   []batchWrite
-		firstErr error
-		protoErr error
+		tally capacity.Tally
+		done  int
+		// collections of the committed writes
+		collections = NewCollections(in.ReturnItemCollectionMetrics)
+		failed      []batchWrite
+		firstErr    error
+		protoErr    error
 		// unknown is the error of a group whose outcome could not be
 		// settled: the request fails with it.
 		unknown error
@@ -426,6 +439,7 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		}
 		done += len(ws)
 		for i, w := range ws {
+			collections.Add(w.op.Table, w.op.Key)
 			tally.Table(w.table).Merge(consumed[i])
 		}
 	}
@@ -460,6 +474,9 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	}
 	capacity.RecordTally(ctx, capacity.Write, &tally)
 	out.ConsumedCapacity = consumedList(&tally, in.ReturnConsumedCapacity)
+	if collections != nil {
+		out.ItemCollectionMetrics = collections.Tables
+	}
 	return out, nil
 }
 

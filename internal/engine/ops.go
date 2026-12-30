@@ -173,52 +173,39 @@ func (e *Engine) PrepareUpdate(t *catalog.Table, in *api.UpdateItemInput) (*Writ
 	if err != nil {
 		return nil, err
 	}
-	return bindUpdate(t, in, r, false)
+	return bindUpdate(t, in, r)
 }
 
-// bindUpdate checks a parsed UpdateItem against its table; with deferKey, an
-// update of a key attribute does not fail here but in Check, after the
-// condition (WriteOp.KeyUpdateErr), as DynamoDB Local does for UpdateItem.
-// TransactWriteItems keeps the error (package txn makes it a cancellation
-// reason, also after the item's condition).
-func bindUpdate(t *catalog.Table, in *api.UpdateItemInput, r *writeRequest, deferKey bool) (*WriteOp, error) {
+// bindUpdate checks a parsed UpdateItem against its table. Order: the key,
+// the sizes, an update of a key attribute, the type of an index key, the
+// paths into keys of the condition, then of the update.
+func bindUpdate(t *catalog.Table, in *api.UpdateItemInput, r *writeRequest) (*WriteOp, error) {
 	if err := checkKey(in.Key, t); err != nil {
 		return nil, err
 	}
 	op := &WriteOp{Kind: WriteUpdate, Table: t, Key: types.KeyOf(in.Key, t.KeySchema), Cond: r.cond, Update: r.update,
 		Legacy: r.legacy && r.update != nil, ReturnValues: r.rv, ReturnOldOnFailure: r.onFail}
 	if r.legacy {
-		err := legacyKeyUpdate(in.AttributeUpdates, op.Update, t.KeySchema)
-		if err != nil && !deferKey {
+		if err := legacyKeyUpdate(in.AttributeUpdates, t.KeySchema); err != nil {
 			return nil, err
 		}
-		op.KeyUpdateErr = err
-		return op, r.checkSizes()
 	}
 	if err := r.checkSizes(); err != nil {
+		return nil, err
+	}
+	if op.Update == nil {
+		return op, r.checkConditionPaths(t)
+	}
+	if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
+		return nil, clientError(err)
+	}
+	if err := checkIndexKeyTypes(op.Update, t); err != nil {
 		return nil, err
 	}
 	if err := r.checkConditionPaths(t); err != nil {
 		return nil, err
 	}
-	if op.Update != nil {
-		if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
-			if !deferKey {
-				return nil, clientError(err)
-			}
-			op.KeyUpdateErr = clientError(err)
-		}
-		if err := expr.CheckKeyPaths(op.Update, t.KeySchema); err != nil {
-			return nil, clientError(err)
-		}
-		// A SET operand read through a nested path of a secondary index
-		// key: local index keys first, then global ones ("IndexKey: x",
-		// DynamoDB Local; ExtendDB suite, tests/test_key_attribute_paths.py).
-		if err := checkKeyPaths(op.Update, t, allIndexKeySchemas(t)); err != nil {
-			return nil, clientError(err)
-		}
-	}
-	return op, nil
+	return op, checkUpdatePaths(op.Update, t)
 }
 
 // requestTable is the table lookup between the two stages of a write:
@@ -243,6 +230,9 @@ func (e *Engine) PutItem(ctx context.Context, in *api.PutItemInput) (*api.PutIte
 		return nil, err
 	}
 	op, err := e.bindPut(t, in, r)
+	if err == nil {
+		err = r.checkValueDepth()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +240,8 @@ func (e *Engine) PutItem(ctx context.Context, in *api.PutItemInput) (*api.PutIte
 	if err != nil {
 		return nil, err
 	}
-	return &api.PutItemOutput{Attributes: res.Attributes, ConsumedCapacity: ConsumedCapacity(res.Consumed, in.ReturnConsumedCapacity)}, nil
+	return &api.PutItemOutput{Attributes: res.Attributes, ConsumedCapacity: ConsumedCapacity(res.Consumed, in.ReturnConsumedCapacity),
+		ItemCollectionMetrics: itemCollection(in.ReturnItemCollectionMetrics, op)}, nil
 }
 
 // DeleteItem implements the DeleteItem operation.
@@ -260,6 +251,9 @@ func (e *Engine) DeleteItem(ctx context.Context, in *api.DeleteItemInput) (*api.
 		return nil, err
 	}
 	op, err := bindDelete(t, in, r)
+	if err == nil {
+		err = r.checkValueDepth()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +261,8 @@ func (e *Engine) DeleteItem(ctx context.Context, in *api.DeleteItemInput) (*api.
 	if err != nil {
 		return nil, err
 	}
-	return &api.DeleteItemOutput{Attributes: res.Attributes, ConsumedCapacity: ConsumedCapacity(res.Consumed, in.ReturnConsumedCapacity)}, nil
+	return &api.DeleteItemOutput{Attributes: res.Attributes, ConsumedCapacity: ConsumedCapacity(res.Consumed, in.ReturnConsumedCapacity),
+		ItemCollectionMetrics: itemCollection(in.ReturnItemCollectionMetrics, op)}, nil
 }
 
 // UpdateItem implements the UpdateItem operation.
@@ -276,7 +271,10 @@ func (e *Engine) UpdateItem(ctx context.Context, in *api.UpdateItemInput) (*api.
 	if err != nil {
 		return nil, err
 	}
-	op, err := bindUpdate(t, in, r, true)
+	op, err := bindUpdate(t, in, r)
+	if err == nil {
+		err = r.checkValueDepth()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +282,8 @@ func (e *Engine) UpdateItem(ctx context.Context, in *api.UpdateItemInput) (*api.
 	if err != nil {
 		return nil, err
 	}
-	return &api.UpdateItemOutput{Attributes: res.Attributes, ConsumedCapacity: ConsumedCapacity(res.Consumed, in.ReturnConsumedCapacity)}, nil
+	return &api.UpdateItemOutput{Attributes: res.Attributes, ConsumedCapacity: ConsumedCapacity(res.Consumed, in.ReturnConsumedCapacity),
+		ItemCollectionMetrics: itemCollection(in.ReturnItemCollectionMetrics, op)}, nil
 }
 
 // Projector selects the attributes a read returns: a ProjectionExpression,
@@ -319,10 +318,10 @@ func (e *Engine) GetItem(ctx context.Context, in *api.GetItemInput) (*api.GetIte
 	if err != nil {
 		return nil, err
 	}
-	if err := proj.CheckKeyPaths(t); err != nil {
+	if err := checkKey(in.Key, t); err != nil {
 		return nil, err
 	}
-	if err := checkKey(in.Key, t); err != nil {
+	if err := proj.CheckKeyPaths(t); err != nil {
 		return nil, err
 	}
 	key := types.KeyOf(in.Key, t.KeySchema)

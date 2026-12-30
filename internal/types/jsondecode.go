@@ -24,6 +24,35 @@ import (
 // (a scalar may sit at level 32). DynamoDB documents it as "32 levels".
 const MaxNesting = 31
 
+// MaxAttributeName is the longest attribute name or map key, in bytes of UTF-8
+// (the service, measured by the ExtendDB suite,
+// tests/test_attribute_name_limit_on_update.py; DynamoDB Local bounds only
+// the names of ExpressionAttributeNames).
+const MaxAttributeName = 65535
+
+// TooDeep reports whether v nests more than MaxNesting lists and maps.
+func TooDeep(v AV) bool { return deeper(v, MaxNesting) }
+
+func deeper(v AV, n int) bool {
+	if v.Kind != KindL && v.Kind != KindM {
+		return false
+	}
+	if n == 0 {
+		return true
+	}
+	for _, x := range v.L {
+		if deeper(x, n-1) {
+			return true
+		}
+	}
+	for _, x := range v.M {
+		if deeper(x, n-1) {
+			return true
+		}
+	}
+	return false
+}
+
 // standaloneNesting is the limit applied by AV.UnmarshalJSON to a value that
 // is not inside an item (ExpressionAttributeValues): DynamoDB Local accepts one
 // more level there and only rejects the resulting item later, with
@@ -872,6 +901,9 @@ func buildEntries[M ~map[string]AV](ents []wentry, dst M, depth, max int) error 
 		}
 		if e.name == "" {
 			return validationErr(ReasonEmptyName, MsgEmptyName)
+		}
+		if len(e.name) > MaxAttributeName {
+			return validationErr(ReasonNameTooLarge, MsgNameTooLarge)
 		}
 		dst[e.name] = v
 	}

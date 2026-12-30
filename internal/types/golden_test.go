@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -148,6 +149,9 @@ func expectOracle(t *testing.T, label, input string, err error, msg string, stat
 // of ExpressionAttributeValues is named by its entry; a null in a number set
 // has its own message (tests/test_partiql_write.py).
 func sameText(local, got, input string) bool {
+	if want, ok := serviceKeyTexts[local]; ok {
+		return slices.ContainsFunc(want, func(p string) bool { return strings.HasPrefix(got, p) })
+	}
 	const wrapper = "ExpressionAttributeValues contains invalid value: "
 	if in, ok := strings.CutPrefix(local, wrapper); ok {
 		core, entry := in[:strings.LastIndex(in, " for key ")], in[strings.LastIndex(in, " for key "):]
@@ -171,6 +175,23 @@ func sameText(local, got, input string) bool {
 		return got == "Attempting to store more than 38 significant digits in a Number"
 	}
 	return got == local
+}
+
+// Key errors as DynamoDB Local words them.
+const (
+	localKeyTooLarge = "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+	localIndexType   = "One or more parameter values were invalid: Type mismatch for Index Key"
+)
+
+// serviceKeyTexts are the service's texts for them (ExtendDB suite,
+// tests/test_expression_semantics.py): that of a Key, then that of an item to
+// put, whose end names the attribute (TestValidateKeyReasons).
+var serviceKeyTexts = map[string][]string{
+	localKeyTooLarge: {MsgHashKeyTooLarge, MsgRangeKeyTooLarge},
+	"The number of conditions on the keys is invalid":                  {MsgKeySchema},
+	"One of the required keys was not given a value":                   {MsgKeySchema, "One or more parameter values were invalid: Missing the key "},
+	"One or more parameter values were invalid: Type mismatch for key": {MsgKeySchema, "One or more parameter values were invalid: Type mismatch for key "},
+	"Invalid attribute value type":                                     {MsgKeySchema, "One or more parameter values were invalid: Type mismatch for key "},
 }
 
 func deref(s *string) string {

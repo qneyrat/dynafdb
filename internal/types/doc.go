@@ -49,7 +49,8 @@
 //  4. BS: not empty (MsgEmptyBS), no duplicate bytes (MsgDuplicatesBS);
 //  5. M: entries in order: value not null (MsgNullValue + ": <name> is
 //     null", even for the name ""), value valid (recursively), then name
-//     not empty (MsgEmptyName): {"":{}} is MsgEmptyValue, {"":{"S":"a"}} is
+//     not empty (MsgEmptyName) and at most MaxAttributeName bytes
+//     (MsgNameTooLarge): {"":{}} is MsgEmptyValue, {"":{"S":"a"}} is
 //     MsgEmptyName. Item attributes follow the same order;
 //  6. L: elements in order: not null (MsgNullValue alone), valid;
 //  7. NULL is not false (MsgNullNotTrue);
@@ -94,16 +95,18 @@
 // KeyOf extracts the primary key of an item. ValidateKey checks a Key
 // parameter, ValidateItemKey the key attributes of a PutItem item; both run
 // after the values were decoded and validated, so value errors come first.
-// Order: for Key only, the attribute count must equal the schema's
-// (MsgKeyCount, even when one attribute is also missing); then the partition
-// key, then the sort key: present (MsgKeyMissing), S, N or B
-// (MsgKeyInvalidType for SS, NULL, L, M, ...), the declared type
-// (MsgKeyTypeMismatch), not an empty string or binary ("One or more
-// parameter values are not valid. The AttributeValue for a key attribute
-// cannot contain an empty string value. Key: pk", "empty binary value" for
-// B), and at most MaxPartitionKeySize (2048) bytes for the partition key or
-// MaxSortKeySize (1024) for the sort key, UTF-8 length for S
-// (MsgKeyTooLarge, one message for both; testdata/keysize.json). The
+// Order: for Key only, the attribute count must equal the schema's; then the
+// partition key, then the sort key: present, of the declared type, not an
+// empty string or binary ("One or more parameter values are not valid. The
+// AttributeValue for a key attribute cannot contain an empty string value.
+// Key: pk", "empty binary value" for B), and at most MaxPartitionKeySize
+// (2048) bytes for the partition key (MsgHashKeyTooLarge) or MaxSortKeySize
+// (1024) for the sort key (MsgRangeKeyTooLarge), UTF-8 length for S. The
+// service, measured by the ExtendDB suite, answers MsgKeySchema for a Key of
+// another shape or type than the schema, and names the attribute of an item
+// to put ("Missing the key sk in the item", "Type mismatch for key sk
+// expected: S actual: N"); DynamoDB Local has other texts
+// (testdata/keysize.json, golden_test.go). The
 // partition key is checked completely before the sort key: an oversized
 // partition key wins over a missing or mistyped sort key.
 //
@@ -116,14 +119,8 @@
 // like ExpressionAttributeValues). The request layer still owns a few
 // context answers, listed in contexts_test.go and testdata/misc.json:
 //
-//   - transactions: an empty key and MsgKeyInvalidType stay plain
-//     ValidationExceptions; MsgKeyTypeMismatch becomes a
-//     TransactionCanceledException, "Transaction cancelled, please refer
-//     cancellation reasons for specific reasons [ValidationError]" in
-//     TransactWriteItems and with the MsgKeyTypeMismatch text in
-//     TransactGetItems; MsgKeyTooLarge is cancelled the same way in
-//     TransactWriteItems and stays a plain ValidationException in
-//     TransactGetItems;
+//   - transactions: a key of another type than declared, or too large, is a
+//     TransactionCanceledException in TransactWriteItems (package txn);
 //   - ExclusiveStartKey: an empty key is wrapped ("The query can return at
 //     most one row and cannot be restarted. The provided starting key is
 //     invalid: " + message), a key of the wrong or an invalid type is "Type
@@ -131,14 +128,15 @@
 //   - a Query key condition does not check key sizes either (ignore
 //     ReasonKeyTooLarge there).
 //
-// Secondary index keys of a written item are not checked here; DynamoDB
-// Local's answers (testdata/misc.json) are MsgIndexKeyTooLarge above 2048
-// bytes for an index partition key or 1024 for an index sort key,
-// MsgIndexKeyTypeMismatch for another type than declared, and for an empty
+// Secondary index keys of a written item are not checked here (packages
+// index and engine): MsgIndexKeyTooLarge above 2048 bytes for an index
+// partition key or 1024 for an index sort key, IndexKeyTypeError or
+// MsgIndexKeyComputed for another type than declared, and for an empty
 // string MsgIndexKeyEmptyPut + "IndexName: gall, IndexKey: g" in PutItem,
 // MsgIndexKeyEmptyUpdate in UpdateItem. In PutItem a too large LSI key wins
 // over an empty GSI key whatever the attribute order; UpdateItem reports the
-// empty key first and lets an oversized or mistyped LSI sort key through.
+// empty key first; DynamoDB Local lets it store an oversized or mistyped LSI
+// sort key.
 //
 // ValidateItemSize checks the 400 KB limit with MsgItemTooLarge. In PutItem
 // it runs after value validation and before ValidateItemKey, so a too large
@@ -209,8 +207,5 @@
 //     InternalFailure for one in an attribute name (testdata/misc.json).
 //   - DynamoDB Local answers 500 InternalFailure for an attribute name or map
 //     key longer than 50000 bytes (its JSON parser's limit); we accept names
-//     of any length (real DynamoDB documents 64 KB).
-//   - DynamoDB Local's key type error is "One or more parameter values were
-//     invalid: Type mismatch for key"; real DynamoDB is reported to add
-//     " <name> expected: S actual: N". We copy DynamoDB Local.
+//     up to MaxAttributeName, as the service (MsgNameTooLarge above).
 package types

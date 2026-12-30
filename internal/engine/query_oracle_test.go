@@ -183,6 +183,18 @@ func TestReadOracle(t *testing.T) {
 	}
 }
 
+// serviceMembers are the members that the service answers otherwise in a
+// response recorded on DynamoDB Local, by case.
+var serviceMembers = map[int]map[string]string{
+	// BatchGetItem charges an absent key the minimum read
+	// (tests/test_legacy_condition_parity.py).
+	1283: {"ConsumedCapacity": `[{"CapacityUnits":0.5,"Table":{"CapacityUnits":0.5},"TableName":"qsb_hash"},{"CapacityUnits":3,"Table":{"CapacityUnits":3},"TableName":"qsb_comp"}]`},
+	1285: {"ConsumedCapacity": `[{"CapacityUnits":0.5,"TableName":"qsb_comp"}]`},
+	// BatchWriteItem lists no collection without a local index, and says so
+	// (tests/test_expression_semantics.py).
+	1322: {"ItemCollectionMetrics": `{}`},
+}
+
 func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, service *servicetest.Overrides, c readCase, b []byte) string {
 	switch c.Cmp {
 	case "qdrain", "sdrain", "segdrain":
@@ -197,6 +209,13 @@ func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, service 
 		return ""
 	}
 	want := expandJSON(t, c.Response).(map[string]any)
+	for m, v := range serviceMembers[c.N] {
+		var member any
+		if err := json.Unmarshal([]byte(v), &member); err != nil {
+			t.Fatal(err)
+		}
+		want[m] = member
+	}
 	g := asJSON(t, got).(map[string]any)
 	switch c.Cmp {
 	case "exact", "set", "counts":

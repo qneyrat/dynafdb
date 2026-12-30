@@ -108,6 +108,13 @@ func normalize(m map[string]any) map[string]any {
 				return l[i].(map[string]any)["TableName"].(string) < l[j].(map[string]any)["TableName"].(string)
 			})
 			out[k] = l
+		case "ItemCollectionMetrics":
+			// The service answers an empty map when SIZE is asked and no
+			// table has a local index (ExtendDB suite,
+			// tests/test_transact_validation_order.py), Local nothing.
+			if m, _ := v.(map[string]any); len(m) > 0 {
+				out[k] = v
+			}
 		default:
 			out[k] = v
 		}
@@ -136,18 +143,18 @@ var quirkAnswers = map[string]string{
 	"key update second":                       "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
 	"key update + missing table":              "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Requested resource not found\"}",
 	"key update + duplicate":                  "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
-	"key update + missing key":                "400 {\"__type\":\"ValidationException\",\"message\":\"One of the required keys was not given a value\"}",
+	"key update + missing key":                "400 {\"__type\":\"ValidationException\",\"message\":\"One or more parameter values were invalid: Missing the key pk in the item\"}",
 	"check fails + key update":                "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
 	"capacity kinds":                          "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":14,\"TableName\":\"txn_a\"},{\"CapacityUnits\":10,\"TableName\":\"txn_b\"}]}",
 	"LSI table":                               "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":2,\"Table\":{\"CapacityUnits\":2},\"TableName\":\"txn_a\"},{\"CapacityUnits\":10,\"LocalSecondaryIndexes\":{\"lix\":{\"CapacityUnits\":2}},\"Table\":{\"CapacityUnits\":8},\"TableName\":\"txn_l\"}],\"ItemCollectionMetrics\":{\"txn_l\":[{\"ItemCollectionKey\":{\"pk\":{\"S\":\"a\"}},\"SizeEstimateRangeGB\":[0,1]},{\"ItemCollectionKey\":{\"pk\":{\"S\":\"b\"}},\"SizeEstimateRangeGB\":[0,1]}]}}",
-	"LSI key of the wrong type in an update":  "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Type mismatch for Index Key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
+	"LSI key of the wrong type in an update":  "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Type mismatch for Index Key l Expected: S Actual: N IndexName: lix\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
 	"LSI key too large in an update":          "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Size limit exceeded\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
 	"token 5k+5k first":                       "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":20,\"TableName\":\"txn_a\"}]}",
 	"token 5k+5k replay":                      "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":8,\"TableName\":\"txn_a\"}]}",
-	"get missing key attribute":               "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One of the required keys was not given a value\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
-	"get extra key attribute":                 "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The number of conditions on the keys is invalid\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
-	"get key type mismatch":                   "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Type mismatch for key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
-	"get bad key then missing table":          "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One of the required keys was not given a value\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
+	"get missing key attribute":               "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
+	"get extra key attribute":                 "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
+	"get key type mismatch":                   "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
+	"get bad key then missing table":          "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
 	"get bad ReturnConsumedCapacity":          "200 {\"Responses\":[{\"Item\":{\"a\":{\"N\":\"1\"},\"b\":{\"M\":{\"c\":{\"S\":\"x\"}}},\"d\":{\"L\":[{\"N\":\"1\"},{\"N\":\"2\"}]},\"pk\":{\"S\":\"g1\"}}}]}",
 }
 
@@ -226,6 +233,14 @@ func bodyAnswer(status int, body map[string]any) servicetest.Answer {
 	}
 	typ, _ := body["__type"].(string)
 	msg, _ := body["message"].(string)
+	// The texts of the reasons, which the message leaves out.
+	reasons, _ := body["CancellationReasons"].([]any)
+	for i, r := range reasons {
+		r, _ := r.(map[string]any)
+		if r["Code"] == "ValidationError" {
+			msg += fmt.Sprintf(" %d: %v", i+1, r["Message"])
+		}
+	}
 	return servicetest.Answer{Type: typ, Message: msg}
 }
 

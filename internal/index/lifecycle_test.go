@@ -173,7 +173,7 @@ func TestCreateGSIBackfill(t *testing.T) {
 	}
 	// A violating item now refuses any write until fixed, like DynamoDB.
 	_, err = e.call(ctx, "UpdateItem", []byte(`{"TableName":"base","Key":{"pk":{"S":"p5"},"sk":{"S":"s5"}},"UpdateExpression":"SET w = :w","ExpressionAttributeValues":{":w":{"S":"x"}}}`))
-	if _, msg := errInfo(err); msg != types.MsgIndexKeyTypeMismatch {
+	if _, msg := errInfo(err); msg != types.MsgIndexKeyComputed {
 		t.Errorf("update of a violating item: %v", err)
 	}
 }

@@ -123,7 +123,7 @@ func CheckTrees(t *catalog.Table, op *WriteOp, statementSize int) error {
 		return validation(types.MsgUpdateItemTooLarge)
 	}
 	if op.Cond != nil {
-		if err := checkKeyPaths(op.Cond, t, allIndexKeySchemas(t)); err != nil {
+		if err := checkWritePaths(op.Cond, t); err != nil {
 			return clientError(err)
 		}
 	}
@@ -131,11 +131,8 @@ func CheckTrees(t *catalog.Table, op *WriteOp, statementSize int) error {
 		if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
 			op.KeyUpdateErr = clientError(err)
 		}
-		if err := expr.CheckKeyPaths(op.Update, t.KeySchema); err != nil {
-			return clientError(err)
-		}
-		if err := checkKeyPaths(op.Update, t, allIndexKeySchemas(t)); err != nil {
-			return clientError(err)
+		if err := checkUpdatePaths(op.Update, t); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -151,11 +148,10 @@ func CheckFilterProjected(t *catalog.Table, ix *catalog.Index, filter expr.Condi
 // table, then of its indexes (or of the index read), in a read's condition
 // ("Key attributes must be scalars ...: Key: pk").
 func CheckReadKeyPaths(t *catalog.Table, ix *catalog.Index, c expr.Condition) error {
-	ks := allIndexKeySchemas(t)
-	if ix != nil {
-		ks = indexKeySchemas(ix)
+	if ix == nil {
+		return checkWritePaths(c, t)
 	}
-	return clientError(checkKeyPaths(c, t, ks))
+	return checkReadPaths(c, t, ix)
 }
 
 // CheckStartKey runs the ExclusiveStartKey checks of Query and Scan on a

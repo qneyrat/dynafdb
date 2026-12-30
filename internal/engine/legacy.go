@@ -141,10 +141,7 @@ func expectedFields(name string, e api.ExpectedAttributeValue) error {
 	if e.Exists != nil {
 		return validation(msgInvalidParams + "Exists and ComparisonOperator cannot be used together for Attribute: " + name)
 	}
-	spec, ok := legacyArgs[op]
-	if !ok {
-		return validation(msgNoComparison)
-	}
+	spec := legacyArgs[op] // none for an unknown one: checkExpectedOperators
 	if e.Value != nil && e.AttributeValueList != nil {
 		return validation(msgInvalidParams + "Value and AttributeValueList cannot be used together for Attribute: " + name)
 	}
@@ -154,7 +151,24 @@ func expectedFields(name string, e api.ExpectedAttributeValue) error {
 	return nil
 }
 
-const msgNoComparison = "Comparison type does not exist in DynamoDB"
+// comparisonOperators in the order the service lists them.
+var comparisonOperators = []string{"IN", "NULL", "BETWEEN", "LT", "NOT_CONTAINS", "EQ", "GT", "NOT_NULL", "NE", "LE", "BEGINS_WITH", "GE", "CONTAINS"}
+
+// checkExpectedOperators refuses an unknown ComparisonOperator of Expected,
+// after the values of every entry are read (ExtendDB suite,
+// tests/test_item_operations.py, test_expected_value_nesting).
+func checkExpectedOperators(expected map[string]api.ExpectedAttributeValue) error {
+	for _, name := range sortedNames(expected) {
+		if err := checkEnum("expected."+name+".member.comparisonOperator", expected[name].ComparisonOperator, comparisonOperators...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// msgBadOperator is an unknown ComparisonOperator of QueryFilter, ScanFilter
+// or KeyConditions.
+const msgBadOperator = msgInvalidParams + "Invalid comparison operator"
 
 // expectedCondition checks the values of an Expected entry (expectedFields
 // passed) and translates it.
@@ -167,7 +181,10 @@ func expectedCondition(name string, e api.ExpectedAttributeValue) (expr.Conditio
 		return &expr.CompareCondition{Op: expr.CmpEQ, Left: p, Right: valueOf(*e.Value)}, nil
 	}
 	op := string(*e.ComparisonOperator)
-	spec := legacyArgs[op]
+	spec, ok := legacyArgs[op]
+	if !ok {
+		return nil, validation(msgBadOperator)
+	}
 	args := e.AttributeValueList
 	if e.Value != nil {
 		args = []types.AV{*e.Value}
@@ -224,11 +241,11 @@ func expectedCondition(name string, e api.ExpectedAttributeValue) (expr.Conditio
 		return in, nil
 	case "BETWEEN":
 		if args[0].Kind == args[1].Kind && compareScalar(args[0], args[1]) > 0 {
-			return nil, validation("The BETWEEN condition was provided a range where the lower bound is greater than the upper bound")
+			return nil, validation(msgInvalidParams + "The BETWEEN condition was provided a range where the lower bound is greater than the upper bound")
 		}
 		return &expr.BetweenCondition{Value: p, Low: valueOf(args[0]), High: valueOf(args[1])}, nil
 	}
-	return nil, validation(msgNoComparison)
+	return nil, validation(msgBadOperator)
 }
 
 // compareScalar orders two S, N or B values of the same kind.
@@ -264,6 +281,9 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate) (*expr.Update, er
 		a := updates[name]
 		if name == "" {
 			return nil, validation(types.MsgEmptyName)
+		}
+		if len(name) > types.MaxAttributeName {
+			return nil, validation(types.MsgNameTooLarge)
 		}
 		action := "PUT"
 		if a.Action != nil {
@@ -314,18 +334,12 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate) (*expr.Update, er
 	return u, nil
 }
 
-// legacyKeyUpdate removes the updates of key attributes from u, the
-// translation of updates, and returns the error of the first one.
-func legacyKeyUpdate(updates map[string]api.AttributeValueUpdate, u *expr.Update, ks types.KeySchema) error {
-	var first error
+// legacyKeyUpdate returns the error of the first update of a key attribute.
+func legacyKeyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchema) error {
 	for _, name := range sortedNames(updates) {
-		if name != ks.PartitionKey && name != ks.SortKey {
-			continue
+		if name == ks.PartitionKey || name == ks.SortKey {
+			return validation(msgInvalidParams + "Cannot update attribute " + name + ". This attribute is part of the key")
 		}
-		if first == nil {
-			first = validation(msgInvalidParams + "Cannot update attribute " + name + ". This attribute is part of the key")
-		}
-		u.Actions = slices.DeleteFunc(u.Actions, func(a expr.UpdateAction) bool { return a.Path[0].Name == name })
 	}
-	return first
+	return nil
 }

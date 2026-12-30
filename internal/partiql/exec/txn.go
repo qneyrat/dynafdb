@@ -205,7 +205,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 // Cancellation reasons of a member that does not fit its table (ExtendDB
 // suite, measured on Amazon DynamoDB).
 const (
-	MsgKeySchema = "The provided key element does not match the schema"
+	MsgKeySchema = types.MsgKeySchema
 	MsgTxnBlank  = "ExecuteTransaction can not have empty statement."
 )
 

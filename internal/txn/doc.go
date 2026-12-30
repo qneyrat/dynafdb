@@ -172,8 +172,8 @@
 //     non-key type, an empty string or binary, or an oversized value is a
 //     plain ValidationException on both.
 //   - ItemCollectionMetrics: Local never returns it. With SIZE, we list
-//     the item collections (partition keys) written in tables with local
-//     secondary indexes, with SizeEstimateRangeGB [0, 1] (not measured).
+//     the item collections written (engine.Collections); a replay leaves an
+//     empty list out.
 //   - Capacity: Local counts equal per-item amounts once per table and an
 //     unknown ReturnConsumedCapacity as an empty list (TransactWriteItems)
 //     or as INDEXES (TransactGetItems); we do not (see package capacity).

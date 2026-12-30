@@ -693,7 +693,7 @@ func legacyConditions(conds map[string]api.Condition) (map[string]api.ExpectedAt
 	out := make(map[string]api.ExpectedAttributeValue, len(conds))
 	for _, name := range sortedNames(conds) {
 		if conds[name].ComparisonOperator == nil {
-			return nil, validation(msgNoComparison)
+			return nil, validation("Comparison type does not exist in DynamoDB")
 		}
 		out[name] = legacyExpected(conds[name])
 	}
@@ -780,12 +780,12 @@ func bindQuery(t *catalog.Table, in *api.QueryInput, r *readRequest) (*readSpec,
 		ixKS = indexKeySchemas(ix)
 	}
 	if in.FilterExpression != nil {
-		if err := checkKeyPaths(filter, t, ixKS); err != nil {
+		if err := checkReadPaths(filter, t, ix); err != nil {
 			return nil, clientError(err)
 		}
 	}
 	if in.ProjectionExpression != nil {
-		if err := checkKeyPaths(&expr.Projection{Paths: r.projPaths}, t, ixKS); err != nil {
+		if err := checkReadPaths(&expr.Projection{Paths: r.projPaths}, t, ix); err != nil {
 			return nil, clientError(err)
 		}
 	}

@@ -125,7 +125,7 @@
 // any read (PutItem, then again in Check against the descriptor read in
 // the transaction when it changed since, e.g. a GSI created meanwhile)
 // or right after the update is applied (UpdateItem): secondary index key
-// types and sizes (types.MsgIndexKey*), and
+// types and sizes (types.IndexKeyTypeError, types.MsgIndexKey*), and
 // Prefetcher to start reads of its own in parallel with Check's read of
 // the item (prefetch.go; package mrec: the replication stamp), and
 // LargeWriteHook to lighten a write that failed with transaction_too_large
@@ -169,15 +169,17 @@
 // are keys.SpaceSegmentRange of the hashed space: they do not hold the
 // same items as DynamoDB's segments, only the union is comparable.
 //
-// UpdateItem that writes or removes a key attribute: the condition is
-// evaluated first (ConditionalCheckFailedException), then "Cannot update
-// attribute pk. This attribute is part of the key" (WriteOp.KeyUpdateErr),
-// before any error that depends on the item (operand type or absence,
-// invalid path, ADD or DELETE of the wrong type): DynamoDB Local's order,
-// probed 2026-12-21. Errors that depend on the request only (a literal of
-// the wrong type in "+") still come from PrepareUpdate, first.
-// TransactWriteItems keeps PrepareUpdate's immediate error and turns it
-// into a cancellation reason itself.
+// Key attributes in the expressions of a write (keypaths.go, bindUpdate), in
+// the service's order, all before the item is read: the Key, an update of a
+// key attribute, a value of another type than an index key's ("Type mismatch
+// for Index Key ..."), the nested paths of the condition, then of the
+// update. DynamoDB Local evaluates the condition before it refuses an update
+// of a key attribute; a PartiQL UPDATE still does (WriteOp.KeyUpdateErr).
+// TransactWriteItems turns these errors into cancellation reasons itself.
+//
+// An UpdateItem that only removes, on an item that does not exist, writes
+// nothing (WriteOp.Check): the service creates no item and answers no
+// attributes, DynamoDB Local creates one with the key alone.
 //
 // A GSI with a multi-attribute key (catalog.Index.Multi, multikey.go):
 // the key condition is checked by expr.CheckMultiKeyCondition (legacy
@@ -287,8 +289,7 @@
 //   - Query and Scan: ExpressionAttributeValues over 2 MiB as an item, then
 //     a FilterExpression over 1 MiB with its placeholders resolved
 //     (expr.Env.ValuesSize, ResolvedSize).
-//   - Nested paths into secondary index keys are refused in conditions and
-//     in UpdateExpression operands ("IndexKey: x", local indexes first).
+//   - Nested paths into secondary index keys are refused too: keypaths.go.
 //   - Legacy conditions: the first value's type is checked against the
 //     operator, then every value must have that type; CONTAINS and
 //     NOT_CONTAINS take BOOL and NULL; a legacy IN has no value limit; an

@@ -4,6 +4,7 @@ package types
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -123,10 +124,10 @@ func TestValidateKeyReasons(t *testing.T) {
 		name   string
 		msg    string
 	}{
-		{Item{"pk": S("a")}, ReasonKeyCount, "", MsgKeyCount},
-		{Item{"pk": S("a"), "x": B([]byte{1})}, ReasonKeyMissing, "sk", MsgKeyMissing},
-		{Item{"pk": L(), "sk": B([]byte{1})}, ReasonKeyInvalidType, "pk", MsgKeyInvalidType},
-		{Item{"pk": N("1"), "sk": B([]byte{1})}, ReasonKeyTypeMismatch, "pk", MsgKeyTypeMismatch},
+		{Item{"pk": S("a")}, ReasonKeyCount, "", MsgKeySchema},
+		{Item{"pk": S("a"), "x": B([]byte{1})}, ReasonKeyMissing, "sk", MsgKeySchema},
+		{Item{"pk": L(), "sk": B([]byte{1})}, ReasonKeyInvalidType, "pk", MsgKeySchema},
+		{Item{"pk": N("1"), "sk": B([]byte{1})}, ReasonKeyTypeMismatch, "pk", MsgKeySchema},
 		{Item{"pk": S("a"), "sk": B(nil)}, ReasonKeyEmpty, "sk",
 			"One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty binary value. Key: sk"},
 		{Item{"pk": S(""), "sk": B(nil)}, ReasonKeyEmpty, "pk",
@@ -136,6 +137,22 @@ func TestValidateKeyReasons(t *testing.T) {
 		var e *Error
 		if !errors.As(err, &e) || e.Reason != c.reason || e.Name != c.name || e.Message != c.msg || e.Code != CodeValidation {
 			t.Errorf("%v: got %#v", c.key, err)
+		}
+	}
+	// An item to put has its key attributes named.
+	const invalid = "One or more parameter values were invalid: "
+	for _, c := range []struct {
+		item Item
+		msg  string
+	}{
+		{Item{"pk": S("a"), "x": S("b")}, invalid + "Missing the key sk in the item"},
+		{Item{"pk": N("1"), "sk": B([]byte{1})}, invalid + "Type mismatch for key pk expected: S actual: N"},
+		{Item{"pk": S("a"), "sk": L()}, invalid + "Type mismatch for key sk expected: B actual: L"},
+		{Item{"pk": S(strings.Repeat("a", 2049)), "sk": B([]byte{1})}, invalid + "Size of hashkey has exceeded the maximum size limit of2048 bytes"},
+		{Item{"pk": S("a"), "sk": B(make([]byte, 1025))}, invalid + "Aggregated size of all range keys has exceeded the size limit of1024 bytes"},
+	} {
+		if err := ValidateItemKey(c.item, ks); err == nil || err.Error() != c.msg {
+			t.Errorf("item to put: got %v, want %s", err, c.msg)
 		}
 	}
 	if err := ValidateKey(Item{"pk": S("a"), "sk": B([]byte{0})}, ks); err != nil {

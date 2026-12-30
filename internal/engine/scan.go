@@ -91,17 +91,13 @@ func bindScan(t *catalog.Table, in *api.ScanInput, r *readRequest) (*readSpec, e
 			return nil, validation(MsgStartKeySegment)
 		}
 	}
-	var ixKS []types.KeySchema
-	if ix != nil {
-		ixKS = indexKeySchemas(ix)
-	}
 	if in.FilterExpression != nil {
-		if err := checkKeyPaths(r.filterCond, t, ixKS); err != nil {
+		if err := checkReadPaths(r.filterCond, t, ix); err != nil {
 			return nil, clientError(err)
 		}
 	}
 	if in.ProjectionExpression != nil {
-		if err := checkKeyPaths(&expr.Projection{Paths: r.projPaths}, t, ixKS); err != nil {
+		if err := checkReadPaths(&expr.Projection{Paths: r.projPaths}, t, ix); err != nil {
 			return nil, clientError(err)
 		}
 	}
