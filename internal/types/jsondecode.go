@@ -368,6 +368,14 @@ type parser struct {
 	file  bool // ParseFileItem
 }
 
+// first reports whether p is the first reader of requests, which stops at an
+// unknown member, a null member and a null set element.
+func (p *parser) first() bool { return !p.older && !p.file }
+
+// errOlderReader makes the caller read the value again with the older reader.
+// It never leaves the server: that reader takes whatever stopped the first.
+var errOlderReader = syntaxErr("a value for the older reader")
+
 func (p *parser) ws() {
 	for p.i < len(p.data) {
 		switch p.data[p.i] {
@@ -559,10 +567,16 @@ func (p *parser) node(depth, max int, entry bool) (*wnode, error) {
 	err := p.object(func(member string) error {
 		k := KindFromString(member)
 		if k == KindInvalid {
+			if p.first() {
+				return errOlderReader
+			}
 			n.unknown = true
 			return p.skip(0)
 		}
 		if p.isNull() {
+			if p.first() {
+				return errOlderReader
+			}
 			n.unknown = true
 			n.present &^= 1 << k
 			return nil
@@ -595,6 +609,9 @@ func (p *parser) node(depth, max int, entry bool) (*wnode, error) {
 			n.bsNull = n.bsNull && k != KindBS
 			err := p.array(func() error {
 				if p.isNull() {
+					if p.first() {
+						return errOlderReader
+					}
 					if k == KindBS {
 						if p.file {
 							return syntaxErr("null binary set element")

@@ -39,7 +39,8 @@
 //
 // The service has two readers of a request (protocol.Unmarshal). The first
 // one takes base64 without its "=" padding (DecodeBase64) and no string for a
-// BOOL or a NULL. The older one, which reads the bodies the first refuses,
+// BOOL or a NULL, and stops at an unknown member, a null member and a null
+// set element, even in a value that is otherwise valid. The older one, which reads the bodies the first refuses,
 // needs the padding, reads some texts that are not base64 as bytes
 // (DecodeBase64Older) and some strings as a boolean (ParseBool). ReadBody
 // reads with one of them; UnmarshalJSON, ParseAV, ParseItem and ParseValues

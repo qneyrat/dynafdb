@@ -139,3 +139,30 @@ func TestTypeUnderNesting(t *testing.T) {
 		}
 	}
 }
+
+// Values the first reader leaves to the older one, which reads them: ExtendDB
+// suite, tests/python/test_batch.py (null_ss_member, unknown_null_member).
+func TestFirstReaderStops(t *testing.T) {
+	for _, c := range []struct{ value, older string }{
+		{`{"S":"a","X":null}`, ""},
+		{`{"S":"a","X":[1]}`, ""},
+		{`{"M":{"a":{"S":"b","X":null}}}`, ""},
+		{`{"SS":["a",null]}`, MsgNullSSMember},
+		{`{"X":null}`, MsgEmptyValue},
+	} {
+		var a AV
+		var te *Error
+		if err := a.ReadBody([]byte(c.value), false); !errors.As(err, &te) || te.Code != CodeSerialization {
+			t.Errorf("%s: the first reader answered %v", c.value, err)
+		}
+		msg := ""
+		if err := a.ReadBody([]byte(c.value), true); errors.As(err, &te) {
+			msg = te.Message
+		} else if err != nil {
+			msg = err.Error()
+		}
+		if msg != c.older {
+			t.Errorf("%s: the older reader answered %q, want %q", c.value, msg, c.older)
+		}
+	}
+}
