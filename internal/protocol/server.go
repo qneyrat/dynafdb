@@ -323,8 +323,8 @@ func (x *exchange) serve() {
 	}
 	x.req = &Request{Service: svc, Target: target, Operation: op, Header: r.Header, Host: r.Host,
 		RemoteAddr: r.RemoteAddr, RequestID: x.rid}
-	if hv, ok := x.s.cfg.Auth.(HeaderVerifier); ok {
-		if err := hv.VerifyHeaders(r.Context(), r); err != nil {
+	if x.s.cfg.Auth != nil {
+		if err := x.checkHeaders(svc, op); err != nil {
 			// DynamoDB reports a body that is not JSON before a missing or
 			// bad signature: as long as reading it costs little, so do we.
 			if r.ContentLength >= 0 && r.ContentLength <= maxUnauthenticatedBody {
@@ -339,7 +339,7 @@ func (x *exchange) serve() {
 					return
 				}
 			}
-			x.writeError(authError(svc, err))
+			x.writeError(err)
 			return
 		}
 	}
@@ -394,6 +394,19 @@ func (x *exchange) serve() {
 		return
 	}
 	x.writeRaw(http.StatusOK, x.ct, payload, true)
+}
+
+// checkHeaders makes the checks of authentication that need no body.
+func (x *exchange) checkHeaders(svc Service, op string) error {
+	if err := checkPresigned(x.r, svc, op); err != nil {
+		return err
+	}
+	if hv, ok := x.s.cfg.Auth.(HeaderVerifier); ok {
+		if err := hv.VerifyHeaders(x.r.Context(), x.r); err != nil {
+			return authError(svc, err)
+		}
+	}
+	return nil
 }
 
 // isHealthCheck tells whether a GET is the health check of the real
