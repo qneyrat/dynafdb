@@ -175,7 +175,7 @@
 // key attribute, a value of another type than an index key's ("Type mismatch
 // for Index Key ..."), the nested paths of the condition, then of the
 // update. DynamoDB Local evaluates the condition before it refuses an update
-// of a key attribute; a PartiQL UPDATE still does (WriteOp.KeyUpdateErr).
+// of a key attribute.
 // TransactWriteItems turns these errors into cancellation reasons itself.
 //
 // An UpdateItem that only removes, on an item that does not exist, writes
@@ -263,7 +263,7 @@
 // resume key, LSI reach-back with Fetch) through readSpec; PointReads reads
 // keys in one snapshot; CheckTrees runs on a WriteOp whose trees were not
 // parsed the checks PrepareUpdate makes after parsing (statement size,
-// nested key paths, KeyUpdateErr); CheckFilterProjected, CheckStartKey and
+// update of a key attribute, index key types, nested key paths); CheckFilterProjected, CheckStartKey and
 // CheckReadKeyPaths export the index filter, ExclusiveStartKey and nested
 // key path checks of reads.
 //

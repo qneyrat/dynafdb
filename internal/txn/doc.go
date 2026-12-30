@@ -39,8 +39,10 @@
 //     nothing failed, applied (engine.Apply: chunks, capacity, mutation
 //     hooks for indexes, TTL and streams, all with the same engine.Tx so
 //     stream records of one transaction get distinct record indexes).
-//     The consumed capacity is doubled per item (capacity.Transactional)
-//     and summed per table; the entries are listed oldest table first
+//     The units of the table are doubled per item, not those of the
+//     indexes (capacity.Consumed.ScaleTable), and summed per table; the
+//     answer names them (engine.TransactionCapacity: WriteCapacityUnits, or
+//     ReadCapacityUnits for the replay of a token); the entries are listed oldest table first
 //     (creation time), as Amazon DynamoDB does for both operations
 //     (ExtendDB suite, tests/test_transact_capacity_order.py).
 //

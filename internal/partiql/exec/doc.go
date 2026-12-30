@@ -16,40 +16,51 @@
 //   - UPDATE: engine.PrepareUpdate with the update tree, condition
 //     attribute_exists(pk) AND the other WHERE terms (an UPDATE of a
 //     missing item fails its condition); RETURNING maps to ReturnValues;
-//     engine.CheckTrees runs the checks of the parsed trees (nested key
-//     paths, update of a key attribute after the condition) and the
-//     statement size (partiql.UpdateSize: without if_not_exists fallbacks).
+//     engine.CheckTrees runs the checks of the parsed trees before the
+//     item is read, in the service's order: the statement size
+//     (partiql.UpdateSize: without if_not_exists fallbacks), an update of a
+//     key attribute, the type of an index key, the paths into keys.
 //   - DELETE: condition attribute_not_exists(pk) OR the other terms: a
 //     missing item is a silent success.
-//   - EXISTS (transactions only): a ConditionCheck, attribute_exists(pk)
-//     AND the other terms; an EXISTS without other terms, or without the
+//   - EXISTS (transactions only): a ConditionCheck on the other terms alone:
+//     they can hold on a missing item, and a failed one never returns the
+//     item. An EXISTS without other terms, or without the
 //     whole key, is refused ("EXISTS() must contain a single item read with
 //     additional condition").
+//   - A parameter may hold 32 levels, an attribute 31: the write is refused
+//     once its condition holds ("Nesting Levels have exceeded supported
+//     limits", the short message).
 //
 // # SELECT
 //
-// partiql.PlanRead decides between key reads and a scan. Key reads run one
-// after another (ORDER BY on the partition key orders them, DESC on the
-// sort key reverses each; without a sort key term the items of a partition
-// come in descending order, as the real service answers, ExtendDB suite),
-// at most 10 per page (DynamoDB Local), and Limit counts the items read.
-// NextToken is base64 JSON {creationTime,
-// opIndexToExclusiveNextKey: {i: key}, version} like DynamoDB Local's;
-// clients treat it as opaque. Its key gets the ExclusiveStartKey checks
-// (engine.CheckStartKey, Query's messages, as DynamoDB Local); a key of
-// another partition ends that read (Local: empty page); a read index past
-// the last is "Invalid NextToken" (Local starts over); tokens do not
-// expire (Local: "Given NextToken has already expired"). A path into a key
-// attribute tested against values in a read by key is "Key sk"
-// (partiql.PlanRead, the real service; not verified); other nested paths
-// into key attributes in the WHERE clause are refused
-// (engine.CheckReadKeyPaths, "Key: pk", DynamoDB Local). On an index: a GSI that does not
-// project a selected attribute is refused; beside a select list, a filter
-// of a read by key on an unprojected attribute is refused
-// (engine.CheckFilterProjected; SELECT * filters on the base items, as
-// DynamoDB Local does); an LSI read reaches back to the table for
-// unprojected attributes. Each key read has its own 1 MB budget, so a page
-// of 10 reads can hold up to about 10 MB.
+// partiql.PlanRead decides between key reads and a scan, and the order of
+// the key reads. A page (select.go, ExtendDB suite, measured on Amazon
+// DynamoDB; DynamoDB Local reads the disjuncts as written) makes at most 10
+// reads, up to Limit items (an item read by its full key counts even when
+// it does not exist) and 1 MB in all. The next page goes on with the reads
+// this one began and did not end, then those it did not make, in the order
+// of a java.util.HashMap on the read number (visitOrder). ORDER BY DESC on
+// the sort key reverses each partition, and so does an ORDER BY without a
+// sort key term.
+//
+// A read refused when it is made (a key value past its size limit, a key
+// attribute in its filter) takes its place in the page and stays for the
+// next one; the request fails when the page makes no other read.
+//
+// NextToken is base64 JSON {creationTime, request, left, version}; clients
+// treat it as opaque. request is a hash of the statement and its
+// parameters: a token of another statement is refused. The keys in it get
+// the ExclusiveStartKey checks (engine.CheckStartKey); a read number past
+// the last is "Invalid NextToken" (Local starts over); tokens do not expire
+// (Local: "Given NextToken has already expired"). A page that stops also
+// answers LastEvaluatedKey, the key of its last read.
+//
+// Other nested paths into key attributes in the WHERE clause are refused
+// (engine.CheckReadKeyPaths, "Key: pk"). On an index: a GSI that does not
+// project a selected attribute is refused; reads by key whose filters all
+// name attributes the index does not project are refused, before the select
+// list (engine.CheckFilterProjected); an LSI read reaches back to the table
+// for unprojected attributes.
 //
 // # Batches and transactions
 //
@@ -59,7 +70,10 @@
 // the same batch is not supported."), two statements on one item refuse
 // the request; every other error is the statement's Error entry (Code
 // ValidationError, ResourceNotFound, ConditionalCheckFailed with Item,
-// DuplicateItem...), TableName set once the table is known. Only the
+// DuplicateItem...), TableName set once the key of the statement is found.
+// A write that fails on its item is charged: its units count in the total
+// of the table, not in its Table member, when another statement succeeds on
+// that table. Only the
 // statements that translate count for the mix: a read whose key values
 // fit, a write whose key is found (a blank statement is "The statement was
 // empty."). The real service's rules (ExtendDB suite); DynamoDB Local
@@ -70,7 +84,8 @@
 // member that fails): member after member, its own refusals ("Validation
 // failed in TransactStatements[i]: ...": syntax, analysis, an index for a
 // write or an EXISTS, then once its table is found RETURNING, an index
-// read, a partial key read, the EXISTS form), then the read/write mix
+// read, a partial key read, the EXISTS form and a path into a key it tests
+// against a value), then the read/write mix
 // against the members before it; a blank member fails the request
 // ("ExecuteTransaction can not have empty statement."). A member on a
 // missing table, a write whose key does not fit ("The provided key element
@@ -89,7 +104,8 @@
 // an INSERT of an existing item a DuplicateItem reason (DynamoDB Local says
 // ValidationError); key problems are cancellation reasons found before
 // anything runs (above).
-// The ClientRequestToken hash covers the statements and their parameters;
+// The ClientRequestToken hash covers the statements, their parameters and
+// ReturnConsumedCapacity (absent is NONE; DynamoDB Local ignores it);
 // a reused token with another request is IdempotentParameterMismatchException
 // "Specified idempotent token was used with different request parameters
 // within the idempotency window".
