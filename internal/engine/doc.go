@@ -296,8 +296,11 @@
 //     NOT_CONTAINS take BOOL and NULL; a legacy IN has no value limit; an
 //     empty Expected or filter is none; ConditionalOperator is named in the
 //     mixing message.
-//   - BatchGetItem: ExpressionAttributeNames without ProjectionExpression,
-//     then projections mixed across tables, come before every other check.
+//   - Batches: the enums, the table names, the numbers of tables and of
+//     requests per table (checkBatch), the attribute values, then every body
+//     (BatchGetItem: names without an expression, projections mixed across
+//     tables, duplicates, projections), the total number of requests, the
+//     tables, and the keys against them.
 //   - Every check that does not need the table comes before its lookup, in
 //     the service's order; an attribute value that does not decode is
 //     reported at its place among them (PrecheckItem, PrecheckQuery,

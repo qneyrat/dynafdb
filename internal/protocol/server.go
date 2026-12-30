@@ -113,7 +113,8 @@ func Typed[In, Out any](fn func(ctx context.Context, in *In) (Out, error)) Handl
 // valid body; pre does not run then (fn does its own checks).
 //
 // PutItem, GetItem, UpdateItem, DeleteItem, Query and Scan use it (package
-// engine, request.go). The batches, TransactGetItems and ExecuteStatement
+// engine, request.go), and the batches for the numbers of their tables and
+// requests. TransactGetItems and ExecuteStatement
 // validate attribute values first (use Typed); neither looks a table up
 // before an invalid value.
 func TypedPrecheck[In, Out any](pre func(in *In, invalid error) error, fn func(ctx context.Context, in *In) (Out, error)) Handler {

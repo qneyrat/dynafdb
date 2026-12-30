@@ -287,9 +287,54 @@ func TestConfBatchGetProjectionMix(t *testing.T) {
 		{"names without expression first", "BatchGetItem", bg(map[string]any{
 			"conf":  map[string]any{"Keys": []any{key("a")}, "ExpressionAttributeNames": map[string]string{"#x": "x"}, "AttributesToGet": []string{"pk"}},
 			"other": map[string]any{"Keys": []any{key("b")}, "ProjectionExpression": "pk"}}), noExpr},
-		{"key count", "BatchGetItem", bg(map[string]any{"conf": map[string]any{"Keys": keys(101)}}), tooMany},
+		{"projection before the key count", "BatchGetItem", bg(map[string]any{
+			"conf":  map[string]any{"Keys": keys(51), "ProjectionExpression": "#y"},
+			"other": map[string]any{"Keys": keys(50)}}), "Invalid ProjectionExpression: An expression attribute name used in the document path is not defined; attribute name: #y"},
+		{"key count before the tables", "BatchGetItem", bg(map[string]any{
+			"conf":   map[string]any{"Keys": keys(51)},
+			"absent": map[string]any{"Keys": keys(50)}}), tooMany},
+		{"key count of a table", "BatchGetItem", bg(map[string]any{"conf": map[string]any{"Keys": keys(101)}, "other": map[string]any{"Keys": []any{}}}),
+			"2 validation errors detected: Value at 'RequestItems.conf.member.Keys' failed to satisfy constraint: Member must have length less than or equal to 100; " +
+				"Value at 'RequestItems.other.member.Keys' failed to satisfy constraint: Member must have length greater than or equal to 1"},
 	}
 	runConfCases(t, nil, cases)
+}
+
+// BatchWriteItem: the numbers of tables and of requests per table, then every
+// body, then the number of requests, then the tables.
+func TestConfBatchWriteCounts(t *testing.T) {
+	const (
+		tooMany = "Too many items requested for the BatchWriteItem call"
+		most    = "Member must have length less than or equal to 25"
+		perList = "Map value must satisfy constraint: [" + most + ", Member must have length greater than or equal to 1]"
+	)
+	puts := func(n int, attrs ...string) []any {
+		out := make([]any, n)
+		for i := range out {
+			item := map[string]any{"pk": map[string]any{"S": strings.Repeat("k", i+1)}}
+			for _, a := range attrs {
+				item[a] = map[string]any{"S": "v"}
+			}
+			out[i] = map[string]any{"PutRequest": map[string]any{"Item": item}}
+		}
+		return out
+	}
+	bw := func(ri map[string]any) string { return js(map[string]any{"RequestItems": ri}) }
+	quoted := func(n int) string { return strings.TrimSuffix(strings.Repeat("WriteRequest, ", n), ", ") }
+	tables, value := map[string]any{}, ""
+	for c := 'a'; c <= 'z'; c++ {
+		tables["absent-"+string(c)] = puts(1)
+		value += "absent-" + string(c) + "=[WriteRequest], "
+	}
+	runConfCases(t, nil, []confCase{
+		{"a list too long and an empty one", "BatchWriteItem", bw(map[string]any{"conf": puts(26), "absent": []any{}}),
+			"1 validation error detected: Value '{absent=[], conf=[" + quoted(26) + "]}' at 'requestItems' failed to satisfy constraint: " + perList},
+		{"tables", "BatchWriteItem", bw(tables),
+			"1 validation error detected: Value '{" + strings.TrimSuffix(value, ", ") + "}' at 'requestItems' failed to satisfy constraint: " + most},
+		{"total before the tables", "BatchWriteItem", bw(map[string]any{"conf": puts(13), "absent": puts(13)}), tooMany},
+		{"a body before the total", "BatchWriteItem", bw(map[string]any{"conf": puts(13, strings.Repeat("a", 65536)), "absent": puts(13)}),
+			"Attribute name is too large, must be less than 65536 bytes"},
+	})
 }
 
 // Legacy conditions: operand types, ConditionalOperator in the mixing
