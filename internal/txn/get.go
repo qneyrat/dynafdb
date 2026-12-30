@@ -104,7 +104,25 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 
 // TransactGetItems reads up to 100 items of one or more tables in one
 // FoundationDB read transaction: every item is read at the same version.
+// An item of which the projection keeps nothing is left out, as an absent one
+// (ExtendDB suite, tests/test_transaction_operations.py).
 func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItemsInput) (*api.TransactGetItemsOutput, error) {
+	out, err := x.ReadPartiQL(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	for i, r := range out.Responses {
+		if len(r.Item) == 0 {
+			out.Responses[i].Item = nil
+		}
+	}
+	return out, nil
+}
+
+// ReadPartiQL is TransactGetItems for the SELECT members of an
+// ExecuteTransaction: an item of which the projection keeps nothing is an
+// empty Item.
+func (x *Executor) ReadPartiQL(ctx context.Context, in *api.TransactGetItemsInput) (*api.TransactGetItemsOutput, error) {
 	acts, err := x.prepareGet(ctx, in)
 	if err != nil {
 		return nil, err
@@ -155,9 +173,10 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 		size += responseOverhead
 		if s.Item != nil {
 			it := a.proj.Apply(s.Item)
-			if len(it) > 0 {
-				resp.Responses[i].Item = it // else left out, as an absent item
+			if it == nil {
+				it = types.Item{}
 			}
+			resp.Responses[i].Item = it
 			size += types.ItemSize(it)
 		}
 		j, ok := pos[a.t.Name]

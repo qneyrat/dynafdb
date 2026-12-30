@@ -463,6 +463,22 @@ func (e *exprB) update(t *tableModel) string {
 	return strings.Join(parts, " ")
 }
 
+// onlyExisting adds attribute_exists(pk) to the condition of an update that
+// only removes: on an absent item the real service (and dynafdb) writes
+// nothing, DynamoDB Local creates the item, and the two sides would diverge
+// for the rest of the episode.
+func onlyExisting(body map[string]any) {
+	u, _ := body["UpdateExpression"].(string)
+	if strings.Contains(u, "SET ") || strings.Contains(u, "ADD ") {
+		return
+	}
+	cond := "attribute_exists(pk)"
+	if c, ok := body["ConditionExpression"].(string); ok {
+		cond += " AND (" + c + ")"
+	}
+	body["ConditionExpression"] = cond
+}
+
 func (e *exprB) projection() string {
 	g := e.g
 	var ps []string
@@ -720,6 +736,7 @@ func (g *Gen) updateItem(t *tableModel) *Op {
 	if g.p(0.3) {
 		body["ConditionExpression"] = e.cond(0)
 	}
+	onlyExisting(body)
 	e.put(body)
 	if g.p(0.5) {
 		body["ReturnValues"] = g.pick("NONE", "ALL_OLD", "UPDATED_OLD", "ALL_NEW", "UPDATED_NEW")
@@ -1012,6 +1029,9 @@ func (g *Gen) transactWriteBody() map[string]any {
 		}
 		if g.p(0.2) {
 			a["ReturnValuesOnConditionCheckFailure"] = "ALL_OLD"
+		}
+		if kind == "Update" {
+			onlyExisting(a)
 		}
 		e.put(a)
 		ks := fmt.Sprint(t.slot) + keyString(map[string]any{"pk": k["pk"], "sk": k["sk"]})

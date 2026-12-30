@@ -3,6 +3,7 @@ package differential
 import (
 	"encoding/json"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,8 @@ var (
 	reCapTxn     = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
 	reCapWrite   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|GlobalSecondaryIndexes(\.[^.]+(\.CapacityUnits)?)?)$`)
 	reCapQuery   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
+	reTxnItem    = regexp.MustCompile(`^Responses\[\d+\]\.Item$`)
+	reValidTypes = regexp.MustCompile(`valid types: \{([A-Z,]+)\}`)
 	reOnDemand   = regexp.MustCompile(`GlobalSecondaryIndexes\[\d+\]\.OnDemandThroughput$`)
 )
 
@@ -126,29 +129,69 @@ var knownRules = []knownRule{
 		reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
 		return len(reqs) > 1
 	}},
-	{"TransactWriteItems: DynamoDB Local stops at an Update of a key attribute and lists that reason alone; we list one reason per action (package txn doc.go)", func(r Result, d Diff) bool {
-		if r.Op.Target != "TransactWriteItems" || errType(r.Oracle) != "TransactionCanceledException" || (d.Path != "CancellationReasons" && d.Path != "message" && d.Path != "error") {
+	{"TransactWriteItems: an Update that cannot apply to its item is a ValidationError reason, as on the real service; DynamoDB Local fails the request with its message, as it does for a key that does not fit the key schema (package txn doc.go)", func(r Result, d Diff) bool {
+		if r.Op.Target != "TransactWriteItems" || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "TransactionCanceledException" {
+			return false
+		}
+		switch d.Path {
+		case "error", "message", "CancellationReasons":
+		default:
 			return false
 		}
 		m, _ := r.Oracle.(map[string]any)
-		l, _ := m["CancellationReasons"].([]any)
-		if len(l) != 1 {
-			return false
+		msg, _ := m["message"].(string)
+		if strings.HasPrefix(msg, "One or more parameter values are not valid. A value specified for a secondary index key is not supported.") {
+			return onlyKeyFault(r.Ours) // an empty index key is found after the keys of every action
 		}
-		msg, _ := l[0].(map[string]any)["Message"].(string)
-		return strings.Contains(msg, "This attribute is part of the key")
-	}},
-	{"TransactWriteItems: DynamoDB Local runs each action (UpdateExpression run-time errors) before validating the keys of the next ones; we validate every action first", func(r Result, d Diff) bool {
-		if r.Op.Target != "TransactWriteItems" || d.Path != "message" || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "ValidationException" {
-			return false
-		}
-		switch d.Oracle {
-		case "The provided expression refers to an attribute that does not exist in the item",
-			"An operand in the update expression has an incorrect data type",
-			"The document path provided in the update expression is invalid for update":
-			return true
+		for _, ours := range reasonMessages(r.Ours) {
+			if ours == msg || indexKeyWording(msg, ours) || keyWording(msg, ours) {
+				return true
+			}
 		}
 		return false
+	}},
+	{"TransactWriteItems: the first key fault is the only reason, as on the real service; DynamoDB Local gives those of the other actions too, or of another one (package txn doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "TransactWriteItems" && errType(r.Oracle) == "TransactionCanceledException" && errType(r.Ours) == "TransactionCanceledException" &&
+			(d.Path == "message" || strings.HasPrefix(d.Path, "CancellationReasons")) && onlyKeyFault(r.Ours)
+	}},
+	{"TransactGetItems: DynamoDB Local fails the request for a key of a wrong type, the real service gives a ValidationError reason (package txn doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "TransactGetItems" && errType(r.Oracle) == "ValidationException" && errType(r.Ours) == "TransactionCanceledException" && onlyKeyFault(r.Ours) &&
+			(d.Path == "error" || d.Path == "message" || d.Path == "CancellationReasons")
+	}},
+	{"TransactGetItems leaves out an Item of which the projection keeps nothing, as the real service; DynamoDB Local sends {} (package txn doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "TransactGetItems" && reTxnItem.MatchString(d.Path) && canon(d.Oracle) == "{}" && d.Ours == nil
+	}},
+	{"an index key of a wrong type is worded with its name, types and index, as on the real service (package index doc.go)", func(r Result, d Diff) bool {
+		a, _ := d.Oracle.(string)
+		b, _ := d.Ours.(string)
+		return strings.HasSuffix(strings.ToLower(d.Path), "message") && indexKeyWording(a, b)
+	}},
+	{"attribute_type lists the valid types in the real service's order (package expr doc.go)", func(r Result, d Diff) bool {
+		a, _ := d.Oracle.(string)
+		b, _ := d.Ours.(string)
+		if !strings.HasSuffix(d.Path, "message") || !strings.Contains(a, "Invalid attribute type name found; ") {
+			return false
+		}
+		switch r.Op.Target {
+		case "PutItem", "UpdateItem", "DeleteItem":
+			b = strings.TrimPrefix(b, protocol.ValidationErrorPrefix)
+		}
+		return sortTypes(a) == sortTypes(b)
+	}},
+	{"ReturnItemCollectionMetrics SIZE is answered for every write of a table with an LSI, as on the real service (package engine doc.go)", func(r Result, d Diff) bool {
+		return d.Path == "ItemCollectionMetrics" && d.Oracle == nil && body(r.Op)["ReturnItemCollectionMetrics"] == "SIZE"
+	}},
+	{"a key that does not fit the key schema is worded as on the real service (package types, key.go)", func(r Result, d Diff) bool {
+		a, _ := d.Oracle.(string)
+		b, _ := d.Ours.(string)
+		return strings.HasSuffix(d.Path, "message") && keyWording(a, b)
+	}},
+	{"UPDATED_OLD and UPDATED_NEW return the paths of the actions only, as the real service; DynamoDB Local sometimes more of the map (package expr doc.go)", func(r Result, d Diff) bool {
+		rv, _ := body(r.Op)["ReturnValues"].(string)
+		return r.Op.Target == "UpdateItem" && strings.HasPrefix(rv, "UPDATED_") && strings.HasPrefix(d.Path, "Attributes.") && strings.Contains(d.Path, ".M.") && d.Ours == nil
+	}},
+	{"BatchGetItem charges the minimum read for an absent key, as the real service; DynamoDB Local nothing (package engine doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "BatchGetItem" && strings.HasPrefix(d.Path, "ConsumedCapacity") && absentKeysCharged(r)
 	}},
 	{"DynamoDB Local failed on its own (500, or a lost table); the episode is aborted", func(r Result, d Diff) bool {
 		return r.Abort != ""
@@ -236,7 +279,8 @@ var knownRules = []knownRule{
 	}},
 	{"UpdateItem: DynamoDB Local stores an LSI sort key of the wrong type, we refuse it with the PutItem message (package index doc.go)", func(r Result, d Diff) bool {
 		m, _ := r.Ours.(map[string]any)
-		return r.Op.Target == "UpdateItem" && errType(r.Oracle) == "" && m["message"] == "One or more parameter values were invalid: Type mismatch for Index Key"
+		msg, _ := m["message"].(string)
+		return r.Op.Target == "UpdateItem" && errType(r.Oracle) == "" && indexKeyWording(msgIndexKeyType, msg)
 	}},
 	{"DynamoDB Local shows the stream of a deleted table (DISABLED) on a new table of the same name without stream", func(r Result, d Diff) bool {
 		m, _ := r.Ours.(map[string]any)
@@ -366,6 +410,109 @@ func prefixedWrite(r Result, d Diff) (oracle, ours string, ok bool) {
 	ours, _ = d.Ours.(string)
 	ours, ok = strings.CutPrefix(ours, protocol.ValidationErrorPrefix)
 	return oracle, ours, ok
+}
+
+// msgIndexKeyType is DynamoDB Local's text for an index key of a wrong type.
+const msgIndexKeyType = "One or more parameter values were invalid: Type mismatch for Index Key"
+
+func indexKeyWording(oracle, ours string) bool {
+	return oracle == msgIndexKeyType && strings.HasPrefix(ours, msgIndexKeyType+" ") && strings.Contains(ours, " IndexName: ")
+}
+
+// keyWording reports DynamoDB Local's and the real service's texts for a key
+// that does not fit the key schema.
+func keyWording(oracle, ours string) bool {
+	switch oracle {
+	case "The number of conditions on the keys is invalid":
+		return ours == "The provided key element does not match the schema"
+	case "One of the required keys was not given a value":
+		return strings.HasPrefix(ours, "One or more parameter values were invalid: Missing the key ")
+	case "Invalid attribute value type":
+		return ours == "The provided key element does not match the schema" ||
+			strings.HasPrefix(ours, "One or more parameter values were invalid: Type mismatch for key ")
+	}
+	return false
+}
+
+// reasonMessages returns the messages of the ValidationError reasons of a
+// TransactionCanceledException.
+func reasonMessages(answer any) []string {
+	m, _ := answer.(map[string]any)
+	l, _ := m["CancellationReasons"].([]any)
+	var out []string
+	for _, e := range l {
+		r, _ := e.(map[string]any)
+		if msg, _ := r["Message"].(string); r["Code"] == "ValidationError" {
+			out = append(out, msg)
+		}
+	}
+	return out
+}
+
+// onlyKeyFault reports a transaction cancelled for one key fault, every
+// other reason None.
+func onlyKeyFault(answer any) bool {
+	msgs := reasonMessages(answer)
+	m, _ := answer.(map[string]any)
+	l, _ := m["CancellationReasons"].([]any)
+	none := 0
+	for _, e := range l {
+		if r, _ := e.(map[string]any); r["Code"] == "None" {
+			none++
+		}
+	}
+	if len(msgs) != 1 || none != len(l)-1 {
+		return false
+	}
+	return msgs[0] == "The provided key element does not match the schema" ||
+		strings.Contains(msgs[0], "This attribute is part of the key") ||
+		strings.HasPrefix(msgs[0], msgIndexKeyType+" ") ||
+		strings.HasPrefix(msgs[0], "One or more parameter values were invalid: Type mismatch for key ") ||
+		strings.HasPrefix(msgs[0], "One or more parameter values were invalid: Missing the key ")
+}
+
+// sortTypes sorts the list of valid types in a message of attribute_type.
+func sortTypes(msg string) string {
+	return reValidTypes.ReplaceAllStringFunc(msg, func(s string) string {
+		l := strings.Split(reValidTypes.FindStringSubmatch(s)[1], ",")
+		sort.Strings(l)
+		return strings.Join(l, ",")
+	})
+}
+
+// absentKeysCharged reports whether, table by table, we charge at least
+// what DynamoDB Local does, and at most one minimum read more per key.
+func absentKeysCharged(r Result) bool {
+	units := func(answer any) map[string]float64 {
+		m, _ := answer.(map[string]any)
+		l, _ := m["ConsumedCapacity"].([]any)
+		out := map[string]float64{}
+		for _, e := range l {
+			c, _ := e.(map[string]any)
+			name, _ := c["TableName"].(string)
+			u, _ := c["CapacityUnits"].(float64)
+			out[name] += u
+		}
+		return out
+	}
+	oracle, ours := units(r.Oracle), units(r.Ours)
+	keys := 0
+	reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
+	for _, q := range reqs {
+		m, _ := q.(map[string]any)
+		l, _ := m["Keys"].([]any)
+		keys += len(l)
+	}
+	for name, u := range oracle {
+		if v, ok := ours[name]; !ok || v < u {
+			return false
+		}
+	}
+	more := 0.0
+	for name, v := range ours {
+		more += v - oracle[name]
+	}
+	return more <= float64(keys)
 }
 
 func partialKey(item any, g [2]string) bool {

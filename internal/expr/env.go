@@ -28,7 +28,8 @@ type Env struct {
 	ValueKeys []string
 	// ReportSize gives the size of a ConditionExpression or FilterExpression over the
 	// limit in its error: the service does so in Scan, TransactWriteItems and UpdateItem
-	// (Alternator suite, test_limits.py), not in Query and PutItem.
+	// (Alternator suite, test_limits.py, which DynamoDB Local passes; the ExtendDB suite
+	// measured no size there, tests/test_update_expression_rules.py), not in Query and PutItem.
 	ReportSize bool
 	// Used records the placeholders the parsed expressions referenced.
 	Used Usage

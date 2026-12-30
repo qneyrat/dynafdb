@@ -288,7 +288,7 @@ func (x *Executor) transactRead(ctx context.Context, in *api.ExecuteTransactionI
 		gets[i] = api.TransactGetItem{Get: g}
 		filters[i] = d
 	}
-	res, err := x.Txn.TransactGetItems(ctx, &api.TransactGetItemsInput{TransactItems: gets, ReturnConsumedCapacity: in.ReturnConsumedCapacity})
+	res, err := x.Txn.ReadPartiQL(ctx, &api.TransactGetItemsInput{TransactItems: gets, ReturnConsumedCapacity: in.ReturnConsumedCapacity})
 	if err != nil {
 		return nil, err
 	}
