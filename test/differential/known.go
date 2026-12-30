@@ -40,6 +40,7 @@ var (
 	reCapPath    = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits)$`)
 	reCapTxn     = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
 	reCapWrite   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|GlobalSecondaryIndexes(\.[^.]+(\.CapacityUnits)?)?)$`)
+	reCapQuery   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
 	reOnDemand   = regexp.MustCompile(`GlobalSecondaryIndexes\[\d+\]\.OnDemandThroughput$`)
 )
 
@@ -313,6 +314,23 @@ var knownRules = []knownRule{
 	{"PutItem, UpdateItem and DeleteItem prefix what they check before the table lookup, as the real service does (package engine, request.go)", func(r Result, d Diff) bool {
 		oracle, ours, ok := prefixedWrite(r, d)
 		return ok && ours == oracle
+	}},
+	{"a page of a Query that reads nothing costs one minimum read, as on the real service; DynamoDB Local charges 0 (package engine doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "Query" && reCapQuery.MatchString(d.Path) && canon(d.Oracle) == "0" && (canon(d.Ours) == "0.5" || canon(d.Ours) == "1")
+	}},
+	{"Query: conditions on other attributes than the key are counted, and the missed key attribute is named, as on the real service (package expr, CheckKeyLeaves)", func(r Result, d Diff) bool {
+		if r.Op.Target != "Query" || !strings.HasSuffix(d.Path, "message") {
+			return false
+		}
+		const missed = "Query condition missed key schema element"
+		ours, _ := d.Ours.(string)
+		switch {
+		case strings.HasPrefix(ours, missed+": "):
+			return d.Oracle == missed
+		case strings.HasPrefix(ours, "The number of query conditions ("):
+			return d.Oracle == missed || d.Oracle == "Query key condition not supported"
+		}
+		return false
 	}},
 	{"PutItem, UpdateItem and DeleteItem check the expressions before the key, as the real service does; DynamoDB Local the key first (package engine, request.go)", func(r Result, d Diff) bool {
 		oracle, ours, ok := prefixedWrite(r, d)
