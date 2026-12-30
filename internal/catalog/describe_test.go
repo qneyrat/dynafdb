@@ -157,6 +157,7 @@ func TestUpdateTableOrder(t *testing.T) {
 		{`"TableClass":"STANDARD","DeletionProtectionEnabled":true`, "ValidationException", invalid + "TableClass modification must be the only operation in the request"},
 		{`"GlobalSecondaryIndexUpdates":[{"Delete":{"IndexName":"ix1"}},{"Delete":{"IndexName":"ix1"}}]`, "ValidationException", invalid + "Only one global secondary index update per index is allowed simultaneously. Index: ix1"},
 		{`"GlobalSecondaryIndexUpdates":[{"Delete":{"IndexName":"ix1"},"Update":{"IndexName":"ix2"}}]`, "ValidationException", invalid + "Only one global secondary index action is allowed per GlobalSecondaryIndexUpdate object"},
+		{`"StreamSpecification":{"StreamEnabled":false},"GlobalSecondaryIndexUpdates":[{"Update":{"IndexName":"ix1","WarmThroughput":{"ReadUnitsPerSecond":1}}}]`, "ValidationException", invalid + "WarmThroughput must be the only operation in the request"},
 		{`"WarmThroughput":{"ReadUnitsPerSecond":1}`, "ResourceNotFoundException", missing},
 		{`"DeletionProtectionEnabled":true`, "ResourceNotFoundException", missing},
 	} {

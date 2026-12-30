@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"net/http"
 	"slices"
 	"sort"
 	"strings"
@@ -272,7 +273,7 @@ func checkDescribe(in *api.DescribeStreamInput) error {
 	}
 	f := in.ShardFilter
 	if f != nil && f.Type == nil {
-		return protocol.NewInternalFailure("")
+		return &protocol.Error{Type: protocol.NSCoralService + "InternalFailure", Status: http.StatusInternalServerError}
 	}
 	var c protocol.Constraints
 	checkLength(&c, in.ExclusiveStartShardId, "exclusiveStartShardId", minShardID, maxShardID)

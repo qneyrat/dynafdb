@@ -231,3 +231,37 @@ func TestPageBytes(t *testing.T) {
 		t.Errorf("first page: %q", got)
 	}
 }
+
+// TestDescribeStreamShardFilter: the order of the checks around ShardFilter.
+func TestDescribeStreamShardFilter(t *testing.T) {
+	_, c, _ := newClockServer(t)
+	arn := c.createTable("filter", "KEYS_ONLY")
+	id := c.shards(arn, 100)[0].ID
+	children := map[string]any{"Type": "CHILD_SHARDS", "ShardId": id}
+	unknown := strings.TrimSuffix(id, "0") + "9"
+	const internal = "com.amazon.coral.service#InternalFailure"
+	for _, tc := range []struct {
+		req       map[string]any
+		typ, want string
+	}{
+		{map[string]any{"ShardFilter": map[string]any{"ShardId": id}}, internal, ""},
+		{map[string]any{"ShardFilter": map[string]any{}, "ExclusiveStartShardId": id, "Limit": 0}, internal, ""},
+		{map[string]any{"ShardFilter": map[string]any{"Type": "CHILD_SHARDS"}}, "#InternalServerError", "Internal server error"},
+		{map[string]any{"ShardFilter": map[string]any{"Type": "X", "ShardId": "abc"}, "Limit": 0}, "#ValidationException",
+			"3 validation errors detected: Value at 'shardFilter.shardId' failed to satisfy constraint: Member must have length greater than or equal to 28; " +
+				"Value at 'shardFilter.type' failed to satisfy constraint: Member must satisfy enum value set: [CHILD_SHARDS]; " +
+				"Value at 'limit' failed to satisfy constraint: Member must have value greater than or equal to 1"},
+		{map[string]any{"ShardFilter": children, "ExclusiveStartShardId": id}, "#ValidationException", streams.MsgShardFilterAndStart},
+		{map[string]any{"ShardFilter": map[string]any{"Type": "CHILD_SHARDS", "ShardId": unknown}}, "#ResourceNotFoundException", streams.MsgShardDoesNotExist},
+		{map[string]any{"ShardFilter": children, "Limit": 101}, "", ""},
+		{map[string]any{"Limit": 101}, "#ValidationException", streams.MsgDescribeLimitMax},
+	} {
+		tc.req["StreamArn"] = arn
+		_, r := c.call("streams", "DescribeStream", tc.req)
+		typ, _ := getPath(r, "__type").(string)
+		msg, _ := getPath(r, "message").(string)
+		if !strings.HasSuffix(typ, tc.typ) || (tc.typ == "") != (typ == "") || msg != tc.want {
+			t.Errorf("%v: %v", tc.req, r)
+		}
+	}
+}

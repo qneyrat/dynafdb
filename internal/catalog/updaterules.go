@@ -132,6 +132,9 @@ func checkCompanions(in *api.UpdateTableInput, units, deletes bool) error {
 		}
 	}
 	warm := in.WarmThroughput != nil
+	indexWarm := slices.ContainsFunc(in.GlobalSecondaryIndexUpdates, func(u api.GlobalSecondaryIndexUpdate) bool {
+		return u.Update != nil && u.Update.WarmThroughput != nil
+	})
 	switch {
 	case n < 2:
 		return nil
@@ -145,7 +148,7 @@ func checkCompanions(in *api.UpdateTableInput, units, deletes bool) error {
 		return invalid("OnDemandThroughput can only be combined with BillingMode in an UpdateTable request")
 	case warm && deletes:
 		return invalid("Delete global secondary index cannot be specified when updating WarmThroughput")
-	case warm && (units || in.StreamSpecification != nil):
+	case warm && units, (warm || indexWarm) && in.StreamSpecification != nil:
 		return invalid("WarmThroughput must be the only operation in the request")
 	}
 	return nil
