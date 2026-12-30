@@ -7,7 +7,7 @@
 //   - Server (NewServer, Config) is an http.Handler. Register binds a full
 //     X-Amz-Target ("DynamoDB_20120810.PutItem",
 //     "DynamoDBStreams_20120810.GetRecords") to a Handler.
-//   - Handler receives a *Request (operation, raw body, verified Principal,
+//   - Handler receives a *Request (operation, body, verified Principal,
 //     request ID; also available through RequestFromContext) and returns the
 //     response value or an error. Typed wraps a func(ctx, *In) (Out, error)
 //     and decodes the body with Unmarshal; TypedPrecheck adds the checks
@@ -22,6 +22,10 @@
 //     strict. CheckSyntax is the pre-authentication well-formedness check.
 //     MemberKeys and BodyKeys give the keys of a map member in the order the
 //     body has them.
+//   - Request.Body is always JSON: the server rewrites once what the looser
+//     grammar lets through (StrictBody). What reads a request ahead of its
+//     handler (routing, throttling, refusals) uses Peek, which picks the same
+//     members as Unmarshal; encoding/json into a struct would not.
 //   - Error is a DynamoDB error (full __type, message, HTTP status, extra
 //     members). There is one constructor per DynamoDB, DynamoDB Streams and
 //     protocol error (NewValidationException, NewResourceNotFoundException,

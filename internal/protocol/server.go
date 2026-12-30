@@ -64,8 +64,10 @@ type Request struct {
 	Service   Service
 	Target    string // full X-Amz-Target, e.g. "DynamoDB_20120810.PutItem"
 	Operation string // "PutItem"
-	Body      []byte
-	Header    http.Header
+	// Body is what the service reads of the request (StrictBody): JSON, or
+	// empty.
+	Body   []byte
+	Header http.Header
 	// Host is http.Request.Host, the address the client used.
 	Host string
 	// RemoteAddr is http.Request.RemoteAddr.
@@ -382,6 +384,7 @@ func (x *exchange) serve() {
 		}
 		x.req.Principal, x.req.Authenticated = p, true
 	}
+	x.req.Body = StrictBody(body) // the signature covers the body as sent
 
 	ctx = context.WithValue(ctx, ctxKey{}, x.req)
 	out, err := h(ctx, x.req)

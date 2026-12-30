@@ -294,7 +294,7 @@ func (s *Service) admit(ctx context.Context, c *cell, op string, tables []string
 	case "CreateTable":
 		if c.role == Regional {
 			var in struct{ GlobalTableSourceArn json.RawMessage }
-			if json.Unmarshal(body, &in) == nil && len(in.GlobalTableSourceArn) > 0 && string(in.GlobalTableSourceArn) != "null" {
+			if protocol.Peek(body, &in); len(in.GlobalTableSourceArn) > 0 && string(in.GlobalTableSourceArn) != "null" {
 				return validation(MsgMultiAccount)
 			}
 		}
@@ -305,7 +305,7 @@ func (s *Service) admit(ctx context.Context, c *cell, op string, tables []string
 	case "ExecuteTransaction":
 		if c.role == Strong {
 			var in struct{ TransactStatements []struct{ Statement *string } }
-			_ = json.Unmarshal(body, &in)
+			protocol.Peek(body, &in)
 			var names []string
 			for _, st := range in.TransactStatements {
 				if n := StatementTable(str(st.Statement)); n != "" {
@@ -322,7 +322,7 @@ func (s *Service) admit(ctx context.Context, c *cell, op string, tables []string
 				TableName               *string
 				TimeToLiveSpecification *struct{ Enabled *bool }
 			}
-			_ = json.Unmarshal(body, &in)
+			protocol.Peek(body, &in)
 			if in.TimeToLiveSpecification != nil && in.TimeToLiveSpecification.Enabled != nil && *in.TimeToLiveSpecification.Enabled &&
 				s.anyStrong(ctx, c, []string{str(in.TableName)}) {
 				return validation(MsgStrongTTLUpdate)

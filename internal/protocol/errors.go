@@ -59,6 +59,7 @@ type Error struct {
 	// values, the first fault of each member of the request (InvalidMember).
 	members []memberFault
 	older   bool   // OlderChecks
+	faults  int    // InvalidCount
 	body    []byte // the body it is about (MemberKeys)
 }
 
@@ -119,6 +120,15 @@ func (f memberFault) numberUnder() {
 func OlderChecks(err error) bool {
 	e, ok := AsError(err)
 	return ok && e.older
+}
+
+// InvalidCount is the number of members of the request, repeated ones
+// included, that hold the invalid values Unmarshal refused with err.
+func InvalidCount(err error) int {
+	if e, ok := AsError(err); ok {
+		return e.faults
+	}
+	return 0
 }
 
 // InvalidMember returns the first invalid attribute value that Unmarshal

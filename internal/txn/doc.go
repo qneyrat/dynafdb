@@ -170,12 +170,17 @@
 // The projected items may not exceed 4 MB, counted as the service does
 // (readsize.go), for ExecuteTransaction too.
 //
-// A table ARN in TableName is not resolved here (ResourceNotFoundException,
-// as DynamoDB Local answers; the single-item operations accept it). The
-// attribute values are validated entry by entry, as DynamoDB Local does
-// (faults.go, MemberFaults): an entry's ExpressionAttributeValues before
-// its expressions are parsed, its Item or Key after them; the values of an
-// entry without expressions are not validated.
+// # Tables and values of both operations
+//
+// TableName may be a table ARN, as for the single-item operations
+// (DynamoDB Local answers ResourceNotFoundException).
+//
+// TransactWriteItems validates the attribute values entry by entry, as
+// DynamoDB Local does (faults.go, MemberFaults): an entry's
+// ExpressionAttributeValues before its expressions are parsed, its Item or
+// Key after them; the values of an entry without expressions are not
+// validated. A request with any other invalid value never runs, even when no
+// entry is found at fault (onlyUnread).
 //
 // # Differences with DynamoDB Local (the quirk entries of
 // testdata/oracle_txn.json)

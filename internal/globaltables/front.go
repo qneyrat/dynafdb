@@ -212,7 +212,7 @@ func (f *Front) route(ctx context.Context, req *protocol.Request) (any, error) {
 		return f.listTables(ctx, req)
 	case "CreateTable":
 		var in struct{ TableName *string }
-		_ = json.Unmarshal(req.Body, &in)
+		protocol.Peek(req.Body, &in)
 		if f.refreshName(ctx, str(in.TableName)) {
 			return f.cfg.Strong.Dispatch(ctx, req)
 		}
@@ -271,7 +271,7 @@ func (f *Front) listTables(ctx context.Context, req *protocol.Request) (any, err
 		return nil, err
 	}
 	var in api.ListTablesInput
-	_ = json.Unmarshal(req.Body, &in) // valid: the regional cell accepted it
+	_ = protocol.Unmarshal(req.Body, &in) // valid: the regional cell accepted it
 	limit := 100
 	if in.Limit != nil {
 		limit = int(*in.Limit)
@@ -341,11 +341,10 @@ func requestTables(body []byte) []string {
 	}
 	if raw, ok := top["TransactItems"]; ok {
 		var items []map[string]struct{ TableName *string }
-		if json.Unmarshal(raw, &items) == nil {
-			for _, it := range items {
-				for _, m := range it {
-					add(str(m.TableName))
-				}
+		protocol.Peek(raw, &items)
+		for _, it := range items {
+			for _, m := range it {
+				add(str(m.TableName))
 			}
 		}
 	}
@@ -355,10 +354,9 @@ func requestTables(body []byte) []string {
 	for _, k := range []string{"TransactStatements", "Statements"} {
 		if raw, ok := top[k]; ok {
 			var sts []struct{ Statement *string }
-			if json.Unmarshal(raw, &sts) == nil {
-				for _, st := range sts {
-					add(StatementTable(str(st.Statement)))
-				}
+			protocol.Peek(raw, &sts)
+			for _, st := range sts {
+				add(StatementTable(str(st.Statement)))
 			}
 		}
 	}

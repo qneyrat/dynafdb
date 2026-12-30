@@ -427,6 +427,9 @@ func createInput(cat *catalog.Catalog, t *catalog.Table, mrec bool) *api.CreateT
 		in.LocalSecondaryIndexes = append(in.LocalSecondaryIndexes, api.LocalSecondaryIndex{IndexName: l.IndexName, KeySchema: l.KeySchema, Projection: l.Projection})
 	}
 	for _, g := range d.GlobalSecondaryIndexes {
+		if ix := t.Index(*g.IndexName); ix != nil && ix.Status == catalog.StatusDeleting {
+			continue // the attributes of its key are no longer defined
+		}
 		gi := api.GlobalSecondaryIndex{IndexName: g.IndexName, KeySchema: g.KeySchema, Projection: g.Projection, OnDemandThroughput: g.OnDemandThroughput}
 		if t.Billing.Mode != catalog.BillingPayPerRequest && g.ProvisionedThroughput != nil {
 			gi.ProvisionedThroughput = &api.ProvisionedThroughput{ReadCapacityUnits: g.ProvisionedThroughput.ReadCapacityUnits, WriteCapacityUnits: g.ProvisionedThroughput.WriteCapacityUnits}

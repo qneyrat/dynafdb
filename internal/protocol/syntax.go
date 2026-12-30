@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 )
 
@@ -40,6 +41,21 @@ func strictJSON(body []byte) (strict []byte, ok bool) {
 	out := make([]byte, 0, len(body)+len(body)/8)
 	ok = scanJSON(body, &out)
 	return out, ok
+}
+
+// StrictBody returns a body that passes CheckSyntax as the JSON the service
+// reads in it: its first value, in the grammar of encoding/json. The server
+// does it once, for everything that reads a request: the handlers and what
+// runs ahead of them (tables of a request, routers, throttling) then see the
+// same members. Any other body is returned as is.
+func StrictBody(body []byte) []byte {
+	if len(body) == 0 || json.Valid(body) {
+		return body
+	}
+	if strict, ok := strictJSON(body); ok {
+		return strict
+	}
+	return body
 }
 
 func isPreauthSpace(c byte) bool {

@@ -29,7 +29,9 @@ var (
 // members are ignored, like DynamoDB does. A JSON null leaves the target at
 // its zero value, so use pointer fields to tell an absent or null member
 // from an empty one. "null" decodes as {}; data after the first value is
-// ignored. An empty body is a SerializationException without a message.
+// ignored. An empty body is a SerializationException without a message. The
+// last of repeated members counts, whole: what reads the body beside the
+// handlers (Peek, encoding/json) sees the same one.
 //
 // Types are strict: a string is not accepted for a number, nor a number for a
 // string. A number for an integer field is truncated, and held to the bounds
@@ -109,7 +111,7 @@ func Unmarshal(body []byte, v any) error {
 		}
 	}
 	e := *d.invalid[0].err
-	e.members, e.older, e.body = d.invalid, older, body
+	e.members, e.faults, e.older, e.body = d.invalid, d.faults, older, body
 	return &e
 }
 
@@ -164,6 +166,7 @@ type decoder struct {
 	// in DynamoDB where the whole body is deserialized before attribute
 	// values are validated.
 	invalid []memberFault
+	faults  int    // all of them, also those of repeated members
 	member  string // member of the request being decoded
 	// nullName is set by a null in the request's ExpressionAttributeNames.
 	nullName bool
@@ -277,6 +280,7 @@ func (d *decoder) rawInto(raw json.RawMessage, v reflect.Value, entry bool) erro
 		*av = types.Refused(e.Message)
 		return nil
 	}
+	d.faults++
 	if n := len(d.invalid); n == 0 || d.invalid[n-1].member != d.member {
 		d.invalid = append(d.invalid, f)
 	}
@@ -367,6 +371,7 @@ func (d *decoder) object(v reflect.Value, entry bool) error {
 				continue
 			}
 			f := v.FieldByIndex(idx)
+			f.SetZero() // a repeated member replaces the one before
 			d.parameters = key == "Parameters" && f.Type() == parametersType
 			d.null = false
 			err = d.value(f, false)
@@ -423,6 +428,7 @@ func (d *decoder) name(key string, v reflect.Value) error {
 	}
 	if tok == nil && !d.nullName {
 		d.nullName, d.unread = true, true
+		d.faults++
 		d.invalid = append(d.invalid, memberFault{d.member,
 			NewValidationException("ExpressionAttributeNames contains invalid value: Empty attribute name for key " + key), nil})
 	}

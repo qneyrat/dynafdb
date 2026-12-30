@@ -322,15 +322,37 @@ func (a *action) checkEarlyFaults(f MemberFault) error {
 	return nil
 }
 
-// onlyUnread reports that the invalid values of a request are all in the
-// ExpressionAttributeValues of actions without an expression.
-func onlyUnread(acts []*action, faults []MemberFault) bool {
-	for i, f := range faults {
-		if f.Data != nil || f.Values != nil && (acts[i].cond != nil || acts[i].update != nil) {
+// onlyUnread reports that the invalid values of a request, one at least, are
+// all in the ExpressionAttributeValues of actions without an expression. It
+// is false when faults misses an error of the body (that of a member the body
+// repeats), or when an action with an expression has a value that was not
+// read.
+func onlyUnread(acts []*action, faults []MemberFault, decodeErr error) bool {
+	if len(faults) != len(acts) {
+		return false
+	}
+	found := 0
+	for i, a := range acts {
+		f := faults[i]
+		if f.Data != nil {
 			return false
 		}
+		if a.cond == nil && a.update == nil {
+			if f.Values != nil {
+				found++
+			}
+			continue
+		}
+		if f.Values != nil {
+			return false
+		}
+		for _, v := range a.values {
+			if v.Kind == types.KindInvalid {
+				return false
+			}
+		}
 	}
-	return len(faults) == len(acts)
+	return found > 0 && found == protocol.InvalidCount(decodeErr)
 }
 
 // prepareActions runs the checks that follow the expressions, each on every
@@ -486,7 +508,7 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	if err != nil {
 		return nil, err
 	}
-	if decodeErr != nil && !onlyUnread(acts, faults) {
+	if decodeErr != nil && !onlyUnread(acts, faults, decodeErr) {
 		return nil, decodeErr
 	}
 	token, req := "", identity{raw: hash}

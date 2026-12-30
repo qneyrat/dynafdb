@@ -63,7 +63,7 @@ func pageLimit(body []byte, member string, def, max int) int {
 		return def
 	}
 	var n int
-	if raw, ok := m[member]; ok && json.Unmarshal(raw, &n) == nil && n >= 1 && n <= max {
+	if raw, ok := m[member]; ok && protocol.Unmarshal(raw, &n) == nil && n >= 1 && n <= max {
 		return n
 	}
 	return def
@@ -120,7 +120,7 @@ func (r *Router) listStreams(ctx context.Context, req *protocol.Request) (any, e
 		return r.dispatchDefault(ctx, req)
 	}
 	var in struct{ ExclusiveStartStreamArn *string }
-	_ = json.Unmarshal(req.Body, &in)
+	protocol.Peek(req.Body, &in)
 	probes := make([]*streams.StartProbe, len(r.cells))
 	ctxs := make([]context.Context, len(r.cells))
 	for i := range r.cells {

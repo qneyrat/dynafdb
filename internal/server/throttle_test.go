@@ -32,6 +32,7 @@ import (
 type throttlePod struct {
 	client *dynamodb.Client
 	srv    *server.Server
+	url    string
 }
 
 func newThrottlePod(t *testing.T, db *fdbx.DB, cfg throttle.Config) *throttlePod {
@@ -50,7 +51,7 @@ func newThrottlePod(t *testing.T, db *fdbx.DB, cfg throttle.Config) *throttlePod
 	// Before fdbtest's cleanup (LIFO): stop the heartbeat, which removes
 	// the pod's key, then the HTTP server.
 	t.Cleanup(func() { hs.Close(); cancel(); srv.Throttler().Wait() })
-	return &throttlePod{client: newClient(hs.URL, "x", "x"), srv: srv}
+	return &throttlePod{client: newClient(hs.URL, "x", "x"), srv: srv, url: hs.URL}
 }
 
 func provisionedTable(t *testing.T, c *dynamodb.Client, name string, r, w int64, gsi *ddb.ProvisionedThroughput) {

@@ -2,7 +2,6 @@ package throttle
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"slices"
 	"sort"
@@ -456,7 +455,7 @@ func (l *Limiter) Admit(ctx context.Context, op string, tables []string, index s
 		var in struct {
 			TransactItems []map[string]struct{ TableName string }
 		}
-		_ = json.Unmarshal(body, &in)
+		protocol.Peek(body, &in)
 		items := make([]string, len(in.TransactItems))
 		for i, it := range in.TransactItems {
 			for _, m := range it {
