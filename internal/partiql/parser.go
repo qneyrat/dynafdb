@@ -955,6 +955,8 @@ func (p *parser) word(t token) *Node {
 			p.i--
 			p.fromFirstStmt0()
 			return &Node{Kind: KOther, Pos: t.pos, Name: l}
+		case "set":
+			p.fail(msgSimplePath)
 		case "exec", "execute":
 			p.execWord()
 		case "values":
@@ -1022,8 +1024,8 @@ func (p *parser) execWord() {
 }
 
 func (p *parser) call(t token) *Node {
-	p.expectPunct("(")
-	n := &Node{Kind: KCall, Pos: t.pos, Name: t.text}
+	paren := p.expectPunct("(")
+	n := &Node{Kind: KCall, Pos: t.pos, OpPos: paren.pos, Name: t.text}
 	l := strings.ToLower(t.text)
 	switch l {
 	case "count":
@@ -1051,6 +1053,9 @@ func (p *parser) call(t token) *Node {
 	}
 	if isWord(p.peek(), "distinct") || isWord(p.peek(), "all") {
 		p.next()
+		if isPunct(p.peek(), ")") {
+			p.fail("Unexpected keyword")
+		}
 	}
 	n.Kids = p.seq(")")
 	return n

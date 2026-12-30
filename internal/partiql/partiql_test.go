@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/qneyrat/dynafdb/internal/expr"
+	"github.com/qneyrat/dynafdb/internal/number"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -291,6 +292,38 @@ func TestPlanReadBound(t *testing.T) {
 	_, _ = PlanRead(p.Cond, ks, nil, p.Folded)
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("planned in %s", d)
+	}
+}
+
+// TestServiceMessages pins refusals DynamoDB Local words or orders
+// differently.
+func TestServiceMessages(t *testing.T) {
+	const wf = MsgSyntaxPrefix
+	deep := strings.Repeat("[", 32) + "1" + strings.Repeat("]", 32)
+	for _, c := range []struct{ stmt, want string }{
+		{"UPDATE tbl SET a = nullif(1, m) WHERE pk = 'a'", "Unsupported token in expression: UNKNOWN at 1:20:6"},
+		{"UPDATE tbl SET a = coalesce(m, 1) WHERE pk = 'a'", "Unsupported token in expression: UNKNOWN at 1:28:1"},
+		{"UPDATE tbl SET a = size(upper(m)) WHERE pk = 'a'", "Unrecognized function: upper at 1:25:5"},
+		{"UPDATE tbl SET a = if_not_exists(a, set_add(b, <<'x'>>)) WHERE pk = 'a'", "Unrecognized function: set_add at 1:37:7"},
+		{"UPDATE tbl REMOVE a, b WHERE pk = 'a'", wf + "Unexpected token after expression"},
+		{"INSERT INTO tbl.ix VALUE {'pk': 'a'}", MsgInsertPath + " at 1:13:3"},
+		{"INSERT INTO \"\" VALUE {'pk': 'a'}", MsgTableNameRule},
+		{"INSERT INTO tbl VALUE {'pk': 'a', 'x': " + deep + "}", MsgNestingShort + " under root" + strings.Repeat("[0]", 32)},
+		{"SELECT * FROM tbl WHERE set = 1", wf + "Expected identifier for simple path"},
+		{"SELECT * FROM tbl WHERE attribute_exists(distinct)", wf + "Unexpected keyword"},
+		{"SELECT * FROM tbl WHERE exec = 1", wf + "Keyword = only expected at the top level in the query"},
+		{"SELECT * FROM tbl WHERE attribute_exists(exec)", wf + "Expected RIGHT_PAREN"},
+		{"SELECT exec FROM tbl", wf + "Expected FROM after SELECT list"},
+		{"SELECT * FROM tbl WHERE m[k[EXEC(x)]] = 1", wf + "Expected RIGHT_BRACKET"},
+		{"SELECT * FROM tbl WHERE pk = 'a' ORDER BY m[?]", MsgOrderByPath + " at 1:43:1"},
+		{"SELECT * FROM tbl WHERE x = 1e2147483647", number.MsgUnderflow + " under root"},
+		{"SELECT * FROM tbl WHERE x = 1e2147483645", number.MsgOverflow + " under root"},
+		{"SELECT * FROM tbl WHERE x = 1e2147483648", wf},
+	} {
+		_, err := analyze(t, c.stmt, nil, false)
+		if err == nil || err.Error() != c.want {
+			t.Errorf("%s:\n got %v\nwant %s", c.stmt, err, c.want)
+		}
 	}
 }
 

@@ -250,6 +250,9 @@ func Analyze(st *Statement, params []types.AV, o Options) (*Plan, error) {
 		if p.ListErr != nil {
 			return nil, p.ListErr
 		}
+		if len(p.OrderBy) > 0 && p.OrderBy[0].Name == "" {
+			return nil, errf("%s at %s", MsgOrderByPath, p.OrderBy[0].Node.Pos)
+		}
 		return nil, errf(MsgParameters)
 	}
 	return p, nil
@@ -1285,9 +1288,21 @@ func (a *analyzer) setOperand(n *Node, phase int) (expr.Operand, error) {
 			}
 			return &expr.FuncOperand{Func: f, Args: args}, nil
 		case "size", "begins_with", "contains", "attribute_type", "attribute_exists", "attribute_not_exists":
+			// The calls in its arguments are refused before it (ExtendDB
+			// suite).
+			for _, k := range n.Kids {
+				if k.Kind != KCall {
+					continue
+				}
+				if _, err := a.setOperand(k, phase); err != nil {
+					return nil, err
+				}
+			}
 			return nil, errf(msgFuncInUpdate, name)
-		case "set_add", "set_delete":
-			return nil, errf("The first argument to %s must equal the assignment value at %s", strings.ToUpper(name), n.Pos)
+		case "nullif":
+			return nil, errf("Unsupported token in expression: UNKNOWN at %s", n.Pos)
+		case "coalesce":
+			return nil, errf("Unsupported token in expression: UNKNOWN at %s", n.OpPos)
 		case "count", "sum", "avg", "min", "max":
 			return nil, errf("Unsupported token in expression: %s at %s", name, n.Pos)
 		}

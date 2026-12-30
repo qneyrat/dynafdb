@@ -1,6 +1,7 @@
 package partiql
 
 import (
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,8 +25,9 @@ const (
 	MsgNestingShort     = "Nesting Levels have exceeded supported limits"
 )
 
-// maxValueDepth is the deepest list or map a literal may open (0 is the
-// value itself).
+// maxValueDepth is the number of lists and maps around a value of a literal
+// that refuses it, whatever it is (ExtendDB suite; DynamoDB Local takes one
+// more).
 const maxValueDepth = 32
 
 // valueCtx reads literal values. A value is read from its root: an INSERT
@@ -102,6 +104,9 @@ func signedNumber(n *Node) (lit *Node, minus, neg, ok bool) {
 // value converts a literal expression to an attribute value. depth counts
 // the lists and maps around n.
 func (c valueCtx) value(n *Node, path vpath, depth int) (types.AV, error) {
+	if depth >= maxValueDepth {
+		return types.AV{}, errf("%s under %s", MsgNestingShort, path.brackets())
+	}
 	switch n.Kind {
 	case KLit:
 		if n.Value.Kind == types.KindN {
@@ -129,9 +134,6 @@ func (c valueCtx) value(n *Node, path vpath, depth int) (types.AV, error) {
 	case KIon:
 		return types.AV{}, errf("Ion Literals are not supported: %s under key %s at %s", ionType(n.Text), path.brackets(), n.Pos)
 	case KList, KStruct:
-		if depth >= maxValueDepth {
-			return types.AV{}, errf("%s under %s", MsgNestingShort, path.brackets())
-		}
 		if n.Kind == KStruct {
 			return c.structValue(n, path, depth)
 		}
@@ -168,8 +170,14 @@ func (c valueCtx) number(n *Node, minus, neg bool, path vpath) (types.AV, error)
 		// DynamoDB; DynamoDB Local gives the bare message, as for a
 		// parameter).
 		msg := err.Error()
-		if msg == number.MsgPrecision {
+		switch msg {
+		case number.MsgPrecision:
 			msg = MsgLiteralPrecision
+		case number.MsgOverflow:
+			// One less than for a parameter (measured on 1e2147483646).
+			if m, _ := number.Magnitude32(text); m >= math.MaxInt32 {
+				msg = number.MsgUnderflow
+			}
 		}
 		return types.AV{}, errf("%s under %s", msg, path.brackets())
 	}
