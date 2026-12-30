@@ -24,7 +24,7 @@ type Config struct {
 	Region  string
 	Account string
 	// Endpoint is the address DescribeEndpoints returns (host[:port]);
-	// default "dynamodb.<Region>.amazonaws.com".
+	// default the address the request was sent to.
 	Endpoint string
 	// Now is the clock; default time.Now.
 	Now func() time.Time
@@ -107,9 +107,6 @@ func New(ctx context.Context, db *fdbx.DB, cfg Config) (*Catalog, error) {
 	}
 	if cfg.Account == "" {
 		cfg.Account = "000000000000"
-	}
-	if cfg.Endpoint == "" {
-		cfg.Endpoint = "dynamodb." + cfg.Region + ".amazonaws.com"
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now

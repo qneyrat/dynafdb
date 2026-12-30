@@ -188,6 +188,8 @@
 //   - A table is ACTIVE when CreateTable answers; the service says CREATING.
 //   - Tagging and DescribeEndpoints are not implemented by DynamoDB Local
 //     ("Tagging is not currently supported in DynamoDB Local.").
+//     DescribeEndpoints answers the address the client used, unless
+//     Config.Endpoint gives another.
 //   - Index ItemCount and IndexSizeBytes are always 0 (Local counts them).
 //   - ItemCount and TableSizeBytes are exact and live (counters updated by
 //     every write), like DynamoDB Local; the real service refreshes them

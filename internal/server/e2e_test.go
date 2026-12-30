@@ -248,6 +248,11 @@ func TestE2ETagsAndUnimplemented(t *testing.T) {
 	if err != nil || *lim.TableMaxReadCapacityUnits != 40000 {
 		t.Fatalf("limits %v", err)
 	}
+	// A client that discovers its endpoint stays on this server.
+	ep, err := c.DescribeEndpoints(ctx, &dynamodb.DescribeEndpointsInput{})
+	if err != nil || len(ep.Endpoints) != 1 || "http://"+*ep.Endpoints[0].Address != e.url || ep.Endpoints[0].CachePeriodInMinutes != 1440 {
+		t.Fatalf("endpoints %+v %v, server %s", ep, err, e.url)
+	}
 	_, err = c.DescribeContributorInsights(ctx, &dynamodb.DescribeContributorInsightsInput{TableName: aws.String("e2e-tags")})
 	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "UnknownOperationException" {
 		t.Fatalf("unimplemented: %v", err)

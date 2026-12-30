@@ -66,6 +66,8 @@ type Request struct {
 	Operation string // "PutItem"
 	Body      []byte
 	Header    http.Header
+	// Host is http.Request.Host, the address the client used.
+	Host string
 	// RemoteAddr is http.Request.RemoteAddr.
 	RemoteAddr string
 	RequestID  string
@@ -319,7 +321,7 @@ func (x *exchange) serve() {
 		x.writeError(NewUnknownOperationException())
 		return
 	}
-	x.req = &Request{Service: svc, Target: target, Operation: op, Header: r.Header,
+	x.req = &Request{Service: svc, Target: target, Operation: op, Header: r.Header, Host: r.Host,
 		RemoteAddr: r.RemoteAddr, RequestID: x.rid}
 	if hv, ok := x.s.cfg.Auth.(HeaderVerifier); ok {
 		if err := hv.VerifyHeaders(r.Context(), r); err != nil {

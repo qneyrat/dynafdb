@@ -402,8 +402,14 @@ func (c *Catalog) DescribeLimits(context.Context, *api.DescribeLimitsInput) (*ap
 	}, nil
 }
 
-// DescribeEndpoints answers the configured endpoint, cached for a day as
-// the real service says (DynamoDB Local does not implement it).
-func (c *Catalog) DescribeEndpoints(context.Context, *api.DescribeEndpointsInput) (*api.DescribeEndpointsOutput, error) {
-	return &api.DescribeEndpointsOutput{Endpoints: []api.Endpoint{{Address: api.Ptr(c.cfg.Endpoint), CachePeriodInMinutes: 1440}}}, nil
+// DescribeEndpoints answers the configured endpoint, by default the address
+// the client used: a client that discovers its endpoint must stay here.
+// Cached for a day as the real service says (DynamoDB Local does not
+// implement it).
+func (c *Catalog) DescribeEndpoints(ctx context.Context, _ *api.DescribeEndpointsInput) (*api.DescribeEndpointsOutput, error) {
+	addr := c.cfg.Endpoint
+	if r, ok := protocol.RequestFromContext(ctx); ok && addr == "" {
+		addr = r.Host
+	}
+	return &api.DescribeEndpointsOutput{Endpoints: []api.Endpoint{{Address: &addr, CachePeriodInMinutes: 1440}}}, nil
 }
