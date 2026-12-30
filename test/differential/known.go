@@ -332,6 +332,15 @@ var knownRules = []knownRule{
 		}
 		return false
 	}},
+	{"Query of an index with an empty key value has the message of a table's key, as on the real service (package engine, checkKeyValues)", func(r Result, d Diff) bool {
+		oracle, _ := d.Oracle.(string)
+		ours, _ := d.Ours.(string)
+		_, name, index := strings.Cut(oracle, ", IndexKey: ")
+		return r.Op.Target == "Query" && strings.HasSuffix(d.Path, "message") && index &&
+			strings.HasPrefix(oracle, "One or more parameter values are not valid. A value specified for a secondary index key is not supported.") &&
+			strings.HasPrefix(ours, "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty ") &&
+			strings.HasSuffix(ours, " value. Key: "+name)
+	}},
 	{"PutItem, UpdateItem and DeleteItem check the expressions before the key, as the real service does; DynamoDB Local the key first (package engine, request.go)", func(r Result, d Diff) bool {
 		oracle, ours, ok := prefixedWrite(r, d)
 		if !ok || !strings.HasPrefix(ours, "Invalid ConditionExpression: ") && !strings.HasPrefix(ours, "Invalid UpdateExpression: ") {
