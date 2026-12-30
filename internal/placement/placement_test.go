@@ -145,6 +145,9 @@ func callAs(t *testing.T, url, key, op string, body any) (int, map[string]any) {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode == http.StatusOK && len(raw) == 0 {
+		return resp.StatusCode, nil // TagResource, UntagResource
+	}
 	var m map[string]any
 	if err := json.Unmarshal(raw, &m); err != nil {
 		t.Fatalf("%s: bad body %q", op, raw)
