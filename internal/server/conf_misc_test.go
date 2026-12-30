@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/server"
 )
 
@@ -462,5 +463,63 @@ func TestConfMiscCheckOrders(t *testing.T) {
 	} {
 		st, _, m := confCall(t, e.url, "DynamoDB_20120810."+c.op, c.body)
 		checkAnswer(t, c.name, st, m, c.want)
+	}
+}
+
+// Answers of the service that Local does not give: no body for the tagging
+// operations, number sets in the order of their text in PartiQL, and a
+// presigned query refused beside a signed header.
+func TestConfMiscAnswers(t *testing.T) {
+	e := newEnv(t, server.AuthSigned)
+	call := func(target, query, body string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest("POST", e.url+"/"+query, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", protocol.ContentTypeAmzJSON)
+		req.Header.Set("X-Amz-Target", protocol.TargetPrefixDynamoDB+target)
+		req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential=x/20261230/us-east-1/dynamodb/aws4_request, SignedHeaders=host, Signature=x")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, string(b)
+	}
+	const arn = `"ResourceArn":"arn:aws:dynamodb:us-east-1:123456789012:table/cma"`
+	const refused = `"ReturnValuesOnConditionCheckFailure":"ALL_OLD"`
+	const update = `"Statement":"UPDATE cma SET x = 1 WHERE pk = 'n' AND x = 'no'"`
+	for _, c := range []struct {
+		op, query, body string
+		status          int
+		want            string // the whole body, or a part that starts and ends with "..."
+	}{
+		{"CreateTable", "", `{"TableName":"cma","BillingMode":"PAY_PER_REQUEST","AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}]}`, 200, "......"},
+		{"TagResource", "", `{` + arn + `,"Tags":[{"Key":"k","Value":"v"}]}`, 200, ""},
+		{"UntagResource", "", `{` + arn + `,"TagKeys":["k"]}`, 200, ""},
+		{"PutItem", "", `{"TableName":"cma","Item":{"pk":{"S":"n"},"ns":{"NS":["9","10"]}}}`, 200, "{}"},
+		{"GetItem", "", `{"TableName":"cma","Key":{"pk":{"S":"n"}},"ProjectionExpression":"ns"}`, 200, `{"Item":{"ns":{"NS":["9","10"]}}}`},
+		{"ExecuteStatement", "", `{"Statement":"SELECT ns FROM cma WHERE pk = 'n'"}`, 200, `{"Items":[{"ns":{"NS":["10","9"]}}]}`},
+		{"BatchExecuteStatement", "", `{"Statements":[{"Statement":"SELECT ns FROM cma WHERE pk = 'n'"}]}`, 200, `..."Item":{"ns":{"NS":["10","9"]}}...`},
+		{"ExecuteTransaction", "", `{"TransactStatements":[{"Statement":"SELECT ns FROM cma WHERE pk = 'n'"}]}`, 200, `..."Item":{"ns":{"NS":["10","9"]}}...`},
+		{"ExecuteStatement", "", `{` + update + `,` + refused + `}`, 400, `..."ns":{"NS":["10","9"]}...`},
+		{"ExecuteTransaction", "", `{"TransactStatements":[{` + update + `,` + refused + `}]}`, 400, `..."ns":{"NS":["10","9"]}...`},
+		{"BatchExecuteStatement", "", `{"Statements":[{` + update + `,` + refused + `}]}`, 200, `..."ns":{"NS":["10","9"]}...`},
+		{"ListTables", "?X-Amz-Algorithm=x", `{}`, 400, `{"__type":"com.amazon.coral.service#InvalidSignatureException"}`},
+		{"ListTables", "?X-Amz-Algorithm=x", `{`, 400, `{"__type":"com.amazon.coral.service#SerializationException"}`},
+	} {
+		st, got := call(c.op, c.query, c.body)
+		ok := got == c.want
+		if part, cut := strings.CutPrefix(c.want, "..."); cut {
+			ok = strings.Contains(got, strings.TrimSuffix(part, "..."))
+		}
+		if st != c.status || !ok {
+			t.Errorf("%s%s %s: %d %s, want %d %s", c.op, c.query, c.body, st, got, c.status, c.want)
+		}
 	}
 }

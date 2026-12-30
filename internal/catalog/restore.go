@@ -15,7 +15,9 @@ import (
 // returns the descriptor it describes, without identity, prefix nor dates
 // (status ACTIVE). Restores build a CreateTableInput from a backup and its
 // overrides and validate it with the same rules as CreateTable.
-func ValidateCreate(in *api.CreateTableInput) (*Table, error) { return validateCreate(in) }
+func (c *Catalog) ValidateCreate(in *api.CreateTableInput) (*Table, error) {
+	return validateCreate(in, c.cfg.Region)
+}
 
 // CreateTx creates table t (ID, name, status and dates set by the caller,
 // any status) in tr: its prefix is allocated by the directory layer and the

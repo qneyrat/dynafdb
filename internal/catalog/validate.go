@@ -141,9 +141,34 @@ const (
 	msgNoUnits       = "ReadCapacityUnits and WriteCapacityUnits must both be specified when BillingMode is PROVISIONED"
 )
 
-func checkMaxUnits(pt *api.ProvisionedThroughput) error {
-	if pt != nil && (*pt.ReadCapacityUnits > MaxTableThroughput || *pt.WriteCapacityUnits > MaxTableThroughput) {
-		return validation(MsgThroughputTooHigh)
+// maxUnits is the largest capacity the service reads at all.
+const maxUnits = 1_000_000_000_000
+
+// checkUnitBounds refuses a capacity of the table past maxUnits, the read
+// units first (Amazon DynamoDB, ExtendDB suite,
+// tests/test_capacity_figure_bounds.py). A figure is truncated and held to the
+// bounds of a long when it is decoded, and at least 1 (members.go).
+func checkUnitBounds(pt *api.ProvisionedThroughput) error {
+	return checkUnits(pt, maxUnits, func(unit string, v int64) error {
+		return validation(fmt.Sprintf("Given value %d for %s is out of bounds", v, unit))
+	})
+}
+
+// checkMaxUnits refuses a capacity past the quota of a table (same tests).
+func checkMaxUnits(pt *api.ProvisionedThroughput, region string) error {
+	return checkUnits(pt, MaxTableThroughput, func(unit string, v int64) error {
+		return protocol.NewLimitExceededException(fmt.Sprintf("The requested %s, %d, is above the per table maximum for the account in %s. Per table maximum: %d. "+
+			"Refer to the Amazon DynamoDB Developer Guide for current limits and how to request higher limits.", unit, v, region, MaxTableThroughput))
+	})
+}
+
+func checkUnits(pt *api.ProvisionedThroughput, limit int64, refuse func(unit string, v int64) error) error {
+	switch {
+	case pt == nil:
+	case *pt.ReadCapacityUnits > limit:
+		return refuse("ReadCapacityUnits", *pt.ReadCapacityUnits)
+	case *pt.WriteCapacityUnits > limit:
+		return refuse("WriteCapacityUnits", *pt.WriteCapacityUnits)
 	}
 	return nil
 }
@@ -191,7 +216,7 @@ func unusedDefinitions(t *Table, defs []api.AttributeDefinition) error {
 // LSI, each GSI), the names of the indexes, the projected attributes, the
 // definitions nothing uses, the stream, the number of GSIs, the warm
 // throughput; and last what dynafdb does not have.
-func validateCreate(in *api.CreateTableInput) (*Table, error) {
+func validateCreate(in *api.CreateTableInput, region string) (*Table, error) {
 	if err := CheckTableName(in.TableName); err != nil {
 		return nil, err
 	}
@@ -223,14 +248,17 @@ func validateCreate(in *api.CreateTableInput) (*Table, error) {
 	if err := checkReservedTags(in.Tags); err != nil {
 		return nil, err
 	}
-	if err := checkMaxUnits(in.ProvisionedThroughput); err != nil {
+	if err := checkUnitBounds(in.ProvisionedThroughput); err != nil {
+		return nil, err
+	}
+	if err := checkMaxUnits(in.ProvisionedThroughput, region); err != nil {
 		return nil, err
 	}
 	for _, g := range in.GlobalSecondaryIndexes {
 		if mode == BillingPayPerRequest && g.ProvisionedThroughput != nil {
 			return nil, invalid("ProvisionedThroughput should not be specified for index: " + *g.IndexName + " when BillingMode is PAY_PER_REQUEST")
 		}
-		if err := checkMaxUnits(g.ProvisionedThroughput); err != nil {
+		if err := checkMaxUnits(g.ProvisionedThroughput, region); err != nil {
 			return nil, err
 		}
 	}

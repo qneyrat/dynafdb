@@ -62,3 +62,35 @@ func TestTagUnicode(t *testing.T) {
 		}
 	}
 }
+
+// TestCapacityBounds: the member's minimum, the largest capacity the service
+// reads, then the quota of a table (ExtendDB suite,
+// tests/test_capacity_figure_bounds.py).
+func TestCapacityBounds(t *testing.T) {
+	const most = 1_000_000_000_000
+	for _, tc := range []struct {
+		read, write int64
+		want        string
+	}{
+		{40000, 40000, ""},
+		{most + 1, 0, "1 validation error detected: Value '0' at 'provisionedThroughput.writeCapacityUnits' failed to satisfy constraint: Member must have value greater than or equal to 1"},
+		{most + 1, most + 1, "Given value 1000000000001 for ReadCapacityUnits is out of bounds"},
+		{40001, most + 1, "Given value 1000000000001 for WriteCapacityUnits is out of bounds"},
+		{5, most, "The requested WriteCapacityUnits, 1000000000000, is above the per table maximum for the account in eu-west-3. Per table maximum: 40000. Refer to the Amazon DynamoDB Developer Guide for current limits and how to request higher limits."},
+	} {
+		pt := &api.ProvisionedThroughput{ReadCapacityUnits: &tc.read, WriteCapacityUnits: &tc.write}
+		_, err := validateCreate(&api.CreateTableInput{TableName: api.Ptr("tab"), ProvisionedThroughput: pt,
+			AttributeDefinitions: []api.AttributeDefinition{{AttributeName: api.Ptr("pk"), AttributeType: api.Ptr(api.ScalarAttributeType("S"))}},
+			KeySchema:            []api.KeySchemaElement{{AttributeName: api.Ptr("pk"), KeyType: api.Ptr(api.KeyType("HASH"))}}}, "eu-west-3")
+		up := checkUpdate(&api.UpdateTableInput{TableName: api.Ptr("tab"), ProvisionedThroughput: pt}, "eu-west-3")
+		for op, err := range map[string]error{"CreateTable": err, "UpdateTable": up} {
+			got := ""
+			if err != nil {
+				_, got, _ = strings.Cut(err.Error(), ": ")
+			}
+			if got != tc.want {
+				t.Errorf("%s %d %d: %q, want %q", op, tc.read, tc.write, got, tc.want)
+			}
+		}
+	}
+}

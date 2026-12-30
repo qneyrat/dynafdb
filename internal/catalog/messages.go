@@ -13,7 +13,6 @@ const (
 	MsgTooManyGSIRangeKeys = "Too many sort keys. GSI can have at most 4 sort keys"
 	MsgKeyOrder            = "Invalid key order. Hash Key must be specified first in key schema, Range Key must be specifed second"
 
-	MsgThroughputTooHigh    = "Cannot increase provisioned throughput to more than 40,000 units per table"
 	MsgStreamAlreadyEnabled = "Table already has an enabled stream"
 	MsgStreamNotEnabled     = "Table has no stream to disable"
 

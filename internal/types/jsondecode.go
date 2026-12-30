@@ -193,7 +193,7 @@ type Values map[string]AV
 // ExpressionAttributeValues before their values in the single-item
 // operations ('ExpressionAttributeValues contains invalid key: Syntax
 // error; key: "b"' wins over an empty value of another entry;
-// engine.PrecheckItem reads the names).
+// Engine.PrecheckItem reads the names).
 func (v *Values) UnmarshalJSON(data []byte) error { return eitherReader(v.ReadBody, data) }
 
 // ReadBody is AV.ReadBody for the entries.

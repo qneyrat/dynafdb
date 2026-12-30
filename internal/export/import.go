@@ -242,7 +242,7 @@ func (s *Service) ImportTable(ctx context.Context, in *api.ImportTableInput) (*a
 	if err := v.err(); err != nil {
 		return nil, err
 	}
-	t, err := catalog.ValidateCreate(createInput(in.TableCreationParameters))
+	t, err := s.cat.ValidateCreate(createInput(in.TableCreationParameters))
 	if err != nil {
 		var pe *protocol.Error
 		if errors.As(err, &pe) {

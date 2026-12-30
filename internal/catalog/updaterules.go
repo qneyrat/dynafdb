@@ -26,13 +26,17 @@ const (
 // checkUpdate makes the checks of UpdateTable that need no table, in the
 // service's order (ExtendDB suite: tests/test_update_table_gsi_key_schema_length.py,
 // tests/python/test_update_table_sentences.py, test_warm_throughput_updates.py):
-// the table class, each member on its own, the billing, the index actions,
+// the table class, each member on its own, the bounds of the capacity
+// (tests/test_capacity_figure_bounds.py), the billing, the index actions,
 // the stream, then the members that go alone.
-func checkUpdate(in *api.UpdateTableInput) error {
+func checkUpdate(in *api.UpdateTableInput, region string) error {
 	if err := checkTableClass(in.TableClass); err != nil {
 		return err
 	}
 	if err := updateMembers(in); err != nil {
+		return err
+	}
+	if err := checkUnitBounds(in.ProvisionedThroughput); err != nil {
 		return err
 	}
 	mode := billingMode(in.BillingMode, in.TableThroughputMode)
@@ -42,10 +46,10 @@ func checkUpdate(in *api.UpdateTableInput) error {
 	case mode == BillingProvisioned && in.ProvisionedThroughput == nil:
 		return invalid("ProvisionedThroughput must be specified when BillingMode is PROVISIONED")
 	}
-	if err := checkMaxUnits(in.ProvisionedThroughput); err != nil {
+	if err := checkMaxUnits(in.ProvisionedThroughput, region); err != nil {
 		return err
 	}
-	online, deletes, err := checkIndexActions(in)
+	online, deletes, err := checkIndexActions(in, region)
 	if err != nil {
 		return err
 	}
@@ -67,7 +71,7 @@ func checkUpdate(in *api.UpdateTableInput) error {
 
 // checkIndexActions checks GlobalSecondaryIndexUpdates and reports whether
 // it creates or deletes an index, and whether it deletes one.
-func checkIndexActions(in *api.UpdateTableInput) (online, deletes bool, err error) {
+func checkIndexActions(in *api.UpdateTableInput, region string) (online, deletes bool, err error) {
 	seen := map[string]bool{}
 	for _, u := range in.GlobalSecondaryIndexUpdates {
 		var names []string
@@ -102,9 +106,9 @@ func checkIndexActions(in *api.UpdateTableInput) (online, deletes bool, err erro
 			if _, err := createdGSI(u.Create, in.AttributeDefinitions); err != nil {
 				return false, false, err
 			}
-			err = checkMaxUnits(u.Create.ProvisionedThroughput)
+			err = checkMaxUnits(u.Create.ProvisionedThroughput, region)
 		case u.Update != nil:
-			err = checkMaxUnits(u.Update.ProvisionedThroughput)
+			err = checkMaxUnits(u.Update.ProvisionedThroughput, region)
 		}
 		if err != nil {
 			return false, false, err

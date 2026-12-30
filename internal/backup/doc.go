@@ -184,7 +184,7 @@
 // meaning of CreateTable's SSESpecification, which a restore keeps without
 // it: shown in SSEDescription, nothing is encrypted, decision D12; a
 // KMSMasterKeyId, a VectorIndexOverride and a GSI's WarmThroughput are
-// refused), validate it with catalog.ValidateCreate and create it CREATING
+// refused), validate it with Catalog.ValidateCreate and create it CREATING
 // (catalog.CreateTx) with Ext["backup.restore"]. DescribeTable then shows
 // RestoreSummary (SourceBackupArn, SourceTableArn, RestoreDateTime: the
 // backup's creation time or T, RestoreInProgress true); it is gone once

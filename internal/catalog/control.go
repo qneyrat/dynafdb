@@ -52,7 +52,7 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 	if err != nil {
 		return nil, err
 	}
-	t, err := validateCreate(in)
+	t, err := validateCreate(in, c.cfg.Region)
 	if err != nil {
 		return nil, err
 	}

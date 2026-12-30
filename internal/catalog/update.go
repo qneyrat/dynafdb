@@ -61,7 +61,7 @@ func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id 
 		byName := *in
 		byName.TableName, in = &name, &byName
 	}
-	if err := checkUpdate(in); err != nil {
+	if err := checkUpdate(in, c.cfg.Region); err != nil {
 		return nil, err
 	}
 	if c.updateHook != nil { // globaltables.go

@@ -1002,7 +1002,7 @@ func checkTarget(name *string, o overrides) error {
 
 // buildTarget returns the descriptor of a table restored from src under
 // name with the overrides, validated by the CreateTable rules
-// (catalog.ValidateCreate), status CREATING.
+// (Catalog.ValidateCreate), status CREATING.
 func (s *Service) buildTarget(src *catalog.Table, name string, o overrides) (*catalog.Table, error) {
 	td := s.cat.Describe(src, 0, 0)
 	in := &api.CreateTableInput{TableName: api.Ptr(name), KeySchema: td.KeySchema}
@@ -1123,7 +1123,7 @@ func (s *Service) buildTarget(src *catalog.Table, name string, o overrides) (*ca
 	case td.SSEDescription != nil:
 		in.SSESpecification = &api.SSESpecification{Enabled: api.Ptr(true)}
 	}
-	t, err := catalog.ValidateCreate(in)
+	t, err := s.cat.ValidateCreate(in)
 	if err != nil {
 		return nil, err
 	}
