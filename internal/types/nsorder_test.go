@@ -41,3 +41,31 @@ func TestSetByteOrder(t *testing.T) {
 		t.Fatalf("got %s, want %s", got, want)
 	}
 }
+
+// PartiQL answers and stream records list a number set in the order of its
+// text, at any level; the item itself keeps its numeric order.
+func TestTextOrder(t *testing.T) {
+	it := Item{
+		"n": NS("9", "10"), "one": NS("5"), "s": SS("b", "a"),
+		"l": {Kind: KindL, L: []AV{NS("-1", "-0.5"), S("x")}},
+		"m": {Kind: KindM, M: map[string]AV{"x": NS("10", "9")}},
+	}
+	encode := func(v Item) string {
+		b, err := v.MarshalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	numeric := encode(it)
+	const want = `{"l":{"L":[{"NS":["-0.5","-1"]},{"S":"x"}]},"m":{"M":{"x":{"NS":["10","9"]}}},"n":{"NS":["10","9"]},"one":{"NS":["5"]},"s":{"SS":["a","b"]}}`
+	if got := encode(TextOrder(it)); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := encode(it); got != numeric {
+		t.Errorf("the item changed: %s", got)
+	}
+	if TextOrder(nil) != nil {
+		t.Error("nil item")
+	}
+}

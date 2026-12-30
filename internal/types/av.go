@@ -63,15 +63,17 @@ func KindFromString(s string) Kind {
 // N and NS hold canonical decimal strings (see package number).
 type AV struct {
 	Kind Kind
-	S    string
-	N    string
-	B    []byte
-	SS   []string
-	NS   []string
-	BS   [][]byte
-	BOOL bool
-	L    []AV
-	M    map[string]AV
+	// textOrder is set by TextOrder: how an NS is listed when encoded.
+	textOrder bool
+	S         string
+	N         string
+	B         []byte
+	SS        []string
+	NS        []string
+	BS        [][]byte
+	BOOL      bool
+	L         []AV
+	M         map[string]AV
 }
 
 // Item is a DynamoDB item: attribute name to value.

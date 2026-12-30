@@ -209,8 +209,8 @@ func (r *Record) render(tableID, region, view string, vs keys.Versionstamp) api.
 		Dynamodb: &api.StreamRecord{
 			ApproximateCreationDateTime: api.NewTimestamp(created),
 			Keys:                        r.Keys,
-			NewImage:                    r.New,
-			OldImage:                    r.Old,
+			NewImage:                    types.TextOrder(r.New),
+			OldImage:                    types.TextOrder(r.Old),
 			SequenceNumber:              api.Ptr(FormatSeq(vs)),
 			SizeBytes:                   api.Ptr(r.SizeBytes),
 			StreamViewType:              api.Ptr(api.StreamViewType(view)),

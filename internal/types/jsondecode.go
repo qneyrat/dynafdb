@@ -62,6 +62,11 @@ func deeper(v AV, n int) bool {
 // MsgNestingShort.
 const standaloneNesting = MaxNesting + 1
 
+// maxReadNesting is the nesting down to which a value past the limit is still
+// read, so that a member of the wrong JSON type in it is reported first; it is
+// that of a body of 128 JSON levels, where the older reader's checks start.
+const maxReadNesting = 64
+
 // maxSkipDepth bounds the recursion when skipping unknown JSON members, like
 // encoding/json's own limit.
 const maxSkipDepth = 10000
@@ -643,7 +648,16 @@ func (p *parser) node(depth, max int, entry bool) (*wnode, error) {
 			if depth+1 > max {
 				n.deepL = true
 				n.l = nil
-				return p.skip(0)
+				if p.file || depth >= maxReadNesting {
+					return p.skip(0)
+				}
+				return p.array(func() error {
+					if p.isNull() {
+						return nil
+					}
+					_, err := p.node(depth+1, max, true)
+					return err
+				})
 			}
 			var l []*wnode
 			err := p.array(func() error {
@@ -666,7 +680,11 @@ func (p *parser) node(depth, max int, entry bool) (*wnode, error) {
 			if depth+1 > max {
 				n.deepM = true
 				n.m = nil
-				return p.skip(0)
+				if p.file || depth >= maxReadNesting {
+					return p.skip(0)
+				}
+				_, err := p.entries(depth+1, max, false)
+				return err
 			}
 			ents, err := p.entries(depth+1, max, false)
 			if err != nil {

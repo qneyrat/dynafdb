@@ -19,7 +19,8 @@
 //
 // Decoding stores numbers in canonical form (number.Parse then Canonical) and
 // keeps set and list order. Encoding sorts map keys and item attributes,
-// writes number sets in ascending numeric order and string sets in byte
+// writes number sets in ascending numeric order (TextOrder: in the order of
+// their text) and string sets in byte
 // order (Amazon DynamoDB, measured by the ExtendDB suite, and DynamoDB
 // Local), keeps the order of binary sets (Local sorts them by signed bytes,
 // unverified on the real service), writes nil L, M and B as [], {} and "", a
