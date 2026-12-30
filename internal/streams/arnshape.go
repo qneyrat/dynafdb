@@ -2,6 +2,7 @@ package streams
 
 import (
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -21,8 +22,8 @@ import (
 // a ValidationException for a malformed ARN from anything but DynamoDB
 // Local). DynamoDB Local answers ResourceNotFoundException (DescribeStream,
 // GetShardIterator) or an empty list (ListStreams); shorter values keep
-// Local's answers, which the real service gives a length error (not
-// implemented). An account that is not 12 digits is an
+// Local's answers, which the real service gives a length error (in place for
+// ListStreams only). An account that is not 12 digits is an
 // AccessDeniedException, as on the service. Another account of 12 digits is
 // not refused here (the service answers AccessDeniedException too; we answer
 // as for a stream that does not exist, like DynamoDB Local).
@@ -51,4 +52,18 @@ func (s *Service) checkARNShape(arn string, scope bool) error {
 		return protocol.NewAccessDeniedException(catalog.MsgAccessDenied)
 	}
 	return nil
+}
+
+// foreignARN reports whether an iterator starts with a stream ARN of another
+// account: a table name of 3 characters or more and a label that is a date.
+// The rest of the iterator does not count, nor its number of segments.
+func (s *Service) foreignARN(it string) bool {
+	arn, _, ok := strings.Cut(it, "|")
+	if !ok || utf8.RuneCountInString(arn) < 37 || s.checkARNShape(arn, true) != nil {
+		return false
+	}
+	f := strings.SplitN(arn, ":", 6)
+	name, label, _ := strings.Cut(strings.TrimPrefix(f[5], "table/"), "/stream/")
+	_, err := time.Parse(labelLayout, label)
+	return f[4] != s.cat.Config().Account && err == nil && catalog.ValidTableName(name)
 }

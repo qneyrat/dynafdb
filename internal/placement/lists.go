@@ -113,8 +113,8 @@ func (r *Router) listTables(ctx context.Context, req *protocol.Request) (any, er
 }
 
 // listStreams merges the streams of every cell: one cell orders them by
-// table name then label, answers the page newest first, and gives the
-// newest as LastEvaluatedStreamArn.
+// table name, then newest first, and a full page has its last stream as
+// LastEvaluatedStreamArn.
 func (r *Router) listStreams(ctx context.Context, req *protocol.Request) (any, error) {
 	if len(r.cells) == 1 {
 		return r.dispatchDefault(ctx, req)
@@ -142,7 +142,6 @@ func (r *Router) listStreams(ctx context.Context, req *protocol.Request) (any, e
 		}
 	}
 	limit := pageLimit(req.Body, "Limit", streams.MaxListLimit, streams.MaxListLimit)
-	more := false
 	seen := map[string]bool{}
 	var all []api.Stream
 	for _, b := range bodies {
@@ -150,7 +149,6 @@ func (r *Router) listStreams(ctx context.Context, req *protocol.Request) (any, e
 		if err := json.Unmarshal(b, &p); err != nil {
 			return nil, err
 		}
-		more = more || p.LastEvaluatedStreamArn != nil
 		for _, s := range p.Streams {
 			if a := str(s.StreamArn); !seen[a] {
 				seen[a] = true
@@ -163,17 +161,15 @@ func (r *Router) listStreams(ctx context.Context, req *protocol.Request) (any, e
 		if ti != tj {
 			return ti < tj
 		}
-		return str(all[i].StreamLabel) < str(all[j].StreamLabel)
+		return str(all[i].StreamLabel) > str(all[j].StreamLabel)
 	})
-	if len(all) > limit {
-		all, more = all[:limit], true
+	out := &api.ListStreamsOutput{Streams: all}
+	if all == nil {
+		out.Streams = empty.Streams
 	}
-	out := &api.ListStreamsOutput{Streams: make([]api.Stream, 0, len(all))}
-	for i := len(all) - 1; i >= 0; i-- {
-		out.Streams = append(out.Streams, all[i])
-	}
-	if more && len(out.Streams) > 0 {
-		out.LastEvaluatedStreamArn = out.Streams[0].StreamArn
+	if len(all) >= limit {
+		out.Streams = all[:limit]
+		out.LastEvaluatedStreamArn = all[limit-1].StreamArn
 	}
 	return out, nil
 }

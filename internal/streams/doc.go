@@ -63,8 +63,8 @@
 // SeqDigits (29) digits: string order is numeric order and the length fits
 // DynamoDB's 21 to 40. eventID is derived from the table ID and the
 // versionstamp (stable across reads, UUID form like DynamoDB Local's).
-// ApproximateCreationDateTime is the request time rounded down to the
-// minute, as DynamoDB Local does (the API model says "to the second").
+// ApproximateCreationDateTime is the second of the request (DynamoDB Local
+// rounds down to the minute).
 // eventVersion "1.1", eventSource "aws:dynamodb", awsRegion the catalog's
 // region.
 //
@@ -88,54 +88,64 @@
 // DescribeStream's ExclusiveStartShardId relies on.
 // StartingSequenceNumber is the generation's start boundary (lower than
 // any record of the shard, present for an empty shard, above the parent
-// shard's EndingSequenceNumber); a closed shard has
-// EndingSequenceNumber, its end boundary.
+// shard's EndingSequenceNumber); a closed shard has EndingSequenceNumber,
+// the number of its last record, or StartingSequenceNumber when it never held
+// any (shardEnd; the trim point keeps the last record's number once the purge
+// has emptied the shard).
 //
 // # API
 //
 // Checked against DynamoDB Local (testdata/gen_oracle.py records 137
 // steps, 100 compared by oracle_test.go with one shard per generation, as
-// Local has): validation messages and their order, response shapes, view
-// types, record order, iterator types, closed shards, ListStreams paging.
+// Local has). Where the ExtendDB suite measured another answer on Amazon
+// DynamoDB, the service's is ours (decision D13): testdata/service lists the
+// steps, service_test.go holds the rules.
 //
-//   - ListStreams pages like DynamoDB Local: pages follow the streams
-//     oldest first (tables by name, then creation), each page is returned
-//     newest first, LastEvaluatedStreamArn is the newest of the page.
-//     Local orders all tables' streams by creation time; we order tables
-//     by name.
+// Every operation checks its members in the same order: what is missing or
+// unreadable at all (StreamArn, iterator), the constraints of the API model
+// together ("Value at 'limit' failed to satisfy constraint: ...", without the
+// value), what the members mean together, the form of the StreamArn, and then
+// the stream and the shard.
+//
+//   - ListStreams: tables by name, the streams of a table newest first.
+//     LastEvaluatedStreamArn is the last stream of a page that holds Limit
+//     streams, even when nothing follows.
 //   - DescribeStream: StreamStatus is ENABLED or DISABLED (changes are
 //     immediate, as with Local; ENABLING and DISABLING are never shown).
-//     ShardFilter CHILD_SHARDS lists the children of a shard.
+//     ShardFilter CHILD_SHARDS lists the children of a shard, without
+//     Limit's upper bound; without Type or without ShardId it is a server
+//     error, as on the service (checkDescribe).
 //   - GetShardIterator: TRIM_HORIZON starts at the shard's trim point,
 //     LATEST after every record committed before the request (read
-//     version), AT/AFTER_SEQUENCE_NUMBER at a sequence number within the
-//     shard's boundaries ("Invalid SequenceNumber for the shard"
-//     otherwise), TrimmedDataAccessException before the trim point. The
-//     iterator is "<StreamArn>|1|<base64>": table ID, generation, shard,
-//     position and issue time, signed with HMAC-SHA256 by the cell's key
-//     (shared by every API process through FDB). It expires after 15
-//     minutes (ExpiredIteratorException with an empty message, as Local).
-//   - GetRecords: up to Limit (1 000) records and about 1 MB, whole
-//     records only, in one read transaction with the descriptor, so a
-//     shard seen closed is read to its true end; NextShardIterator is
-//     omitted once a closed shard is exhausted, also in the response that
-//     returns its last records. TrimmedDataAccessException for a position
-//     before the trim point or a generation that expired.
+//     version), AT_TIMESTAMP at the first record written at that
+//     millisecond or later (firstSince), as LATEST when there is none.
+//     AT/AFTER_SEQUENCE_NUMBER start at a number; one below the shard reads
+//     from its first record, one past the end of a closed shard is its last
+//     record for AT and nothing for AFTER (seek), one of another form is
+//     "Invalid SequenceNumber for the shard". TrimmedDataAccessException
+//     before the trim point. The iterator is "<StreamArn>|1|<base64>":
+//     table ID, generation, shard, position and issue time, signed with
+//     HMAC-SHA256 by the cell's key (shared by every API process through
+//     FDB). It expires after 15 minutes (ExpiredIteratorException with an
+//     empty message, as Local).
+//   - GetRecords: up to Limit (1 000) records, whole records only; the one
+//     that brings the page to 512 KB, counting the new item and 436 bytes
+//     for each, is the last, and so is the one that reaches about 1 MB of
+//     stored records. One read transaction with the descriptor, so a shard
+//     seen closed is read to its true end; NextShardIterator is omitted once
+//     a closed shard is exhausted, also in the response that returns its
+//     last records. TrimmedDataAccessException for a position before the trim
+//     point or a generation that expired. An iterator that names a stream of
+//     another account is AccessDeniedException.
 //
-// Forms DynamoDB accepts beyond the canonical ones (DynamoDB Local, and
-// the ExtendDB suite's measurements on Amazon DynamoDB,
-// tests/test_streams_sequence_number_form.py): a SequenceNumber with
+// Forms accepted beyond the canonical ones
+// (tests/test_streams_sequence_number_form.py): a SequenceNumber with
 // leading zeros, one leading '+' and decimal digits of any script below
 // U+10000 (ParseSeq; its 21 to 40 characters counted as characters); an
 // iterator with trailing '|' and its version written "001" or "+1". A
 // StreamArn of 37 to 1024 characters that is not a stream ARN of this
-// partition, service and region is "Invalid StreamArn" (ValidationException,
-// the real service; Local answers ResourceNotFoundException; arnshape.go).
-//
-// Where DynamoDB Local answers 500 (missing or unknown ShardIteratorType,
-// a non-numeric or out of range SequenceNumber) we answer the model's
-// ValidationException ("1 validation error detected: Value ... at
-// 'shardIteratorType' ...", or MsgSeqNotInShard); wording unverified.
+// partition, service and region is "Invalid StreamArn" (ValidationException;
+// Local answers ResourceNotFoundException; arnshape.go).
 //
 // # Purge (KindPurge, every minute)
 //
@@ -160,14 +170,18 @@
 //   - DeleteTable keeps the streams readable, DISABLED, for the retention
 //     (records.go: tombstone written by catalog.StreamHooks.OnDrop,
 //     looked up by name and label, listed by ListStreams with a
-//     TableName before the streams of a table recreated under the same
+//     TableName after the streams of a table recreated under the same
 //     name), as DynamoDB Local does, except that the cell-wide ListStreams
 //     leaves them out (Local lists them); during that time records older than the retention are not
 //     trimmed shard by shard: everything goes at the end of the retention
 //     (purge job, orphan phase). A table whose state predates records
 //     directories (no State.Records) still loses its records with
 //     DeleteTable.
-//   - ApproximateCreationDateTime is minute-rounded like Local.
+//   - A GetRecords page counts the new item only when the record holds it
+//     (NEW_IMAGE, NEW_AND_OLD_IMAGES). The service counts it for KEYS_ONLY and
+//     OLD_IMAGE too; the stored record does not have its size.
+//   - Sequence numbers are versionstamps: their magnitude is not the
+//     service's, only their form and order are.
 //   - Record times come from each API process's clock; the purge bisection
 //     assumes they grow with the commit order (clock skew far below the
 //     retention).

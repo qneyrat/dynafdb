@@ -184,6 +184,28 @@ func (c rawClient) call(svc, op string, body any) (int, any) {
 	return resp.StatusCode, out
 }
 
+// servicePages are the ListStreams pages of oracle.json that the service
+// answers with other streams than DynamoDB Local: newest first, and a
+// LastEvaluatedStreamArn on every full page (ExtendDB suite,
+// tests/python/test_stream_disable_fold.py). Labels, then the label of
+// LastEvaluatedStreamArn.
+var servicePages = map[int][]string{
+	25:  {"<label0>", "<label0>"},
+	109: {"<label1>", "<label1>"},
+	110: {"<label0>", "<label0>"},
+}
+
+// streamPage is a ListStreams page in the form of servicePages.
+func streamPage(resp any) []string {
+	var out []string
+	list, _ := getPath(resp, "Streams").([]any)
+	for _, s := range list {
+		out = append(out, getPath(s, "StreamLabel").(string))
+	}
+	last, _ := getPath(resp, "LastEvaluatedStreamArn").(string)
+	return append(out, last[strings.LastIndexByte(last, '/')+1:])
+}
+
 // TestOracle replays testdata/oracle.json (DynamoDB Local, one shard per
 // stream) against a server with one shard per generation.
 func TestOracle(t *testing.T) {
@@ -215,6 +237,12 @@ func TestOracle(t *testing.T) {
 		if diff, done := service.Check(fmt.Sprintf("step %d %s", i, st.Op), stepAnswer(st.Status, want), stepAnswer(status, got)); done {
 			if diff != "" {
 				t.Errorf("step %d %s %s:\n%s", i, st.Op, trunc(fmt.Sprint(st.Req)), diff)
+			}
+			continue
+		}
+		if page := servicePages[i]; page != nil {
+			if reflect.DeepEqual(want, got) || !reflect.DeepEqual(streamPage(got), page) {
+				t.Errorf("step %d: page %v, want %v and not Local's answer", i, streamPage(got), page)
 			}
 			continue
 		}

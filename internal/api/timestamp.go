@@ -4,6 +4,7 @@ package api
 
 import (
 	"bytes"
+	"errors"
 	"math"
 	"strconv"
 	"time"
@@ -56,6 +57,11 @@ type timestampError string
 
 func (e timestampError) Error() string { return string(e) }
 
+// maxSeconds is about three million years. The service reads any number (10^18
+// is a date "greater than the current timestamp"); past this one it only
+// matters that it is far away.
+const maxSeconds = 1e14
+
 // UnmarshalJSON implements json.Unmarshaler. A JSON null leaves t unchanged.
 func (t *Timestamp) UnmarshalJSON(b []byte) error {
 	b = bytes.TrimSpace(b)
@@ -70,9 +76,10 @@ func (t *Timestamp) UnmarshalJSON(b []byte) error {
 		return timestampError(types.WrongJSONType(first, "Date"))
 	}
 	f, err := strconv.ParseFloat(string(b), 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e14 {
+	if err != nil && !errors.Is(err, strconv.ErrRange) || math.IsNaN(f) {
 		return timestampError(types.WrongJSONType(b[0], "Date"))
 	}
+	f = max(-maxSeconds, min(maxSeconds, f))
 	t.Time = time.UnixMilli(int64(math.Round(f * 1000))).UTC()
 	return nil
 }

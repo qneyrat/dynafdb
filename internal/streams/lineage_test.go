@@ -52,11 +52,15 @@ func checkLineage(t *testing.T, c client, arn string) int {
 		prev := ""
 		for _, r := range recs {
 			seq := getPath(r, "dynamodb.SequenceNumber").(string)
-			if seq <= s.Start || (s.End != "" && seq >= s.End) || seq <= prev {
+			if seq <= s.Start || (s.End != "" && seq > s.End) || seq <= prev {
 				t.Errorf("record %s of %s out of order or outside %s..%s (previous %s)", seq, s.ID, s.Start, s.End, prev)
 			}
 			prev = seq
 			seqs[s.ID] = append(seqs[s.ID], seq)
+		}
+		// A closed shard ends at its last record, or where it started.
+		if last := max(prev, s.Start); s.End != "" && s.End != last {
+			t.Errorf("%s ends at %s, want %s", s.ID, s.End, last)
 		}
 		n += len(recs)
 	}
@@ -174,10 +178,14 @@ func TestSplitAfterMoveKeepsOffset(t *testing.T) {
 	if got := read("AT_SEQUENCE_NUMBER", target.Start); len(got) != len(recs) || got[0] != first {
 		t.Errorf("AT StartingSequenceNumber %s: %v", target.Start, got)
 	}
-	// The parent's end, and a number below the offset, are not in the shard.
+	// The parent's end, and a number below the offset, come before the
+	// shard: read from its first record.
 	for _, seq := range []string{parent.End, fmt.Sprintf("%029d", 1)} {
-		c.fails("streams", "GetShardIterator", map[string]any{"StreamArn": arn, "ShardId": target.ID, "ShardIteratorType": "AT_SEQUENCE_NUMBER", "SequenceNumber": seq},
-			"ValidationException", "Invalid SequenceNumber for the shard")
+		for _, typ := range []string{"AT_SEQUENCE_NUMBER", "AFTER_SEQUENCE_NUMBER"} {
+			if got := read(typ, seq); len(got) != len(recs) || got[0] != first {
+				t.Errorf("%s %s: %v", typ, seq, got)
+			}
+		}
 	}
 }
 

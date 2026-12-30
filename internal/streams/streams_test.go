@@ -554,7 +554,7 @@ func TestDeleteTable(t *testing.T) {
 	if pks := read(arn); fmt.Sprint(pks) != "[a]" {
 		t.Fatalf("records after DeleteTable: %v", pks)
 	}
-	// Recreated under the same name: both streams, the old one first.
+	// Recreated under the same name: both streams, the new one first.
 	clk.Advance(time.Hour)
 	arn2 := c.createTable("dropped", "NEW_IMAGE")
 	c.put("dropped", "b", nil)
@@ -569,8 +569,10 @@ func TestDeleteTable(t *testing.T) {
 	if l := c.ok("streams", "ListStreams", map[string]any{})["Streams"].([]any); len(l) != 1 || getPath(l[0], "StreamArn") != arn2 {
 		t.Fatalf("ListStreams of the cell: %v", l)
 	}
-	// A start stream of a dropped table (dropped between two pages).
-	if l := c.ok("streams", "ListStreams", map[string]any{"ExclusiveStartStreamArn": arn})["Streams"].([]any); len(l) != 1 || getPath(l[0], "StreamArn") != arn2 {
+	// A start stream of a dropped table (dropped between two pages): the
+	// listing goes on with older streams, then with the next tables.
+	arn3 := c.createTable("dropped2", "NEW_IMAGE")
+	if l := c.ok("streams", "ListStreams", map[string]any{"ExclusiveStartStreamArn": arn})["Streams"].([]any); len(l) != 1 || getPath(l[0], "StreamArn") != arn3 {
 		t.Fatalf("ListStreams after a dropped table's stream: %v", l)
 	}
 	if pks := read(arn); fmt.Sprint(pks) != "[a]" {

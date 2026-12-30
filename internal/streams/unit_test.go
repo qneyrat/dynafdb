@@ -133,7 +133,7 @@ func TestRecordCodec(t *testing.T) {
 		var vs keys.Versionstamp
 		vs[3] = 9
 		out := r.render("tid", "us-east-1", c.view, vs)
-		if got := out.Dynamodb.ApproximateCreationDateTime.Time; !got.Equal(time.Date(2026, 12, 21, 10, 43, 0, 0, time.UTC)) {
+		if got := out.Dynamodb.ApproximateCreationDateTime.Time; !got.Equal(time.Date(2026, 12, 21, 10, 43, 13, 0, time.UTC)) {
 			t.Fatalf("ApproximateCreationDateTime %v", got)
 		}
 		if (out.UserIdentity != nil) != r.Service || *out.EventVersion != "1.1" || *out.EventSource != "aws:dynamodb" || len(*out.EventID) != 36 {

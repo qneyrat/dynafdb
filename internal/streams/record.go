@@ -167,6 +167,22 @@ func decodeRecord(b []byte) (*Record, error) {
 	return r, nil
 }
 
+// pageRecordBytes is what a record counts for in a GetRecords page beside its
+// new item.
+const pageRecordBytes = 436
+
+// pageBytes is what r counts for in a GetRecords page (ExtendDB suite,
+// tests/test_streams_page_bytes.py): its new item and 436 bytes. The service
+// also counts an item the view type leaves out of the record; the stored
+// record does not have its size, so only the keys count then, as for a
+// REMOVE.
+func (r *Record) pageBytes() int {
+	if r.New != nil {
+		return pageRecordBytes + types.ItemSize(r.New)
+	}
+	return pageRecordBytes + types.ItemSize(r.Keys)
+}
+
 // EventID derives a stable eventID (UUID form, as DynamoDB Local writes
 // it) from the table and the sequence number: reading a record twice
 // gives the same ID.
@@ -195,11 +211,11 @@ func EventID(tableID string, vs keys.Versionstamp) string {
 // (TTL deletions).
 const ServicePrincipal = "dynamodb.amazonaws.com"
 
-// render builds the API record. ApproximateCreationDateTime is rounded
-// down to the minute, as DynamoDB Local does (the API model says "to the
-// second"; AWS examples show minute values).
+// render builds the API record. ApproximateCreationDateTime is the second of
+// the write (ExtendDB suite, tests/test_streams_at_timestamp.py; DynamoDB
+// Local rounds down to the minute).
 func (r *Record) render(tableID, region, view string, vs keys.Versionstamp) api.Record {
-	created := time.UnixMilli(r.CreatedMs).UTC().Truncate(time.Minute)
+	created := time.UnixMilli(r.CreatedMs).UTC().Truncate(time.Second)
 	out := api.Record{
 		EventID:      api.Ptr(EventID(tableID, vs)),
 		EventName:    api.Ptr(api.OperationType(r.Event)),

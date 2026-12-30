@@ -232,47 +232,22 @@ func (s *Service) PurgeTable(tr fdb.Transaction, name string) error {
 // purgeShard clears the records of a shard older than cutoffMs.
 func (s *Service) purgeShard(tr fdb.Transaction, tableID string, prefix []byte, gen uint64, shard int, cutoffMs int64) error {
 	snap := tr.Snapshot()
-	begin, end := keys.StreamShardRange(prefix, gen, uint64(shard))
-	first, err := firstRecord(snap, prefix, begin, end)
-	if err != nil || first == nil || first.ms >= cutoffMs {
-		return err
-	}
-	last, err := lastRecord(snap, prefix, begin, end)
+	young, last, err := s.firstSince(snap, prefix, gen, shard, cutoffMs)
 	if err != nil || last == nil {
-		return err
+		return err // nothing older than the cutoff
 	}
 	var cut keys.Versionstamp
-	if last.ms < cutoffMs {
+	if young != nil {
+		cut = young.vs
+	} else {
 		// Everything is old: cut after the last record.
 		next, ok := nextVS(last.vs)
 		if !ok {
 			return nil
 		}
 		cut = next
-	} else {
-		// Bisection: records at lo are old, the first record >= hi is
-		// young; stop when hi = lo + 1.
-		lo, hi := vsInt(first.vs), vsInt(last.vs)
-		one := big.NewInt(1)
-		mid := new(big.Int)
-		for new(big.Int).Sub(hi, lo).Cmp(one) > 0 {
-			mid.Add(lo, hi).Rsh(mid, 1)
-			r, err := firstRecord(snap, prefix, keys.StreamRecordPrefix(prefix, gen, uint64(shard), intVS(mid)), end)
-			if err != nil {
-				return err
-			}
-			if r != nil && r.ms < cutoffMs {
-				lo.Set(mid)
-			} else {
-				hi.Set(mid)
-			}
-		}
-		r, err := firstRecord(snap, prefix, keys.StreamRecordPrefix(prefix, gen, uint64(shard), intVS(hi)), end)
-		if err != nil || r == nil {
-			return err
-		}
-		cut = r.vs
 	}
+	begin, _ := keys.StreamShardRange(prefix, gen, uint64(shard))
 	cutKey := keys.StreamRecordPrefix(prefix, gen, uint64(shard), cut)
 	if bytes.Compare(cutKey, begin) <= 0 {
 		return nil
@@ -286,6 +261,43 @@ func (s *Service) purgeShard(tr fdb.Transaction, tableID string, prefix []byte, 
 		tr.Set(s.store.trimKey(tableID, gen, shard), cut[:])
 	}
 	return nil
+}
+
+// firstSince returns the first record of a shard written at ms or later, nil
+// when there is none, by bisection over the versionstamps: records are ordered
+// by commit, hence by time. last is the last record of the shard when older
+// records exist, nil otherwise.
+func (s *Service) firstSince(tr fdb.ReadTransaction, prefix []byte, gen uint64, shard int, ms int64) (since, last *recordRef, err error) {
+	begin, end := keys.StreamShardRange(prefix, gen, uint64(shard))
+	first, err := firstRecord(tr, prefix, begin, end)
+	if err != nil || first == nil || first.ms >= ms {
+		return first, nil, err
+	}
+	if last, err = lastRecord(tr, prefix, begin, end); err != nil || last == nil {
+		return nil, nil, err
+	}
+	if last.ms < ms {
+		return nil, last, nil
+	}
+	// Records at lo are old, the first record >= hi is not; stop when
+	// hi = lo + 1.
+	lo, hi := vsInt(first.vs), vsInt(last.vs)
+	one := big.NewInt(1)
+	mid := new(big.Int)
+	for new(big.Int).Sub(hi, lo).Cmp(one) > 0 {
+		mid.Add(lo, hi).Rsh(mid, 1)
+		r, err := firstRecord(tr, prefix, keys.StreamRecordPrefix(prefix, gen, uint64(shard), intVS(mid)), end)
+		if err != nil {
+			return nil, nil, err
+		}
+		if r != nil && r.ms < ms {
+			lo.Set(mid)
+		} else {
+			hi.Set(mid)
+		}
+	}
+	since, err = firstRecord(tr, prefix, keys.StreamRecordPrefix(prefix, gen, uint64(shard), intVS(hi)), end)
+	return since, last, err
 }
 
 type recordRef struct {
