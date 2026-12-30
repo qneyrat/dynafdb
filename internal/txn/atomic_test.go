@@ -182,7 +182,7 @@ func TestTransactTooLargeWithStream(t *testing.T) {
 		}
 		ps = append(ps, txn.Prepared{Op: op})
 	}
-	_, _, err = e.x.RunPrepared(ctx, ps, "", []byte("h"))
+	_, _, err = e.x.RunPrepared(ctx, ps, "", []byte("h"), nil)
 	if pe, ok := protocol.AsError(err); !ok || pe.Name() != "ValidationException" || !strings.HasPrefix(pe.Message, "Transaction payload size cannot exceed 4MB") {
 		t.Fatalf("ExecuteTransaction: got %v, want ValidationException (payload too large)", err)
 	}

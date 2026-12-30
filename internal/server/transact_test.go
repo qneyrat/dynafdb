@@ -150,7 +150,7 @@ func createTxnTables(t *testing.T, url string) {
 // where DynamoDB Local answers otherwise (documented in internal/txn/doc.go).
 var quirkAnswers = map[string]string{
 	"bad ReturnValuesOnConditionCheckFailure": "400 {\"__type\":\"ValidationException\",\"message\":\"1 validation error detected: Value 'FOO' at 'transactItems.1.member.put.returnValuesOnConditionCheckFailure' failed to satisfy constraint: Member must satisfy enum value set: [ALL_OLD, NONE]\"}",
-	"bad ReturnConsumedCapacity":              "200 {}",
+	"bad ReturnConsumedCapacity":              "400 {\"__type\":\"ValidationException\",\"message\":\"1 validation error detected: Value 'FOO' at 'returnConsumedCapacity' failed to satisfy constraint: Member must satisfy enum value set: [INDEXES, TOTAL, NONE]\"}",
 	"key update second":                       "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
 	"key update + missing table":              "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Requested resource not found\"}",
 	"key update + duplicate":                  "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
@@ -167,7 +167,7 @@ var quirkAnswers = map[string]string{
 	"get extra key attribute":                "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
 	"get key type mismatch":                  "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
 	"get bad key then missing table":         "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Requested resource not found\"}",
-	"get bad ReturnConsumedCapacity":         "200 {\"Responses\":[{\"Item\":{\"a\":{\"N\":\"1\"},\"b\":{\"M\":{\"c\":{\"S\":\"x\"}}},\"d\":{\"L\":[{\"N\":\"1\"},{\"N\":\"2\"}]},\"pk\":{\"S\":\"g1\"}}}]}",
+	"get bad ReturnConsumedCapacity":         "400 {\"__type\":\"ValidationException\",\"message\":\"1 validation error detected: Value 'FOO' at 'returnConsumedCapacity' failed to satisfy constraint: Member must satisfy enum value set: [INDEXES, TOTAL, NONE]\"}",
 }
 
 // dropNamedUnits checks the ReadCapacityUnits or WriteCapacityUnits that a

@@ -9,7 +9,7 @@
 //  1. Static validation (testdata/oracle_txn.json,
 //     internal/server/conf_misc_test.go):
 //     the list (null, empty, more than 100), ClientRequestToken (1
-//     to 36 characters), then entry by entry: one action, its
+//     to 36 characters) and the two Return members, then entry by entry: one action, its
 //     expressions (names that are too long, an Item nested too deep, then
 //     attribute values, placeholder maps, ExpressionAttributeValues of at
 //     most 2 MiB, syntax, each expression of at most 1 MiB with its
@@ -113,19 +113,33 @@
 //     a committed failure: the request runs and its success binds the
 //     token. A cancelled or invalid request does not bind it (DynamoDB
 //     Local: the same token then runs again).
-//   - same request hash: nothing is applied; the answer is the
+//   - same request: nothing is applied; the answer is the
 //     ConsumedCapacity of reading the items as they are now
 //     (Transactional(ReadUnits(size, true)) per item, a missing item 1),
-//     as DynamoDB Local answers, in the mode of the new request.
-//   - other hash: IdempotentParameterMismatchException.
+//     as DynamoDB Local answers, and the item collections of the first
+//     answer (those of the tables that existed then).
+//   - other request: IdempotentParameterMismatchException.
 //
-// The hash (RequestHash) is SHA-256 of TransactItems re-encoded with
-// sorted keys and numbers as written: member and attribute order do not
-// matter; action order, expression text and number text ("1" vs "1.0")
-// do; ClientRequestToken, ReturnConsumedCapacity and
-// ReturnItemCollectionMetrics are not part of it (all observed on
-// DynamoDB Local). Two concurrent requests with the same token conflict
-// on the token key: one commits, the other retries and replays it.
+// Requests are compared by what they do (meaning.go; ExtendDB suite,
+// tests/test_transact_token_return_fields.py): the members in order, their
+// table, key or item, condition and update as parsed, whether a failed
+// condition returns the item, ReturnConsumedCapacity and
+// ReturnItemCollectionMetrics (absent is NONE). The text of the expressions,
+// their placeholders, the order of attributes, of set members and of update
+// actions, and the form of a number do not count. The order of the operands
+// does, and so does the nesting of AND and OR: a chain nests from the right
+// in an expression (a AND b AND c is a AND (b AND c), not (a AND b) AND c),
+// from the left in a statement, whose condition is compared as written
+// (Prepared.Where, Prepared.Written). An INSERT is a Put with
+// attribute_not_exists(pk), an EXISTS a ConditionCheck: a token can be
+// shared by both operations.
+//
+// The token record holds the SHA-256 of that meaning, and the hash of the
+// request as written (RequestHash), the only one that the versions before it
+// knew: a record without a meaning is compared by that hash, so a request
+// sent again across an upgrade, in either direction, still replays. Two
+// concurrent requests with the same token conflict on the token key: one
+// commits, the other retries and replays it.
 //
 // The periodic job KindTokenGC (GCHandler, every TokenGCEvery) clears the
 // tokens and markers committed more than TokenTTL ago. Both the expiry of
@@ -181,7 +195,10 @@
 //     empty list out.
 //   - Capacity: Local counts equal per-item amounts once per table and an
 //     unknown ReturnConsumedCapacity as an empty list (TransactWriteItems)
-//     or as INDEXES (TransactGetItems); we do not (see package capacity).
+//     or as INDEXES (TransactGetItems); we do not (see package capacity),
+//     and refuse the unknown value.
+//   - A ClientRequestToken: Local compares the TransactItems as written and
+//     ignores the Return members.
 //   - IdempotentParameterMismatchException: Local's message is empty; we
 //     send the real service's text.
 //

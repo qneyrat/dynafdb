@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
@@ -26,6 +28,9 @@ const (
 	MsgConditionFailed    = "The conditional request failed"
 	MsgCheckFailed        = "The conditional request failed." // ConditionCheck, with a period
 	MsgTransactionOngoing = "Transaction is ongoing for the item"
+	// MsgTokenMismatch is of the ExtendDB suite, measured on Amazon DynamoDB;
+	// DynamoDB Local sends an empty message.
+	MsgTokenMismatch      = "Specified idempotent token was used with different request parameters within the idempotency window"
 	msgIndexKeyTypePrefix = "One or more parameter values were invalid: Type mismatch for Index Key "
 	// msgEmptyKeyPrefix starts the errors of an empty key value, of a table
 	// or of an index.
@@ -50,18 +55,25 @@ func nullMember(i int, action, member string) error {
 	return validationf("Value null at 'transactItems.%d.member.%s.%s' failed to satisfy constraint: Member must not be null", i+1, action, member)
 }
 
-// checkTokenLength refuses an empty ClientRequestToken (ExtendDB suite,
-// tests/test_empty_expression_shapes.py) and one of more than 36 characters.
-func checkTokenLength(token string) error {
+// checkRequestMembers refuses an empty ClientRequestToken (ExtendDB suite,
+// tests/test_empty_expression_shapes.py), one of more than 36 characters, and
+// the unknown values of the two Return members, ahead of the comparison of
+// the token (tests/test_transact_token_return_fields.py).
+func checkRequestMembers(in *api.TransactWriteItemsInput) error {
 	var c protocol.Constraints
-	switch n := utf8.RuneCountInString(token); {
-	case n == 0:
-		c.At("ClientRequestToken", protocol.MinLength(1))
-	case n > MaxTokenLength:
-		c.At("ClientRequestToken", protocol.MaxLength(MaxTokenLength))
+	if in.ClientRequestToken != nil {
+		switch n := utf8.RuneCountInString(*in.ClientRequestToken); {
+		case n == 0:
+			c.At("ClientRequestToken", protocol.MinLength(1))
+		case n > MaxTokenLength:
+			c.At("ClientRequestToken", protocol.MaxLength(MaxTokenLength))
+		}
 	}
+	engine.AddReturnConstraints(&c, in.ReturnConsumedCapacity, in.ReturnItemCollectionMetrics)
 	return c.Err()
 }
+
+func mismatch() error { return protocol.NewIdempotentParameterMismatchException(MsgTokenMismatch) }
 
 // badOnFailure is the real service's enum message for
 // ReturnValuesOnConditionCheckFailure inside a transaction. DynamoDB Local

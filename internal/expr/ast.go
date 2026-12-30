@@ -157,11 +157,20 @@ type Condition interface {
 	isCondition()
 }
 
-// AndCondition is Left AND Right.
-type AndCondition struct{ Left, Right Condition }
+// AndCondition is Left AND Right. A chain a AND b AND c nests from the left.
+type AndCondition struct {
+	Left, Right Condition
+	// Grouped is set by ParseCondition when the expression has parentheses
+	// around this node, which the evaluation does not need: (a AND b) AND c
+	// and a AND b AND c differ for a ClientRequestToken (package txn).
+	Grouped bool
+}
 
-// OrCondition is Left OR Right.
-type OrCondition struct{ Left, Right Condition }
+// OrCondition is Left OR Right; Grouped as for AndCondition.
+type OrCondition struct {
+	Left, Right Condition
+	Grouped     bool
+}
 
 // NotCondition is NOT Cond.
 type NotCondition struct{ Cond Condition }

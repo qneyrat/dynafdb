@@ -233,10 +233,8 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 	case len(items) > MaxItems:
 		return nil, validation(MsgItemsTooMany)
 	}
-	if in.ClientRequestToken != nil {
-		if err := checkTokenLength(*in.ClientRequestToken); err != nil {
-			return nil, err
-		}
+	if err := checkRequestMembers(in); err != nil {
+		return nil, err
 	}
 	if err := checkWriteNames(items); err != nil {
 		return nil, err
@@ -283,7 +281,7 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 			return nil, validationf(MsgPayloadTooLarge, int(large))
 		}
 		if in.ClientRequestToken != nil {
-			if terr := x.checkToken(ctx, *in.ClientRequestToken, hash); terr != nil {
+			if terr := x.checkToken(ctx, *in.ClientRequestToken, writeIdentity(hash, in, acts)); terr != nil {
 				return nil, terr
 			}
 		}
@@ -424,10 +422,10 @@ func (x *Executor) checkKeys(acts []*action) (faulty bool, _ error) {
 // keys and the "multiple operations on one item" rule. runWrite checks the
 // token again in the write transaction (this read is only the early
 // answer).
-func (x *Executor) checkToken(ctx context.Context, token string, hash []byte) error {
+func (x *Executor) checkToken(ctx context.Context, token string, req identity) error {
 	key := x.TokenKey(token)
 	now := x.now()
-	mismatch, err := fdbx.Read(ctx, x.DB(), func(tr fdb.ReadTransaction) (bool, error) {
+	other, err := fdbx.Read(ctx, x.DB(), func(tr fdb.ReadTransaction) (bool, error) {
 		v, err := fdbx.ReadMarker(tr, key)
 		if err != nil || v == nil {
 			return false, err
@@ -436,13 +434,13 @@ func (x *Executor) checkToken(ctx context.Context, token string, hash []byte) er
 		if err != nil || rec.Err != nil || now.Sub(rec.time()) >= TokenTTL {
 			return false, nil
 		}
-		return string(rec.Hash) != string(hash), nil
+		return !req.matches(rec), nil
 	})
 	if err != nil {
 		return err
 	}
-	if mismatch {
-		return protocol.NewIdempotentParameterMismatchException("")
+	if other {
+		return mismatch()
 	}
 	return nil
 }
@@ -491,9 +489,9 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	if decodeErr != nil && !onlyUnread(acts, faults) {
 		return nil, decodeErr
 	}
-	token := ""
+	token, req := "", identity{raw: hash}
 	if in.ClientRequestToken != nil {
-		token = *in.ClientRequestToken
+		token, req = *in.ClientRequestToken, writeIdentity(hash, in, acts)
 	}
 	origin := engine.OriginFromContext(ctx, "TransactWriteItems")
 	if origin.RequestID == "" {
@@ -501,7 +499,7 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	}
 	var out *outcome
 	for rerun := 0; ; rerun++ {
-		out, err = x.runWrite(ctx, acts, token, hash, origin)
+		out, err = x.runWrite(ctx, acts, token, req, origin)
 		if errors.Is(err, errRerun) && rerun < 3 {
 			continue
 		}
@@ -526,8 +524,18 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 		capacity.Record(ctx, kind, c)
 	}
 	res := x.writeOutput(in, acts, out, kind)
-	if rp.out != nil && len(res.ItemCollectionMetrics) == 0 {
-		res.ItemCollectionMetrics = nil // a replay leaves the empty map out
+	if rp.out != nil {
+		// A replay lists the collections of the first answer, without the
+		// tables created since, and leaves the empty map out (ExtendDB suite,
+		// tests/test_transact_token_return_fields.py).
+		for _, a := range acts {
+			if a.t.CreatedAt.After(rp.out.time()) {
+				delete(res.ItemCollectionMetrics, a.t.Name)
+			}
+		}
+		if len(res.ItemCollectionMetrics) == 0 {
+			res.ItemCollectionMetrics = nil
+		}
 	}
 	return res, nil
 }
@@ -542,8 +550,8 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 // fdbx.TxSizeLimit committed the failure record alone. The rerun is a new
 // loop with its own marker. A transaction still too large answers
 // ValidationException MsgPayloadTooLarge with its approximate size.
-func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
-	out, err := x.runWriteOnce(ctx, acts, token, hash, origin)
+func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, req identity, origin engine.Origin) (*outcome, error) {
+	out, err := x.runWriteOnce(ctx, acts, token, req, origin)
 	var tl errTooLarge
 	if !errors.As(err, &tl) {
 		return out, err
@@ -559,7 +567,7 @@ func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, h
 		return nil, perr
 	}
 	if did {
-		out, err = x.runWriteOnce(next, acts, token, hash, origin)
+		out, err = x.runWriteOnce(next, acts, token, req, origin)
 		if !errors.As(err, &tl) {
 			return out, err
 		}
@@ -583,7 +591,7 @@ func (e errTooLarge) Error() string {
 // runWriteOnce is one transaction loop (fdbx.RunIdempotent). The marker is
 // the token record when the request has a ClientRequestToken, an anonymous
 // marker of the txn directory otherwise.
-func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
+func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token string, req identity, origin engine.Origin) (*outcome, error) {
 	id := protocol.NewUUID() // this loop's records
 	now := x.now()
 	var key []byte
@@ -608,7 +616,7 @@ func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token strin
 			return o, nil
 		},
 	}
-	w := &writeLoop{x: x, acts: acts, token: token, hash: hash, id: id, key: key, origin: origin, now: now}
+	w := &writeLoop{x: x, acts: acts, token: token, req: req, id: id, key: key, origin: origin, now: now}
 	out, err := fdbx.RunIdempotent(ctx, x.DB(), m, func(tr fdb.Transaction) (*outcome, error) {
 		w.attempt++
 		w.size = 0
@@ -655,7 +663,7 @@ type writeLoop struct {
 	x      *Executor
 	acts   []*action
 	token  string
-	hash   []byte
+	req    identity
 	id     string // the loop's records
 	key    []byte // the marker
 	origin engine.Origin
@@ -717,8 +725,8 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 		if v != nil {
 			rec, err := decodeOutcome(fdbx.MarkerPayload(v))
 			if err == nil && rec.Err == nil && now.Sub(rec.time()) < TokenTTL {
-				if string(rec.Hash) != string(w.hash) {
-					return nil, nil, protocol.NewIdempotentParameterMismatchException("")
+				if !w.req.matches(rec) {
+					return nil, nil, mismatch()
 				}
 				for _, a := range acts {
 					// The request succeeded, so its keys fitted: a
@@ -732,6 +740,7 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 				if err != nil {
 					return nil, nil, err
 				}
+				rp.T = rec.T
 				return nil, nil, errReplay{rp}
 			}
 			// Expired, a committed failure or unreadable: the token is
@@ -741,7 +750,7 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 			tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(mb), End: fdb.Key(me)})
 		}
 	}
-	o := &outcome{ID: w.id, Hash: w.hash, T: now.UnixMilli()}
+	o := &outcome{ID: w.id, Hash: w.req.raw, Meaning: w.req.meaning, T: now.UnixMilli()}
 	if failed != nil {
 		return o.fail(failed), nil, nil
 	}

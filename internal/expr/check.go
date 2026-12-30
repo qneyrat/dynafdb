@@ -321,6 +321,7 @@ func unparen(n *pnode) *pnode {
 
 // cond checks a condition node after its operands.
 func (c *checker) cond(n *pnode) (Condition, error) {
+	grouped := n.kind == pParen
 	n = unparen(n)
 	switch n.kind {
 	case pAnd, pOr:
@@ -333,9 +334,9 @@ func (c *checker) cond(n *pnode) (Condition, error) {
 			return nil, err
 		}
 		if n.kind == pAnd {
-			return &AndCondition{Left: l, Right: r}, nil
+			return &AndCondition{Left: l, Right: r, Grouped: grouped}, nil
 		}
-		return &OrCondition{Left: l, Right: r}, nil
+		return &OrCondition{Left: l, Right: r, Grouped: grouped}, nil
 	case pNot:
 		x, err := c.cond(n.kids[0])
 		if err != nil {

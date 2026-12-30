@@ -199,7 +199,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	if in.ClientRequestToken != nil {
 		token = *in.ClientRequestToken
 	}
-	consumed, units, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in))
+	consumed, units, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in), in.ReturnConsumedCapacity)
 	if err != nil {
 		if protocol.IsError(err, "IdempotentParameterMismatchException") {
 			return nil, protocol.NewIdempotentParameterMismatchException(MsgTokenMismatch)

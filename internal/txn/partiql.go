@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 
+	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/capacity"
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
+	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 )
 
@@ -28,15 +30,45 @@ type Prepared struct {
 	Reason string
 	// Table is the member's table when Op is nil (a token replay reads it).
 	Table *catalog.Table
+	// Where is the condition a ClientRequestToken compares, nested as the
+	// statement writes it; it is not always Op.Cond.
+	Where expr.Condition
+	// Written returns, for a condition compared with TRUE or FALSE in the
+	// statement, the condition and the comparisons as written ("" for the
+	// others): the service compares them, although Op.Cond has the condition
+	// or its negation alone.
+	Written func(expr.Condition) (inner expr.Condition, comparisons string)
+}
+
+// statementIdentity is the identity of the write members of an
+// ExecuteTransaction. It compares with a TransactWriteItems request that has
+// the same members: an INSERT is a Put, an EXISTS a ConditionCheck.
+func statementIdentity(raw []byte, ps []Prepared, mode *api.ReturnConsumedCapacity) identity {
+	var m meaning
+	m.left = true
+	m.returns(mode, nil)
+	for _, p := range ps {
+		if p.Op == nil {
+			return identity{raw: raw}
+		}
+		key := p.Op.Key
+		if p.Op.Kind == engine.WritePut {
+			key = p.Op.Item
+		}
+		m.written = p.Written
+		m.member(p.Op.Kind, p.Op.Table.Name, key, p.Where, p.Op.Update, p.Op.ReturnOldOnFailure && p.Op.Kind != engine.WriteCheck)
+	}
+	return identity{raw: raw, meaning: m.sum()}
 }
 
 // RunPrepared runs the write members of an ExecuteTransaction in one
 // FoundationDB transaction, with the token, marker and cancellation logic
-// of TransactWriteItems. hash identifies the request for token (the
-// statements and parameters). It returns the consumed capacity per table,
-// doubled per item, in the order tables are first written, and its kind:
-// read units for the replay of a token.
-func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string, hash []byte) (_ []capacity.Consumed, kind capacity.Kind, _ error) {
+// of TransactWriteItems. hash is that of the request as written (the
+// statements and parameters) and mode its ReturnConsumedCapacity: token
+// binds them. It returns the consumed capacity per table, doubled per item,
+// in the order tables are first written, and its kind: read units for the
+// replay of a token.
+func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string, hash []byte, mode *api.ReturnConsumedCapacity) (_ []capacity.Consumed, kind capacity.Kind, _ error) {
 	acts := make([]*action, len(ps))
 	seen := map[string]bool{}
 	for i, p := range ps {
@@ -54,8 +86,10 @@ func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string,
 		}
 		acts[i] = a
 	}
+	req := identity{raw: hash}
 	if token != "" {
-		if err := x.checkToken(ctx, token, hash); err != nil {
+		req = statementIdentity(hash, ps, mode)
+		if err := x.checkToken(ctx, token, req); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -66,7 +100,7 @@ func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string,
 	var out *outcome
 	var err error
 	for rerun := 0; ; rerun++ {
-		out, err = x.runWrite(ctx, acts, token, hash, origin)
+		out, err = x.runWrite(ctx, acts, token, req, origin)
 		if errors.Is(err, errRerun) && rerun < 3 {
 			continue
 		}

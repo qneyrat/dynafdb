@@ -107,6 +107,7 @@ func addEnum[T ~string](c *protocol.Constraints, member string, v *T, values ...
 var (
 	selectValues   = []string{"SPECIFIC_ATTRIBUTES", "COUNT", "ALL_ATTRIBUTES", "ALL_PROJECTED_ATTRIBUTES"}
 	consumedValues = []string{"INDEXES", "TOTAL", "NONE"}
+	metricsValues  = []string{"SIZE", "NONE"}
 )
 
 func checkReturnConsumedCapacity(v *api.ReturnConsumedCapacity) error {
@@ -114,7 +115,14 @@ func checkReturnConsumedCapacity(v *api.ReturnConsumedCapacity) error {
 }
 
 func checkReturnItemCollectionMetrics(v *api.ReturnItemCollectionMetrics) error {
-	return checkEnum("returnItemCollectionMetrics", v, "SIZE", "NONE")
+	return checkEnum("returnItemCollectionMetrics", v, metricsValues...)
+}
+
+// AddReturnConstraints adds the unknown values of the two Return members to
+// the faults of a request (package txn).
+func AddReturnConstraints(c *protocol.Constraints, consumed *api.ReturnConsumedCapacity, metrics *api.ReturnItemCollectionMetrics) {
+	addEnum(c, "returnConsumedCapacity", consumed, consumedValues...)
+	addEnum(c, "returnItemCollectionMetrics", metrics, metricsValues...)
 }
 
 // requestEnv checks the placeholder maps: the names, then the keys of the

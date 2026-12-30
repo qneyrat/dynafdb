@@ -33,6 +33,11 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 	case len(in.TransactItems) > MaxItems:
 		return nil, validation(MsgItemsTooMany)
 	}
+	var c protocol.Constraints
+	engine.AddReturnConstraints(&c, in.ReturnConsumedCapacity, nil)
+	if err := c.Err(); err != nil {
+		return nil, err
+	}
 	if err := checkGetNames(in.TransactItems); err != nil {
 		return nil, err
 	}
