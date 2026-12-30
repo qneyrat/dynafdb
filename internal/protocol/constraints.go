@@ -27,12 +27,15 @@ const ValidationErrorPrefix = "1 validation error detected: "
 // numbers and lengths of the item operations. The older one gives the value
 // and the member in lower camel case (Value): enums, table and index names,
 // the control plane, and every member once the body holds a value the
-// service cannot read.
+// service cannot read. It lists the first ten, and counts ten.
 type Constraints struct {
 	clauses []string
 }
 
 func (c *Constraints) add(subject, constraint string) {
+	if len(c.clauses) == 10 {
+		return
+	}
 	c.clauses = append(c.clauses, subject+" failed to satisfy constraint: "+constraint)
 }
 

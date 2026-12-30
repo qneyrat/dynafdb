@@ -8,7 +8,6 @@ import (
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
-	"github.com/qneyrat/dynafdb/internal/protocol"
 )
 
 // Support for global tables (package globaltables, P6). Nothing here is
@@ -47,6 +46,10 @@ func (c *Catalog) onDelete(tr fdb.Transaction, t *Table) error {
 // about to be saved (it may set Status, Ext, ...). The stream hooks and the
 // create guard run as in CreateTable. It returns the saved descriptor.
 func (c *Catalog) CreateTableAs(ctx context.Context, in *api.CreateTableInput, id string, prep func(tr fdb.Transaction, t *Table) error) (*Table, error) {
+	in, err := c.resolveCreate(in)
+	if err != nil {
+		return nil, err
+	}
 	t, err := validateCreate(in)
 	if err != nil {
 		return nil, err
@@ -72,7 +75,7 @@ func (c *Catalog) CreateTableAs(ctx context.Context, in *api.CreateTableInput, i
 			if cur.ID == t.ID {
 				return cur, nil
 			}
-			return nil, protocol.NewResourceInUseException(MsgTableExists)
+			return nil, TableExists(t.Name)
 		}
 		nt := t.Clone()
 		if prep != nil {

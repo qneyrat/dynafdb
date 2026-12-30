@@ -35,6 +35,9 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 	case len(in.TransactItems) > MaxItems:
 		return nil, validation(MsgItemsTooMany)
 	}
+	if err := checkGetNames(in.TransactItems); err != nil {
+		return nil, err
+	}
 	acts := make([]getAction, len(in.TransactItems))
 	seen := make(map[string]bool, len(acts))
 	for i, it := range in.TransactItems {
@@ -54,7 +57,7 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 	}
 	for i, it := range in.TransactItems {
 		g := it.Get
-		t, err := x.Engine.Catalog.Get(ctx, *g.TableName)
+		t, err := x.Engine.TableForRequest(ctx, g.TableName)
 		if err != nil {
 			return nil, err
 		}

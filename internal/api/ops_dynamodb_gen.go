@@ -209,6 +209,9 @@ type CreateTableInput struct {
 	// Represents the warm throughput (in read units per second and write units per second)
 	// for creating a table.
 	WarmThroughput *WarmThroughput `json:"WarmThroughput,omitzero"`
+
+	// Another name of BillingMode, which wins when both are present. Not in the SDK model.
+	TableThroughputMode *BillingMode `json:"TableThroughputMode,omitzero"`
 }
 
 // CreateTableOutput is the response body of CreateTable.
@@ -1872,6 +1875,9 @@ type UpdateTableInput struct {
 	// Represents the warm throughput (in read units per second and write units per second)
 	// for updating a table.
 	WarmThroughput *WarmThroughput `json:"WarmThroughput,omitzero"`
+
+	// Another name of BillingMode, which wins when both are present. Not in the SDK model.
+	TableThroughputMode *BillingMode `json:"TableThroughputMode,omitzero"`
 }
 
 // UpdateTableOutput is the response body of UpdateTable.

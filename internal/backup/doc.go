@@ -180,9 +180,11 @@
 // OnDemandThroughputOverride, Global/LocalSecondaryIndexOverride: each
 // entry must be one of the source's indexes, unchanged but for its
 // throughput; an empty list restores none, and the attribute definitions
-// only the kept indexes use go with them; SSESpecificationOverride is
-// accepted and shown in SSEDescription, nothing is encrypted, decision
-// D12), validate it with catalog.ValidateCreate and create it CREATING
+// only the kept indexes use go with them; SSESpecificationOverride has the
+// meaning of CreateTable's SSESpecification, which a restore keeps without
+// it: shown in SSEDescription, nothing is encrypted, decision D12; a
+// KMSMasterKeyId, a VectorIndexOverride and a GSI's WarmThroughput are
+// refused), validate it with catalog.ValidateCreate and create it CREATING
 // (catalog.CreateTx) with Ext["backup.restore"]. DescribeTable then shows
 // RestoreSummary (SourceBackupArn, SourceTableArn, RestoreDateTime: the
 // backup's creation time or T, RestoreInProgress true); it is gone once

@@ -306,7 +306,6 @@ func TestTokenMismatchOrder(t *testing.T) {
 	mismatch := map[string][]api.TransactWriteItem{
 		"duplicate item": {put("tto", "b"), {Delete: &api.Delete{TableName: api.Ptr("tto"), Key: key("b")}}},
 		"missing table":  {put("tto-missing", "b")},
-		"invalid name":   {put("x", "b")},
 		"null item":      {{Put: &api.Put{TableName: api.Ptr("tto")}}},
 		"null condition": {{ConditionCheck: &api.ConditionCheck{TableName: api.Ptr("tto"), Key: key("a")}}},
 		"bad on failure": {{Put: &api.Put{TableName: api.Ptr("tto"), Item: key("b"), ReturnValuesOnConditionCheckFailure: api.Ptr(api.ReturnValuesOnConditionCheckFailure("BAD"))}}},
@@ -321,7 +320,9 @@ func TestTokenMismatchOrder(t *testing.T) {
 	// Expression errors and sizes come first.
 	cond := api.TransactWriteItem{Put: &api.Put{TableName: api.Ptr("tto"), Item: key("b"), ConditionExpression: api.Ptr("attribute_exists(")}}
 	big := api.TransactWriteItem{Put: &api.Put{TableName: api.Ptr("tto"), Item: types.Item{"pk": types.S("b"), "big": types.S(strings.Repeat("x", 410000))}}}
-	for name, it := range map[string]api.TransactWriteItem{"syntax": cond, "item size": big} {
+	// So does a bad TableName: a constraint of the API model (Amazon
+	// DynamoDB; DynamoDB Local reports the mismatch).
+	for name, it := range map[string]api.TransactWriteItem{"syntax": cond, "item size": big, "invalid name": put("x", "b")} {
 		_, err := e.x.TransactWriteItems(ctx, &api.TransactWriteItemsInput{ClientRequestToken: tok, TransactItems: []api.TransactWriteItem{it}}, nil)
 		if !protocol.IsError(err, "ValidationException") {
 			t.Errorf("%s: got %v, want ValidationException", name, err)

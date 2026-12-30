@@ -56,17 +56,18 @@ Sortie : plus aucune requête acceptée ou refusée à tort sans explication, et
 
 ## Étape 3 : ne plus ignorer une demande en silence
 
-Dans le mode à une cellule, `CreateTable` et `UpdateTable` ne lisent pas ces membres :
+Fait. `CreateTable`, `UpdateTable`, `ImportTable` et les restaurations vérifient ces membres comme le service, puis :
 
-| Membre | Risque | Proposition pour la v1 |
-|---|---|---|
-| `ResourcePolicy` | Le client croit sa table protégée | Refuser |
-| `SSESpecification` avec KMS | Le client croit ses données chiffrées avec sa clé | Refuser |
-| `VectorIndexes`, `VectorIndexUpdates` | L'index n'existe pas | Refuser |
-| `WarmThroughput` | Aucun effet | Accepter, documenter |
+| Membre | Réponse |
+|---|---|
+| `ResourcePolicy` | Refusé (`ValidationException`, « not supported by dynafdb ») |
+| `SSESpecification` avec `KMSMasterKeyId` | Refusé |
+| `SSESpecification` sans clé cliente | Accepté, rendu dans `SSEDescription` ; dynafdb ne chiffre rien lui-même (D12) |
+| `VectorIndexes`, `VectorIndexUpdates` | Refusés |
+| `WarmThroughput` | Accepté, vérifié et rendu ; aucun effet sur la capacité |
 
-- [ ] Appliquer ce tableau, avec un test qui échoue si un membre du modèle n'est ni lu, ni refusé, ni documenté.
-- [ ] Vérifier que ces refus ne cassent pas la note Local.
+- [x] `TestNoMemberIsDroppedSilently` (`internal/catalog`) échoue si un membre du modèle n'est ni lu, ni refusé, ni documenté comme ignoré.
+- [ ] Hors d'un groupe de régions, les membres des tables globales restent ignorés (D15) : `ReplicaUpdates`, `MultiRegionConsistency`, `GlobalTableWitnessUpdates`, `DisassociationProtectionEnabled`, `GlobalTableSourceArn`, `GlobalTableSettingsReplicationMode`.
 
 ## Étape 4 : ne pas perdre de données (lot 2)
 

@@ -102,6 +102,9 @@ func (s *Service) ListStreams(ctx context.Context, in *api.ListStreamsInput) (*a
 	type entry struct{ table, label string }
 	empty := &api.ListStreamsOutput{Streams: []api.Stream{}}
 	startTable, startLabel := "", ""
+	if in.TableName != nil && !catalog.ValidTableName(*in.TableName) {
+		return nil, validation(MsgListStreamsTableName)
+	}
 	if in.ExclusiveStartStreamArn != nil {
 		if err := s.checkARNShape(*in.ExclusiveStartStreamArn, false); err != nil {
 			return nil, err

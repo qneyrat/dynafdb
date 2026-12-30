@@ -811,7 +811,7 @@ func TestErrors(t *testing.T) {
 	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "missing")})
 	e.wantErr(err, "TableNotFoundException", "Table not found: missing")
 	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String("arn:aws:dynamodb:us-east-1:999999999999:table/pitr")})
-	e.wantErr(err, "ValidationException", "This action is only supported by accounts that match the resource owner’s account.")
+	e.wantErr(err, "AccessDeniedException", "Access is denied")
 	_, err = exp(&dynamodb.ExportTableToPointInTimeInput{TableArn: aws.String(arnPrefix + "pitr"), ExportTime: aws.Time(e.clock.Now().Add(-time.Hour))})
 	e.wantErr(err, "InvalidExportTimeException", "")
 	// After LatestRestorableDateTime (now - LatestLag, 1 s here): a time
@@ -872,6 +872,11 @@ func TestErrors(t *testing.T) {
 	p.ProvisionedThroughput = &ddb.ProvisionedThroughput{ReadCapacityUnits: aws.Int64(5), WriteCapacityUnits: aws.Int64(5)}
 	_, err = imp(p, "")
 	e.wantErr(err, "ValidationException", "One or more parameter values were invalid: Neither ReadCapacityUnits nor WriteCapacityUnits can be specified when BillingMode is PAY_PER_REQUEST")
+	// What CreateTable refuses as not supported, ImportTable does too.
+	p = simple("kms")
+	p.SSESpecification = &ddb.SSESpecification{Enabled: aws.Bool(true), SSEType: ddb.SSETypeKms, KMSMasterKeyId: aws.String("alias/k")}
+	_, err = imp(p, "")
+	e.wantErr(err, "ValidationException", catalog.MsgNoKMSKey)
 	_, err = imp(simple("pitr"), "")
 	e.wantErr(err, "ResourceInUseException", "")
 	if _, err = e.client.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: aws.String("ab")}); err == nil {

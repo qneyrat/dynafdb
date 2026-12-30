@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/catalog"
@@ -20,7 +21,8 @@ import (
 // request with a fault here is a ValidationException even when its table does
 // not exist. Each operation runs, in this order:
 //
-//	requestTableName  TableName alone
+//	requestTableName  TableName alone (Query, Scan: readMembers.requestTable,
+//	                  with IndexName and the ranges of the numbers)
 //	parse*            the request stage (parseWrite, parseGet, parseRead):
 //	                  members of the API model, then legacy and expression
 //	                  parameters mixed, names, values, expressions
@@ -558,10 +560,10 @@ func parseRead(m *readMembers, invalid invalidValues) (*readRequest, error) {
 	return r, invalid.rest()
 }
 
-// checkMembers checks the members the API model constrains: the ranges
-// together, then ReturnConsumedCapacity (Select comes much later). The older
-// checks report Select, ReturnConsumedCapacity and the ranges together, with
-// their values.
+// checkMembers checks the members the API model constrains, but for those
+// requestTable has checked: the characters of IndexName and
+// ReturnConsumedCapacity (Select comes much later). The older checks report
+// Select, ReturnConsumedCapacity and the ranges together, with their values.
 //
 // A Segment or TotalSegments over its maximum always echoes its value. The
 // ExtendDB suite holds both texts: that one in test_query_scan.py, which
@@ -572,7 +574,46 @@ func (m *readMembers) checkMembers(older bool) error {
 	if older {
 		addEnum(&c, "select", m.sel, selectValues...)
 		addEnum(&c, "returnConsumedCapacity", m.consumed, consumedValues...)
+		m.addRanges(&c, true)
+		if err := c.Err(); err != nil {
+			return err
+		}
 	}
+	if m.index != nil && !catalog.ValidTableName(*m.index) {
+		c.Value(*m.index, "indexName", protocol.Pattern(catalog.NamePattern))
+	}
+	addEnum(&c, "returnConsumedCapacity", m.consumed, consumedValues...)
+	return c.Err()
+}
+
+// requestTable checks the members the newer checks bound (the length of
+// TableName and IndexName, the ranges of the numbers), which come first and
+// together, then TableName itself; it returns the table it names. The older
+// checks take the ranges later (checkMembers).
+func (m *readMembers) requestTable(name *string, older bool) (string, error) {
+	if name == nil {
+		return requestTableName(name)
+	}
+	var c protocol.Constraints
+	catalog.AddNameBounds(&c, *name, "TableName")
+	if m.index != nil {
+		switch n := utf8.RuneCountInString(*m.index); {
+		case n < 3:
+			c.At("IndexName", protocol.MinLength(3))
+		case n > 255:
+			c.At("IndexName", protocol.MaxLength(255))
+		}
+	}
+	if !older {
+		m.addRanges(&c, false)
+	}
+	if err := c.Err(); err != nil {
+		return "", err
+	}
+	return requestTableName(name)
+}
+
+func (m *readMembers) addRanges(c *protocol.Constraints, older bool) {
 	withValue := func(member string, v int32, constraint string) {
 		c.Value(strconv.Itoa(int(v)), strings.ToLower(member[:1])+member[1:], constraint)
 	}
@@ -602,10 +643,6 @@ func (m *readMembers) checkMembers(older bool) error {
 			withValue("TotalSegments", *m.total, protocol.AtMost(keys.MaxTotalSegments))
 		}
 	}
-	if err := c.Err(); err != nil {
-		return err
-	}
-	return checkReturnConsumedCapacity(m.consumed)
 }
 
 // mixing refuses legacy and expression parameters used together, each list
@@ -778,9 +815,10 @@ func PrecheckScan(in *api.ScanInput, invalid error) error {
 }
 
 func precheckRead(name *string, m *readMembers, invalid error) error {
-	if _, err := requestTableName(name); err != nil {
+	v := invalidValues{invalid}
+	if _, err := m.requestTable(name, v.older()); err != nil {
 		return err
 	}
-	_, err := parseRead(m, invalidValues{invalid})
+	_, err := parseRead(m, v)
 	return err
 }

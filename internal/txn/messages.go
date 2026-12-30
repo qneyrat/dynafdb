@@ -46,8 +46,10 @@ func nullMember(i int, action, member string) error {
 	return validationf("Value null at 'transactItems.%d.member.%s.%s' failed to satisfy constraint: Member must not be null", i+1, action, member)
 }
 
-func tokenTooLong(token string) error {
-	return validationf("Value %s at 'clientRequestToken' failed to satisfy constraint: Member must have length less than or equal to %d", token, MaxTokenLength)
+func tokenTooLong() error {
+	var c protocol.Constraints
+	c.At("ClientRequestToken", protocol.MaxLength(MaxTokenLength))
+	return c.Err()
 }
 
 // badOnFailure is the real service's enum message for

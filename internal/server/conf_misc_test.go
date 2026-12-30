@@ -76,10 +76,15 @@ func TestConfMiscTransactions(t *testing.T) {
 	bigSK := strings.Repeat("b", 1025)
 	over := strings.Repeat("a", 65536)
 	const (
-		keySize  = "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
-		names    = "ExpressionAttributeNames contains invalid value: Attribute name is too large, must be less than 65536 bytes for key #n"
-		syntax   = `Invalid UpdateExpression: Syntax error; token: ")", near: ":v)"`
-		itemSize = "Item size has exceeded the maximum allowed size"
+		keySize = "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+		names   = "ExpressionAttributeNames contains invalid value: Attribute name is too large, must be less than 65536 bytes for key #n"
+		syntax  = `Invalid UpdateExpression: Syntax error; token: ")", near: ":v)"`
+		// An entry without operation, then a bad TableName, come before
+		// everything else in the entries (Amazon DynamoDB, ExtendDB suite:
+		// tests/python/test_nul_table_names.py; DynamoDB Local takes the
+		// entries one at a time).
+		noOperation = "1 validation error detected: Value '' at 'transactItems' failed to satisfy constraint: TransactWriteRequest should contain Delete or Put or Update or ConditionCheck"
+		itemSize    = "Item size has exceeded the maximum allowed size"
 	)
 	put := func(table, item string) string { return `{"Put":{"TableName":"` + table + `","Item":` + item + `}}` }
 	pk := func(v string) string { return `{"pk":{"S":"` + v + `"}}` }
@@ -103,9 +108,9 @@ func TestConfMiscTransactions(t *testing.T) {
 		{"oversized partition key wins over an empty sort key", []string{put("cm2", `{"pk":{"S":"`+big+`"},"sk":{"S":""}}`)}, confAnswer{400, canceled, "", []string{"ValidationError"}}},
 		{"long attribute name", []string{updNames}, confAnswer{400, "ValidationException", names, nil}},
 		{"long attribute name before a missing table", []string{put("cm_nope", pk("x")), updNames}, confAnswer{400, "ValidationException", names, nil}},
-		{"long attribute name before a second action with no operation", []string{updNames, `{}`}, confAnswer{400, "ValidationException", names, nil}},
+		{"long attribute name before a second action with no operation", []string{updNames, `{}`}, confAnswer{400, "ValidationException", noOperation, nil}},
 		{"syntax error before a null TableName", []string{`{"Put":{"Item":` + pk("a") + `}}`, updSyntax}, confAnswer{400, "ValidationException", syntax, nil}},
-		{"syntax error before a second action with no operation", []string{updSyntax, `{}`}, confAnswer{400, "ValidationException", syntax, nil}},
+		{"syntax error before a second action with no operation", []string{updSyntax, `{}`}, confAnswer{400, "ValidationException", noOperation, nil}},
 		{"oversized put before the next action's expressions", []string{put("cm1", bigItem), `{"Update":{"TableName":"cm1","Key":{"pk":{"S":"g"}},"UpdateExpression":"SET a = :q"}}`},
 			confAnswer{400, "ValidationException", itemSize, nil}},
 		{"an action's expressions before the next oversized put", []string{`{"Update":{"TableName":"cm1","Key":{"pk":{"S":"g"}},"UpdateExpression":"SET a = :q"}}`, put("cm1", bigItem)},
@@ -122,9 +127,9 @@ func TestConfMiscTransactions(t *testing.T) {
 		{"syntax before the item's values", []string{`{"Put":{"TableName":"cm1","Item":{"pk":{"S":"a"},"x":{"N":"bad1"}},"ConditionExpression":"a = :v)","ExpressionAttributeValues":{":v":{"S":"x"}}}}`},
 			confAnswer{400, "ValidationException", `Invalid ConditionExpression: Syntax error; token: ")", near: ":v)"`, nil}},
 		{"no operation before a later bad item", []string{`{}`, `{"Put":{"TableName":"cm1","Item":{"pk":{"S":"a"},"x":{"N":"bad1"}}}}`},
-			confAnswer{400, "ValidationException", "Invalid Request: TransactWriteRequest should contain Delete or Put or Update request", nil}},
+			confAnswer{400, "ValidationException", noOperation, nil}},
 		{"a bad item before a later entry", []string{`{"Put":{"TableName":"cm1","Item":{"pk":{"S":"a"},"x":{"N":"bad1"}}}}`, `{}`},
-			confAnswer{400, "ValidationException", "The parameter cannot be converted to a numeric value: bad1", nil}},
+			confAnswer{400, "ValidationException", noOperation, nil}},
 		{"long name before a later bad value", []string{updNames, `{"Update":{"TableName":"cm1","Key":{"pk":{"S":"q"}},"UpdateExpression":"SET a = :v","ExpressionAttributeValues":{":v":{"N":"bad"}}}}`},
 			confAnswer{400, "ValidationException", names, nil}},
 		{"values without expression are not validated", []string{`{"Delete":{"TableName":"cm1","Key":{"pk":{"S":"a"}},"ExpressionAttributeValues":{":x":{"N":"bad"}}}}`},
@@ -132,7 +137,8 @@ func TestConfMiscTransactions(t *testing.T) {
 		{"too deep values without expression yield to a later fault", []string{`{"Delete":{"TableName":"cm1","Key":{"pk":{"S":"a"}},"ExpressionAttributeValues":{":deep":` + strings.Repeat(`{"L":[`, 33) + `{"S":"x"}` + strings.Repeat(`]}`, 33) + `}}}`,
 			`{"ConditionCheck":{"TableName":"cm1","Key":{"pk":{"S":"a"}},"ConditionExpression":"attribute_exists(pk) AND :nope = :nope"}}`},
 			confAnswer{400, "ValidationException", "Invalid ConditionExpression: An expression attribute value used in expression is not defined; attribute value: :nope", nil}},
-		{"a table ARN is not found", []string{put("arn:aws:dynamodb:us-east-1:123456789012:table/cm1", pk("a"))}, confAnswer{400, "ResourceNotFoundException", "Requested resource not found", nil}},
+		// As in the single-item operations (DynamoDB Local: not found).
+		{"a table ARN", []string{put("arn:aws:dynamodb:us-east-1:123456789012:table/cm1", pk("a"))}, confAnswer{200, "", "", nil}},
 	} {
 		st, _, m := confCall(t, e.url, "DynamoDB_20120810.TransactWriteItems", `{"TransactItems":[`+strings.Join(c.items, ",")+`]}`)
 		checkAnswer(t, c.name, st, m, c.want)
@@ -189,14 +195,17 @@ func TestConfMiscTableARN(t *testing.T) {
 		want           confAnswer
 	}{
 		{"get by ARN", "GetItem", `{"TableName":"` + arn + `cm1","Key":{"pk":{"S":"a"}}}`, confAnswer{200, "", "", nil}},
-		{"put by ARN, region and account not checked", "PutItem", `{"TableName":"arn:aws:dynamodb:us-west-2::table/cm1","Item":{"pk":{"S":"a"}}}`, confAnswer{200, "", "", nil}},
+		{"put by ARN, region and account not compared", "PutItem", `{"TableName":"arn:aws:dynamodb:us-west-2:111111111111:table/cm1","Item":{"pk":{"S":"a"}}}`, confAnswer{200, "", "", nil}},
+		// Wording of Amazon DynamoDB (tests/python/test_nul_arn_shapes.py).
+		{"put by ARN without account", "PutItem", `{"TableName":"arn:aws:dynamodb:us-west-2::table/cm1","Item":{"pk":{"S":"a"}}}`, confAnswer{400, "ValidationException",
+			"1 validation error detected: Value 'arn:aws:dynamodb:us-west-2::table/cm1' at 'tableName' failed to satisfy constraint: Invalid subscriber ID", nil}},
 		{"ARN of a missing table of 3 characters", "GetItem", `{"TableName":"` + arn + `xxx","Key":{"pk":{"S":"a"}}}`, confAnswer{400, "ResourceNotFoundException", "Requested resource not found", nil}},
 		{"ARN of a missing table of 255 characters", "GetItem", `{"TableName":"` + arn + strings.Repeat("x", 255) + `","Key":{"pk":{"S":"a"}}}`, confAnswer{400, "ResourceNotFoundException", "", nil}},
 		{"ARN of a too long name", "GetItem", `{"TableName":"` + arn + strings.Repeat("x", 256) + `","Key":{"pk":{"S":"a"}}}`, confAnswer{400, "ValidationException", "", nil}},
 		{"ARN of an index", "GetItem", `{"TableName":"` + arn + `cm1/index/x","Key":{"pk":{"S":"a"}}}`, confAnswer{400, "ValidationException",
-			"1 validation error detected: Value 'cm1/index/x' at 'tableName' failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z0-9_.-]+", nil}},
+			"1 validation error detected: Value '" + arn + "cm1/index/x' at 'tableName' failed to satisfy constraint: Valid ARN format is 'arn:<awsPartition>:<vendor>:<region>:<subscriber>:resourceType/resourceName', where Resource name must have length less than or equal to 255, Resource name must have length greater than or equal to 3, Resource name must satisfy regular expression pattern: [a-zA-Z0-9_.-]+", nil}},
 		{"ARN of another service", "GetItem", `{"TableName":"arn:aws:s3:us-east-1:123456789012:table/cm1","Key":{"pk":{"S":"a"}}}`, confAnswer{400, "ValidationException",
-			"Valid ARN format is 'arn:<awsPartition>:<vendor>:<region>:<subscriber>:resourceType/resourceName', where Resource name must have length less than or equal to 255, Resource name must have length greater than or equal to 3, Resource name must satisfyregular expression pattern: [a-zA-Z0-9_.-]+", nil}},
+			"1 validation error detected: Value 'arn:aws:s3:us-east-1:123456789012:table/cm1' at 'tableName' failed to satisfy constraint: Invalid vendor code", nil}},
 		{"describe by ARN", "DescribeTable", `{"TableName":"` + arn + `cm1"}`, confAnswer{200, "", "", nil}},
 	} {
 		st, _, m := confCall(t, e.url, "DynamoDB_20120810."+c.op, c.body)
@@ -255,9 +264,9 @@ func TestConfMiscStreamUpdates(t *testing.T) {
 		want       confAnswer
 	}{
 		{"stream and capacity", `{"TableName":"cms","StreamSpecification":{"StreamEnabled":false},"BillingMode":"PROVISIONED","ProvisionedThroughput":{"ReadCapacityUnits":5,"WriteCapacityUnits":5}}`,
-			confAnswer{400, "ValidationException", "Cannot change IOPS and Streams at the same time.", nil}},
+			confAnswer{400, "ValidationException", "One or more parameter values were invalid: You cannot modify stream status while updating table IOPS", nil}},
 		{"already enabled first", `{"TableName":"cms","StreamSpecification":{"StreamEnabled":true,"StreamViewType":"KEYS_ONLY"},"BillingMode":"PROVISIONED","ProvisionedThroughput":{"ReadCapacityUnits":5,"WriteCapacityUnits":5}}`,
-			confAnswer{400, "ValidationException", "Table already has an enabled stream", nil}},
+			confAnswer{400, "ValidationException", "Table already has an enabled stream: TableName: cms", nil}},
 		// Amazon DynamoDB (ExtendDB suite, not verified); DynamoDB Local
 		// applies both changes.
 		{"stream and index", `{"TableName":"cms","StreamSpecification":{"StreamEnabled":false},"AttributeDefinitions":[{"AttributeName":"g","AttributeType":"S"}],` +

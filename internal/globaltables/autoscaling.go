@@ -167,10 +167,11 @@ func (s *Service) autoScalingDescription(t *catalog.Table, status string) *api.T
 }
 
 func (s *Service) describeAutoScaling(ctx context.Context, c *cell, in *api.DescribeTableReplicaAutoScalingInput) (*api.DescribeTableReplicaAutoScalingOutput, error) {
-	if err := catalog.CheckTableName(in.TableName); err != nil {
+	name, err := c.cat.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	t, err := s.tableFor(ctx, c, *in.TableName)
+	t, err := s.tableFor(ctx, c, name)
 	if err != nil {
 		return nil, err
 	}
@@ -203,10 +204,10 @@ func (s *Service) updateAutoScaling(ctx context.Context, c *cell, in *api.Update
 	if err := cs.err(); err != nil {
 		return nil, err
 	}
-	if err := catalog.CheckTableName(in.TableName); err != nil {
+	name, err := c.cat.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	name := *in.TableName
 	t0, err := s.tableFor(ctx, c, name)
 	if err != nil {
 		return nil, err

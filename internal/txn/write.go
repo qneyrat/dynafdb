@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -236,7 +235,10 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 		return nil, validation(MsgItemsTooMany)
 	}
 	if in.ClientRequestToken != nil && utf8.RuneCountInString(*in.ClientRequestToken) > MaxTokenLength {
-		return nil, tokenTooLong(*in.ClientRequestToken)
+		return nil, tokenTooLong()
+	}
+	if err := checkWriteNames(items); err != nil {
+		return nil, err
 	}
 	// One action at a time: its shape, its expressions, then the 400 KB of
 	// a Put (DynamoDB Local: a syntax error of the first action wins over a
@@ -311,11 +313,6 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 	for _, a := range acts {
 		t, ok := tables[*a.tableName]
 		if !ok {
-			if strings.HasPrefix(*a.tableName, "arn:") {
-				// DynamoDB Local looks a table ARN up as a name here (the
-				// single-item operations accept it): not found.
-				return catalog.NotFound()
-			}
 			var err error
 			if t, err = x.Engine.TableForRequest(ctx, a.tableName); err != nil {
 				return err

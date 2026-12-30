@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -33,9 +34,24 @@ func (c *Catalog) StreamARN(t *Table) string {
 	return c.TableARN(t.Name) + "/stream/" + t.Stream.Label
 }
 
+// resolveCreate returns in with the table's name in the place of an ARN.
+func (c *Catalog) resolveCreate(in *api.CreateTableInput) (*api.CreateTableInput, error) {
+	name, err := c.ControlTableName(in.TableName)
+	if err != nil || name == *in.TableName {
+		return in, err
+	}
+	out := *in
+	out.TableName = &name
+	return &out, nil
+}
+
 // CreateTable creates a table. It is ACTIVE at once, as with DynamoDB
 // Local (the directory layer allocates its prefix in the same transaction).
 func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*api.CreateTableOutput, error) {
+	in, err := c.resolveCreate(in)
+	if err != nil {
+		return nil, err
+	}
 	t, err := validateCreate(in)
 	if err != nil {
 		return nil, err
@@ -61,7 +77,7 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 			if cur.ID == t.ID { // our own commit, retried after an unknown result
 				return cur, nil
 			}
-			return nil, protocol.NewResourceInUseException(MsgTableExists)
+			return nil, TableExists(t.Name)
 		}
 		nt := t.Clone()
 		if err := c.guardCreate(tr, nt); err != nil { // placement.go
@@ -91,20 +107,16 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 
 // DescribeTable describes an existing table (in any status).
 func (c *Catalog) DescribeTable(ctx context.Context, in *api.DescribeTableInput) (*api.DescribeTableOutput, error) {
-	name, err := ResolveTableName(in.TableName) // a table ARN is accepted, as by DynamoDB Local
+	name, err := c.ControlTableName(in.TableName)
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckTableName(name); err != nil {
-		return nil, err
-	}
-	in = &api.DescribeTableInput{TableName: name}
 	type res struct {
 		t           *Table
 		items, size int64
 	}
 	r, err := fdbx.Read(ctx, c.db, func(tr fdb.ReadTransaction) (res, error) {
-		t, err := c.Lookup(tr, *in.TableName)
+		t, err := c.Lookup(tr, name)
 		if err != nil || t == nil {
 			return res{}, err
 		}
@@ -115,7 +127,7 @@ func (c *Catalog) DescribeTable(ctx context.Context, in *api.DescribeTableInput)
 		return nil, err
 	}
 	if r.t == nil {
-		return nil, TableNotFound(*name)
+		return nil, TableNotFound(name)
 	}
 	return &api.DescribeTableOutput{Table: c.Describe(r.t, r.items, r.size)}, nil
 }
@@ -134,7 +146,9 @@ func (c *Catalog) ListTables(ctx context.Context, in *api.ListTablesInput) (*api
 	}
 	start := ""
 	if in.ExclusiveStartTableName != nil {
-		if err := CheckTableName(in.ExclusiveStartTableName); err != nil {
+		var cs protocol.Constraints
+		AddNameFaults(&cs, *in.ExclusiveStartTableName, "exclusiveStartTableName")
+		if err := cs.Err(); err != nil {
 			return nil, err
 		}
 		start = *in.ExclusiveStartTableName
@@ -165,10 +179,10 @@ func (c *Catalog) ListTables(ctx context.Context, in *api.ListTablesInput) (*api
 // descriptor. The response shows DELETING, as DynamoDB does (DynamoDB
 // Local shows ACTIVE).
 func (c *Catalog) DeleteTable(ctx context.Context, in *api.DeleteTableInput) (*api.DeleteTableOutput, error) {
-	if err := CheckTableName(in.TableName); err != nil {
+	name, err := c.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	name := *in.TableName
 	var mine *Table // set once an attempt has marked the table
 	marked, err := fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (*Table, error) {
 		cur, err := c.ReadForUpdate(tr, name)
@@ -257,13 +271,6 @@ func (c *Catalog) DropTx(tr fdb.Transaction, name, id string) error {
 	return nil
 }
 
-func ts(t time.Time) *api.Timestamp {
-	if t.IsZero() {
-		return api.NewTimestamp(time.Unix(0, 0))
-	}
-	return api.NewTimestamp(t)
-}
-
 // Describe renders a descriptor as a TableDescription, shaped like
 // DynamoDB Local's (plus TableId, which the real service returns).
 func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
@@ -278,13 +285,14 @@ func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
 		ItemCount:        api.Ptr(items),
 		TableSizeBytes:   api.Ptr(size),
 		ProvisionedThroughput: &api.ProvisionedThroughputDescription{
-			LastIncreaseDateTime:   ts(t.Billing.LastIncrease),
-			LastDecreaseDateTime:   ts(t.Billing.LastDecrease),
 			NumberOfDecreasesToday: api.Ptr(t.Billing.DecreasesToday),
 			ReadCapacityUnits:      api.Ptr(t.Billing.Read),
 			WriteCapacityUnits:     api.Ptr(t.Billing.Write),
 		},
 		DeletionProtectionEnabled: api.Ptr(t.DeletionProtection),
+	}
+	if !t.Billing.LastIncrease.IsZero() && t.Status != StatusDeleting {
+		d.ProvisionedThroughput.LastIncreaseDateTime = api.NewTimestamp(t.Billing.LastIncrease)
 	}
 	for _, a := range t.AttributeDefinitions {
 		d.AttributeDefinitions = append(d.AttributeDefinitions, api.AttributeDefinition{AttributeName: api.Ptr(a.Name), AttributeType: api.Ptr(api.ScalarAttributeType(a.Type))})
@@ -294,6 +302,15 @@ func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
 			BillingMode:                       api.Ptr(api.BillingMode(t.Billing.Mode)),
 			LastUpdateToPayPerRequestDateTime: api.NewTimestamp(t.Billing.LastUpdateToPayPerRequest),
 		}
+	}
+	if s := d.BillingModeSummary; s != nil {
+		d.TableThroughputModeSummary = &api.TableThroughputModeSummary{TableThroughputMode: s.BillingMode, LastUpdateToPayPerRequestDateTime: s.LastUpdateToPayPerRequestDateTime}
+	}
+	if t.Status != StatusCreating {
+		d.WarmThroughput = tableWarmAPI(t.WarmThroughput(), StatusActive)
+	}
+	if t.SSE != "" {
+		d.SSEDescription = &api.SSEDescription{Status: api.Ptr(api.SSEStatusEnabled), SSEType: api.Ptr(api.SSEType(t.SSE))}
 	}
 	if t.OnDemand != nil {
 		d.OnDemandThroughput = &api.OnDemandThroughput{MaxReadRequestUnits: api.Ptr(t.OnDemand.MaxRead), MaxWriteRequestUnits: api.Ptr(t.OnDemand.MaxWrite)}
@@ -322,8 +339,20 @@ func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
 			g.Backfilling = api.Ptr(ix.Backfilling)
 			g.IndexSizeBytes, g.ItemCount = nil, nil
 		}
-		if ix.Read != 0 || ix.Write != 0 {
-			g.ProvisionedThroughput = &api.ProvisionedThroughputDescription{ReadCapacityUnits: api.Ptr(ix.Read), WriteCapacityUnits: api.Ptr(ix.Write)}
+		g.ProvisionedThroughput = &api.ProvisionedThroughputDescription{NumberOfDecreasesToday: api.Ptr(int64(0)), ReadCapacityUnits: api.Ptr(int64(0)), WriteCapacityUnits: api.Ptr(int64(0))}
+		if t.Billing.Mode == BillingProvisioned { // on demand, ix keeps the units from before
+			*g.ProvisionedThroughput.ReadCapacityUnits, *g.ProvisionedThroughput.WriteCapacityUnits = ix.Read, ix.Write
+		}
+		switch {
+		case ix.Status == StatusDeleting:
+			g.KeySchema, g.Projection = nil, nil
+			d.GlobalSecondaryIndexes = append(d.GlobalSecondaryIndexes, g)
+			continue
+		case t.Status == StatusCreating:
+		case ix.Status == StatusActive:
+			g.WarmThroughput = indexWarmAPI(t.IndexWarmThroughput(ix), StatusActive)
+		case ix.Warm != nil:
+			g.WarmThroughput = indexWarmAPI(t.IndexWarmThroughput(ix), StatusUpdating)
 		}
 		if ix.OnDemand != nil {
 			g.OnDemandThroughput = &api.OnDemandThroughput{MaxReadRequestUnits: api.Ptr(ix.OnDemand.MaxRead), MaxWriteRequestUnits: api.Ptr(ix.OnDemand.MaxWrite)}
@@ -342,6 +371,15 @@ func (c *Catalog) Describe(t *Table, items, size int64) *api.TableDescription {
 	}
 	for _, h := range c.describeHooks {
 		h(t, d)
+	}
+	if t.Status == StatusActive && slices.ContainsFunc(t.GSIs, func(ix *Index) bool {
+		return ix.Status == StatusDeleting || ix.Status == StatusCreating && !ix.Backfilling
+	}) {
+		d.TableStatus = api.Ptr(api.TableStatusUpdating)
+	}
+	if t.Status == StatusDeleting { // what the service no longer tells
+		d.AttributeDefinitions, d.KeySchema, d.CreationDateTime, d.WarmThroughput = nil, nil, nil, nil
+		d.LocalSecondaryIndexes, d.GlobalSecondaryIndexes, d.VectorIndexes = nil, nil, nil
 	}
 	return d
 }

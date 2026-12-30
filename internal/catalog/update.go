@@ -2,13 +2,13 @@ package catalog
 
 import (
 	"context"
+	"slices"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/keys"
 	"github.com/qneyrat/dynafdb/internal/protocol"
-	"github.com/qneyrat/dynafdb/internal/types"
 )
 
 // IndexHooks lets the index package take over online index changes. Both
@@ -53,7 +53,15 @@ func (c *Catalog) UpdateTableID(ctx context.Context, in *api.UpdateTableInput, i
 }
 
 func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id string, check func(t *Table) error) (*api.UpdateTableOutput, error) {
-	if err := CheckTableName(in.TableName); err != nil {
+	name, err := c.ControlTableName(in.TableName)
+	if err != nil {
+		return nil, err
+	}
+	if name != *in.TableName {
+		byName := *in
+		byName.TableName, in = &name, &byName
+	}
+	if err := checkUpdate(in); err != nil {
 		return nil, err
 	}
 	if c.updateHook != nil { // globaltables.go
@@ -61,34 +69,26 @@ func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id 
 			return out, err
 		}
 	}
-	if in.BillingMode != nil {
-		if _, err := parseBillingMode(in.BillingMode); err != nil {
-			return nil, err
-		}
-	}
-	t0, err := c.lookup(ctx, *in.TableName)
+	t0, err := c.lookup(ctx, name)
 	if err != nil {
 		return nil, err
 	}
 	if t0 == nil || t0.Status == StatusDeleting || (id != "" && t0.ID != id) {
-		return nil, TableNotFound(*in.TableName)
+		return nil, TableNotFound(name)
 	}
 	if check != nil {
 		if err := check(t0); err != nil {
 			return nil, err
 		}
 	}
-	type res struct {
-		T           *Table
-		Items, Size int64
-	}
+	type res struct{ Answer *api.TableDescription }
 	r, err := RunMarked(ctx, c, t0, func(tr fdb.Transaction) (res, error) {
-		cur, err := c.ReadForUpdate(tr, *in.TableName)
+		cur, err := c.ReadForUpdate(tr, name)
 		if err != nil {
 			return res{}, err
 		}
 		if cur == nil || cur.Status == StatusDeleting || cur.ID != t0.ID {
-			return res{}, TableNotFound(*in.TableName)
+			return res{}, TableNotFound(name)
 		}
 		if check != nil {
 			if err := check(cur); err != nil {
@@ -109,68 +109,69 @@ func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id 
 		if err := c.Save(tr, t); err != nil {
 			return res{}, err
 		}
-		return res{t, items, size}, nil
+		return res{c.updateAnswer(in, cur, t, items, size)}, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &api.UpdateTableOutput{TableDescription: c.Describe(r.T, r.Items, r.Size)}, nil
+	return &api.UpdateTableOutput{TableDescription: r.Answer}, nil
 }
 
+// applyUpdate changes t as a checked request (checkUpdate) asks.
 func (c *Catalog) applyUpdate(tr fdb.Transaction, t *Table, in *api.UpdateTableInput) error {
-	changed := false
+	if len(in.VectorIndexUpdates) > 0 {
+		return validation(MsgNoVectorIndex)
+	}
+	if err := CheckKMSKey(in.SSESpecification); err != nil {
+		return err
+	}
 	now := c.cfg.Now()
+	mode := billingMode(in.BillingMode, in.TableThroughputMode)
+	if in.ProvisionedThroughput != nil {
+		for _, u := range in.GlobalSecondaryIndexUpdates {
+			if u.Create != nil || u.Delete != nil {
+				return invalid(msgIndexAndUnits)
+			}
+		}
+	}
 	// A capacity change beside a stream change (checked once the stream
 	// change itself is valid).
-	capacityChange := in.ProvisionedThroughput != nil || in.BillingMode != nil && string(*in.BillingMode) != t.Billing.Mode
-
-	// Capacity.
-	mode := t.Billing.Mode
-	if in.BillingMode != nil {
-		mode = string(*in.BillingMode)
+	capacityChange, err := t.updateBilling(mode, in.ProvisionedThroughput, now)
+	if err != nil {
+		return err
 	}
-	switch {
-	case mode == BillingPayPerRequest && (in.BillingMode != nil || in.ProvisionedThroughput != nil):
-		// DynamoDB Local ignores ProvisionedThroughput here.
-		if t.Billing.Mode != BillingPayPerRequest {
-			t.Billing.LastUpdateToPayPerRequest = now
-		}
-		t.Billing.Mode, t.Billing.Read, t.Billing.Write = BillingPayPerRequest, 0, 0
+	changed := mode != "" || in.ProvisionedThroughput != nil
+	if in.OnDemandThroughput != nil {
+		t.OnDemand = onDemand(in.OnDemandThroughput)
 		changed = true
-	case mode == BillingProvisioned && (in.BillingMode != nil || in.ProvisionedThroughput != nil):
-		if in.ProvisionedThroughput == nil {
-			if t.Billing.Mode != BillingProvisioned {
-				return validation(MsgNoProvisioned)
-			}
-			break
-		}
-		r, w, err := checkThroughput(in.ProvisionedThroughput)
+	}
+	if in.WarmThroughput != nil {
+		w, err := updateWarm(in.WarmThroughput, "table", t.WarmThroughput())
 		if err != nil {
 			return err
 		}
-		if t.Billing.Mode == BillingProvisioned && r == t.Billing.Read && w == t.Billing.Write {
-			return validation(MsgThroughputUnchanged)
+		if w != nil {
+			t.Warm = w
 		}
-		t.Billing.Mode, t.Billing.Read, t.Billing.Write = BillingProvisioned, r, w
 		changed = true
 	}
-	if in.OnDemandThroughput != nil {
-		t.OnDemand = onDemand(in.OnDemandThroughput)
+	if in.SSESpecification != nil {
+		t.SSE = sseType(in.SSESpecification)
 		changed = true
 	}
 
 	// Streams.
 	if in.StreamSpecification != nil {
 		prevStream := t.Stream
-		s, err := parseStreamSpec(in.StreamSpecification)
-		if err != nil {
-			return err
+		s := Stream{Enabled: *in.StreamSpecification.StreamEnabled}
+		if s.Enabled {
+			s.ViewType = string(*in.StreamSpecification.StreamViewType)
 		}
 		switch {
 		case s.Enabled && t.Stream.Enabled:
-			return validation(MsgStreamAlreadyEnabled)
+			return validation(MsgStreamAlreadyEnabled + ": TableName: " + t.Name)
 		case !s.Enabled && !t.Stream.Enabled:
-			return validation(MsgStreamNotEnabled)
+			return validation(MsgStreamNotEnabled + ": TableName: " + t.Name)
 		case capacityChange:
 			return validation(MsgStreamAndCapacity)
 		case s.Enabled:
@@ -189,27 +190,14 @@ func (c *Catalog) applyUpdate(tr fdb.Transaction, t *Table, in *api.UpdateTableI
 		changed = true
 	}
 	if in.TableClass != nil {
-		switch cl := string(*in.TableClass); cl {
-		case "STANDARD", "STANDARD_INFREQUENT_ACCESS":
-			t.TableClass = cl
-			changed = true
-		default:
-			return enumErr(cl, "tableClass", "STANDARD, STANDARD_INFREQUENT_ACCESS")
+		if err := t.updateClass(string(*in.TableClass), now); err != nil {
+			return err
 		}
+		changed = true
 	}
-
 	if len(in.GlobalSecondaryIndexUpdates) > 0 {
 		if err := c.applyGSIUpdates(tr, t, in); err != nil {
 			return err
-		}
-		if in.StreamSpecification != nil {
-			for _, u := range in.GlobalSecondaryIndexUpdates {
-				if u.Create != nil || u.Delete != nil {
-					// After the index checks: the whole update is refused
-					// (the transaction is not committed).
-					return validation(MsgStreamAndIndex)
-				}
-			}
 		}
 		changed = true
 	}
@@ -226,18 +214,13 @@ func (c *Catalog) applyGSIUpdates(tr fdb.Transaction, t *Table, in *api.UpdateTa
 		var name string
 		switch {
 		case u.Create != nil:
-			name = str(u.Create.IndexName)
+			name = *u.Create.IndexName
 			online++
 		case u.Delete != nil:
-			name = str(u.Delete.IndexName)
+			name = *u.Delete.IndexName
 			online++
-		case u.Update != nil:
-			name = str(u.Update.IndexName)
 		default:
-			return validation(MsgGSIUpdateNull)
-		}
-		if seen[name] {
-			return validation(MsgGSIOneUpdatePerIndex)
+			name = *u.Update.IndexName
 		}
 		seen[name] = true
 	}
@@ -266,80 +249,81 @@ func (c *Catalog) applyGSIUpdates(tr fdb.Transaction, t *Table, in *api.UpdateTa
 			if ix == nil || !ix.Global {
 				return validation(MsgGSIInvalidName)
 			}
-			if u.Update.ProvisionedThroughput != nil {
-				r, w, err := checkThroughput(u.Update.ProvisionedThroughput)
-				if err != nil {
-					return err
-				}
-				ix.Read, ix.Write = r, w
+			if onDemand := t.Billing.Mode == BillingPayPerRequest; onDemand && (u.Update.ProvisionedThroughput != nil ||
+				u.Update.OnDemandThroughput == nil && u.Update.WarmThroughput == nil) {
+				return invalid("The only Updates for index: " + ix.Name + " when TableThroughputMode is PAY_PER_REQUEST can be to OnDemandThroughput, WarmThroughput")
 			}
-			if u.Update.OnDemandThroughput != nil {
-				ix.OnDemand = onDemand(u.Update.OnDemandThroughput)
+			if u.Update.ProvisionedThroughput != nil {
+				w := t.IndexWarmThroughput(ix)
+				ix.Warm = &w
+			}
+			ix.setUnits(u.Update.ProvisionedThroughput, u.Update.OnDemandThroughput)
+			w, err := updateWarm(u.Update.WarmThroughput, "index "+ix.Name, t.IndexWarmThroughput(ix))
+			if err != nil {
+				return err
+			}
+			if w != nil {
+				ix.Warm = w
 			}
 		case u.Delete != nil:
 			name := str(u.Delete.IndexName)
 			ix := t.Index(name)
 			if ix == nil || !ix.Global {
-				return protocol.NewResourceNotFoundException("Requested resource not found: Index: " + name + " not found")
+				return protocol.NewResourceNotFoundException("Requested resource not found: Index " + name + " for table " + t.Name)
 			}
 			sb, se := gsiRange(t.Prefix, ix.Num)
 			tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(sb), End: fdb.Key(se)})
-			out := t.GSIs[:0]
-			for _, g := range t.GSIs {
-				if g != ix {
-					out = append(out, g)
-				}
-			}
-			t.GSIs = out
+			place := slices.Index(t.GSIs, ix)
+			t.GSIs = slices.Delete(slices.Clone(t.GSIs), place, place+1)
+			left := len(t.GSIs)
 			pruneAttributeDefinitions(t)
 			if c.indexHooks.OnDelete != nil {
 				if err := c.indexHooks.OnDelete(tr, t, ix); err != nil {
 					return err
 				}
 			}
+			if len(t.GSIs) > left { // kept as DELETING: in its place
+				deleted := t.GSIs[left]
+				t.GSIs = slices.Insert(t.GSIs[:left:left], place, deleted)
+			}
 		case u.Create != nil:
-			if len(in.AttributeDefinitions) == 0 {
-				return validation(MsgNoAttributes)
-			}
-			defs, kinds, err := parseAttributeDefinitions(in.AttributeDefinitions)
-			if err != nil {
-				return err
-			}
-			for _, a := range t.AttributeDefinitions {
-				if k, ok := kinds[a.Name]; ok && k.String() != a.Type {
-					return validation(MsgAttrRedefined)
-				}
-				kinds[a.Name] = types.KindFromString(a.Type)
-			}
-			ix, err := parseGSI(u.Create.IndexName, u.Create.KeySchema, u.Create.Projection, kinds)
-			if err != nil {
-				return err
-			}
-			if t.Index(ix.Name) != nil {
+			name := *u.Create.IndexName
+			if t.Index(name) != nil {
 				return validation(MsgIndexExists)
 			}
+			ix, err := createdGSI(u.Create, in.AttributeDefinitions)
+			if err != nil {
+				return err
+			}
+			if err := t.checkRedefined(ix); err != nil {
+				return err
+			}
 			if len(t.GSIs) >= MaxGSI {
-				return validation(MsgTooManyGSI)
+				return protocol.NewLimitExceededException(msgGSILimit)
 			}
-			if t.Billing.Mode == BillingProvisioned {
-				if u.Create.ProvisionedThroughput == nil {
-					return validation(MsgNoProvisionedGSI)
-				}
-				if ix.Read, ix.Write, err = checkThroughput(u.Create.ProvisionedThroughput); err != nil {
-					return err
-				}
+			switch provisioned := t.Billing.Mode == BillingProvisioned; {
+			case provisioned && u.Create.ProvisionedThroughput == nil:
+				return invalid("ProvisionedThroughput is not specified for index: " + name)
+			case !provisioned && u.Create.ProvisionedThroughput != nil:
+				return invalid("ProvisionedThroughput should not be specified for index: " + name + " when BillingMode is PAY_PER_REQUEST")
 			}
-			ix.OnDemand = onDemand(u.Create.OnDemandThroughput)
+			ix.setUnits(u.Create.ProvisionedThroughput, u.Create.OnDemandThroughput)
+			if ix.Warm, err = createWarm(u.Create.WarmThroughput, "index "+name, t.Billing.Mode, ix.Read, ix.Write); err != nil {
+				return err
+			}
 			ix.Status = StatusCreating
 			ix.Num = t.NextIndexNum
 			ix.CreatedAt = c.cfg.Now()
 			t.NextIndexNum++
-			for _, d := range defs {
-				if t.AttributeType(d.Name) == "" {
-					t.AttributeDefinitions = append(t.AttributeDefinitions, d)
+			for _, d := range in.AttributeDefinitions {
+				if t.AttributeType(*d.AttributeName) == "" {
+					t.AttributeDefinitions = append(t.AttributeDefinitions, AttributeDefinition{Name: *d.AttributeName, Type: string(*d.AttributeType)})
 				}
 			}
 			t.GSIs = append(t.GSIs, ix)
+			if err := projectedBudget(t); err != nil {
+				return err
+			}
 			pruneAttributeDefinitions(t)
 			if c.indexHooks.OnCreate != nil {
 				if err := c.indexHooks.OnCreate(tr, t, ix); err != nil {

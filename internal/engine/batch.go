@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -64,7 +64,7 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchGetEmpty)
 	}
-	items, err := resolveBatchNames(in.RequestItems)
+	items, err := resolveBatchNames(in.RequestItems, e.Catalog.Config().Account, false)
 	if err != nil {
 		return nil, err
 	}
@@ -91,9 +91,6 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 	}
 	for _, name := range names {
 		ka := in.RequestItems[name]
-		if err := catalog.CheckTableName(&name); err != nil {
-			return nil, err
-		}
 		if len(ka.Keys) == 0 {
 			return nil, validation(fmt.Sprintf(msgBatchGetNoKeys, name))
 		}
@@ -286,7 +283,7 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchWriteEmpty)
 	}
-	items, err := resolveBatchNames(in.RequestItems)
+	items, err := resolveBatchNames(in.RequestItems, e.Catalog.Config().Account, true)
 	if err != nil {
 		return nil, err
 	}
@@ -301,9 +298,6 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	names := sortedNames(in.RequestItems)
 	tables := make(map[string]*catalog.Table, len(names))
 	for _, name := range names {
-		if err := catalog.CheckTableName(&name); err != nil {
-			return nil, err
-		}
 		if len(in.RequestItems[name]) == 0 {
 			return nil, validation(fmt.Sprintf(msgBatchWriteNoList, name))
 		}
@@ -615,32 +609,76 @@ func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, t
 	return res, nil
 }
 
-// resolveBatchNames accepts table ARNs as RequestItems keys
-// (catalog.ResolveTableName): the request then goes on, and is answered,
-// under the bare table names, as DynamoDB Local does ("Responses" keyed by
-// the name). When an ARN and the bare name of one table are both given,
-// the keys are kept as sent (the ARN then fails the name check).
-func resolveBatchNames[V any](m map[string]V) (map[string]V, error) {
-	arn := false
-	for k := range m {
-		if strings.HasPrefix(k, "arn:") {
-			arn = true
-			break
+// MsgBatchAccounts refuses a BatchWriteItem over the tables of two accounts.
+const MsgBatchAccounts = "Invalid request! All tables in the request must be from a single account."
+
+// checkBatchNames checks the keys of RequestItems, table names or table
+// ARNs. The service prints its own dump of the whole map as the value; ours
+// names the key at fault. A write to a table ARN of another account is
+// refused as such, a read is not.
+func checkBatchNames(names []string, account string, write bool) error {
+	for _, k := range names {
+		var c protocol.Constraints
+		if n := utf8.RuneCountInString(k); n >= 1 && n <= 1024 {
+			continue
+		}
+		if write {
+			c.Value("{"+k+"=...}", "requestItems", "Map keys must satisfy constraint: ["+protocol.MaxLength(1024)+", "+protocol.MinLength(1)+"]")
+		} else {
+			catalog.AddNameBounds(&c, k, "RequestItems."+k)
+		}
+		if err := c.Err(); err != nil {
+			return err
 		}
 	}
-	if !arn {
-		return m, nil
+	if write {
+		accounts := map[string]bool{}
+		for _, k := range names {
+			if a, ok := catalog.ARNAccount(k); ok {
+				accounts[a] = true
+			} else {
+				accounts[account] = true
+			}
+		}
+		if len(accounts) > 1 {
+			return validation(MsgBatchAccounts)
+		}
+	}
+	for _, k := range names {
+		if write && catalog.ForeignTableARN(k, account) {
+			return protocol.NewAccessDeniedException(catalog.MsgAccessDenied)
+		}
+		if m := catalog.BatchKeyFault(k); m != "" {
+			var c protocol.Constraints
+			c.Value("{"+k+"=...}", "requestItems", m)
+			return c.Err()
+		}
+	}
+	return nil
+}
+
+// resolveBatchNames checks the keys of RequestItems and replaces table ARNs
+// by table names: the request goes on, and is answered, under the names, as
+// DynamoDB Local does ("Responses" keyed by the name). A table given twice,
+// by its name and by its ARN, is refused (the service's answer is not
+// known).
+func resolveBatchNames[V any](m map[string]V, account string, write bool) (map[string]V, error) {
+	names := sortedNames(m)
+	if err := checkBatchNames(names, account, write); err != nil {
+		return nil, err
 	}
 	out := make(map[string]V, len(m))
-	for k, v := range m {
+	for _, k := range names {
 		name, err := catalog.ResolveTableName(&k)
 		if err != nil {
 			return nil, err
 		}
 		if _, dup := out[*name]; dup {
-			return m, nil
+			var c protocol.Constraints
+			c.Value("{"+k+"=...}", "requestItems", "Map keys must satisfy constraint: ["+catalog.MsgInvalidARN+"]")
+			return nil, c.Err()
 		}
-		out[*name] = v
+		out[*name] = m[k]
 	}
 	return out, nil
 }

@@ -164,9 +164,10 @@ Les tests FDB tournent dans le conteneur (`scripts/dgo test -race ./internal/eng
 - Réponses trouvées par `test/conformance` et vérifiées sur Local, rejouées par `internal/server/conf_misc_test.go` (`scripts/dgo test -run TestConfMisc ./internal/server/`).
 - TransactWriteItems (`internal/txn/doc.go`) : contrôles membre par membre (action, expressions et leurs valeurs, valeurs de l'Item ou de la Key, 400 Ko d'un Put ; `txn.MemberFaults`) puis TableName de tous ; clé trop grande = raison `ValidationError` comme le mauvais type ; nom d'attribut de plus de 65 535 octets dans `ExpressionAttributeNames` refusé partout (`expr.MaxAttributeName`) ; `ConsumedCapacity` des transactions trié par date de création des tables.
 - Tailles d'expressions des écritures (`engine/exprsize.go`) : `ExpressionAttributeValues` ≤ 2 Mio, chaque expression ≤ 1 Mio placeholders résolus, aussi dans les transactions.
-- ARN de table accepté comme `TableName` (`catalog.ResolveTableName`, règles de Local) : opérations d'item, Query, Scan, batchs, DescribeTable ; pas les transactions (Local : table absente).
-- UpdateTable : changement de stream + capacité refusé (message de Local), + création ou suppression de GSI refusé (vrai service, non vérifié ; Local accepte).
+- ARN de table accepté comme `TableName` (`internal/catalog/tablearn.go`, règles et messages du vrai service) : opérations d'item, Query, Scan, batchs, transactions, et tout le plan de contrôle sauf CreateTable. La région et le compte de l'ARN ne sont pas comparés pour les opérations d'item.
+- UpdateTable : changement de stream + capacité refusé, + création ou suppression de GSI refusé (vrai service, non vérifié ; Local accepte).
 - Streams : SequenceNumber avec `+`, zéros et chiffres Unicode ; itérateur avec `|` en fin et version `001` ; StreamArn mal formé de 37 à 1024 caractères = « Invalid StreamArn » (vrai service ; Local : ResourceNotFound).
+- CreateTable et UpdateTable : ordre des contrôles, statuts, membres refusés ou ignorés dans `internal/catalog/doc.go` ; tableau des membres sans effet dans [06-reste-a-faire.md](06-reste-a-faire.md).
 - Corps d'erreur : `__type`, membres en plus, puis le message (vrai service, ExtendDB) ; `SSESpecification.Enabled` lu aussi depuis une chaîne (`protocol.RegisterStringBool`).
 - Les comptes de conformité dépendent de `-auth signed` pour les lignes non signées de `test_syntax_fault_message`.
 

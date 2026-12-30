@@ -731,7 +731,7 @@ func filterKeyAttr(member string, filter expr.Condition, keyNames []string) erro
 
 // readTable is requestTable for Query and Scan.
 func (e *Engine) readTable(ctx context.Context, name *string, m *readMembers) (*catalog.Table, *readRequest, error) {
-	n, err := requestTableName(name)
+	n, err := m.requestTable(name, false)
 	if err != nil {
 		return nil, nil, err
 	}

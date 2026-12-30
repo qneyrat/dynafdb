@@ -17,13 +17,13 @@ import (
 // Messages of UpdateTimeToLive and DescribeTimeToLive, word for word from
 // DynamoDB Local (testdata/oracle_ttl.json) unless marked otherwise.
 const (
-	MsgTableNameNull     = "Value null at 'tableName' failed to satisfy constraint: Member must not be null"
-	MsgSpecNull          = "TimeToLiveSpecification cannot be null"
-	MsgAttributeNull     = "AttributeName cannot be null when time to live is being enabled"
-	MsgAlreadyEnabled    = "TimeToLive is already enabled"
-	MsgAlreadyDisabled   = "TimeToLive is already disabled"
-	MsgDifferentAttr     = "TimeToLive is active on a different AttributeName"
-	MsgAttributeNameSize = catalog.MsgKeyNameLength
+	MsgSpecNull        = "TimeToLiveSpecification cannot be null"
+	MsgAttributeNull   = "AttributeName cannot be null when time to live is being enabled"
+	MsgAlreadyEnabled  = "TimeToLive is already enabled"
+	MsgAlreadyDisabled = "TimeToLive is already disabled"
+	// MsgDifferentAttr is followed by the attribute in use, as by the
+	// service (DynamoDB Local leaves it out).
+	MsgDifferentAttr = "TimeToLive is active on a different AttributeName: current AttributeName is "
 	// MsgInProgress answers a change while the previous one is still in
 	// progress (ENABLING). DynamoDB Local never shows ENABLING; this is the
 	// real service's message for changes too close together (not verified).
@@ -31,15 +31,6 @@ const (
 )
 
 func validation(msg string) error { return protocol.NewValidationException(msg) }
-
-// checkTableName is the TableName check of both operations: a missing name
-// has its own message, unlike the other control operations.
-func checkTableName(name *string) error {
-	if name == nil {
-		return validation(MsgTableNameNull)
-	}
-	return catalog.CheckTableName(name)
-}
 
 // table is Catalog.Get with the control plane's wording for a missing table.
 func (s *Service) table(ctx context.Context, name string) (*catalog.Table, error) {
@@ -52,10 +43,11 @@ func (s *Service) table(ctx context.Context, name string) (*catalog.Table, error
 
 // DescribeTimeToLive implements the operation.
 func (s *Service) DescribeTimeToLive(ctx context.Context, in *api.DescribeTimeToLiveInput) (*api.DescribeTimeToLiveOutput, error) {
-	if err := checkTableName(in.TableName); err != nil {
+	name, err := s.Catalog.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	t, err := s.table(ctx, *in.TableName)
+	t, err := s.table(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +65,20 @@ func Describe(t *catalog.Table) *api.TimeToLiveDescription {
 	return d
 }
 
+// attributeNameFault refuses a name out of 1 to 255 bytes (counted as
+// DynamoDB Local does; not measured on the service).
+func attributeNameFault(name string) error {
+	var c protocol.Constraints
+	const member = "timeToLiveSpecification.attributeName"
+	switch n := len(name); {
+	case n < 1:
+		c.Value(name, member, protocol.MinLength(1))
+	case n > 255:
+		c.Value(name, member, protocol.MaxLength(255))
+	}
+	return c.Err()
+}
+
 // validate checks a TimeToLiveSpecification against the table, in
 // DynamoDB Local's order (the table exists already).
 func validate(t *catalog.Table, spec *api.TimeToLiveSpecification) error {
@@ -85,12 +91,12 @@ func validate(t *catalog.Table, spec *api.TimeToLiveSpecification) error {
 	name := *spec.AttributeName
 	cur := t.TTL
 	if *spec.Enabled {
-		if len(name) < 1 || len(name) > 255 {
-			return validation(MsgAttributeNameSize)
+		if err := attributeNameFault(name); err != nil {
+			return err
 		}
 		if cur.Enabled {
 			if cur.AttributeName != name {
-				return validation(MsgDifferentAttr)
+				return validation(MsgDifferentAttr + cur.AttributeName)
 			}
 			return validation(MsgAlreadyEnabled)
 		}
@@ -100,7 +106,7 @@ func validate(t *catalog.Table, spec *api.TimeToLiveSpecification) error {
 		return validation(MsgAlreadyDisabled)
 	}
 	if cur.AttributeName != name {
-		return validation(MsgDifferentAttr)
+		return validation(MsgDifferentAttr + cur.AttributeName)
 	}
 	if StateOf(t).Status != string(api.TimeToLiveStatusEnabled) {
 		return validation(MsgInProgress)
@@ -117,10 +123,10 @@ func validate(t *catalog.Table, spec *api.TimeToLiveSpecification) error {
 // The change carries an idempotency marker (D11): a commit_unknown_result
 // replay returns the first answer instead of "already enabled".
 func (s *Service) UpdateTimeToLive(ctx context.Context, in *api.UpdateTimeToLiveInput) (*api.UpdateTimeToLiveOutput, error) {
-	if err := checkTableName(in.TableName); err != nil {
+	name, err := s.Catalog.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	name := *in.TableName
 	t0, err := s.table(ctx, name)
 	if err != nil {
 		return nil, err

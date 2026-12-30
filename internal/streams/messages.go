@@ -9,8 +9,11 @@ import (
 // Messages of DynamoDB Local (testdata/oracle.json), word for word, except
 // where noted.
 const (
-	MsgInvalidStreamArn       = "Invalid StreamArn"
-	MsgNoShardID              = "No ShardId specified."
+	MsgInvalidStreamArn = "Invalid StreamArn"
+	MsgNoShardID        = "No ShardId specified."
+	// MsgListStreamsTableName refuses a TableName, whatever is wrong with it
+	// (Amazon DynamoDB, ExtendDB suite: tests/python/test_nul_arn_shapes.py).
+	MsgListStreamsTableName   = "TableName must be at least 3 characters long and at most 255 characters long"
 	MsgStreamArnMissing       = "One or more parameter values were invalid: streamArn cannot be empty or null."
 	MsgSeqNotAllowed          = "One or more parameter values were invalid: SequenceNumber should not be passed for this iterator type"
 	MsgSeqMissing             = "One or more parameter values were invalid: Invalid SequenceNumber"

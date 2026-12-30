@@ -13,43 +13,103 @@ import (
 )
 
 // Tagging follows the real service (DynamoDB Local does not implement it:
-// "Tagging is not currently supported in DynamoDB Local."). The messages
-// below are therefore not verified against an oracle.
+// "Tagging is not currently supported in DynamoDB Local."), as the ExtendDB
+// suite measured it (tests/test_tag_validation.py, test_tag_check_order.py).
+// Streams cannot be tagged here: a stream ARN goes through the service's
+// checks and is then refused as a table ARN that is not one.
 
-// tableFromARN returns the table name of a table ARN of this deployment.
-func (c *Catalog) tableFromARN(arn *string) (string, error) {
-	if arn == nil || *arn == "" {
-		return "", validation("1 validation error detected: Value null at 'resourceArn' failed to satisfy constraint: Member must not be null")
+// tagARN is the ResourceArn of a tagging request.
+type tagARN struct {
+	arn string
+	tableARN
+	stream bool
+}
+
+func badTableARN(arn string) error {
+	return validation("Invalid TableArn: Invalid ResourceArn provided as input " + arn)
+}
+
+// tagResource runs the checks of ResourceArn that come before those of the
+// tags: the kind of resource, the account, then the rest of a stream ARN.
+// table runs the others.
+func (c *Catalog) tagResource(arn *string) (*tagARN, error) {
+	if arn == nil {
+		var cs protocol.Constraints
+		cs.Null("resourceArn")
+		return nil, cs.Err()
 	}
-	prefix := "arn:aws:dynamodb:" + c.cfg.Region + ":" + c.cfg.Account + ":table/"
-	name, ok := strings.CutPrefix(*arn, prefix)
-	if !ok || !ValidTableName(name) {
-		return "", validation("Invalid TableArn: Invalid ResourceArn provided as input " + *arn)
+	if !isARN(*arn) {
+		return nil, protocol.NewAccessDeniedException(MsgAccessDenied)
 	}
-	return name, nil
+	switch {
+	case strings.Contains(*arn, "/index/"):
+		return nil, invalid("Invalid resource arn provided, only table or stream is accepted. Provided resource arn: " + *arn)
+	case strings.Contains(*arn, "/export/"), strings.Contains(*arn, "/import/"), strings.Contains(*arn, "/backup/"):
+		return nil, invalid("Provided Arn is not a DynamoDB resource arn: " + *arn)
+	}
+	r := &tagARN{arn: *arn, tableARN: parseTableARN(*arn)}
+	if r.account != c.cfg.Account {
+		return nil, protocol.NewAccessDeniedException(MsgAccessDenied)
+	}
+	if name, _, ok := strings.Cut(r.name, "/stream/"); ok {
+		r.name, r.stream, r.shaped = name, true, true
+		if !r.ours(c) {
+			return nil, validation(MsgInvalidStreamARN)
+		}
+	}
+	return r, nil
+}
+
+// MsgInvalidStreamARN refuses a stream ARN of another deployment, or that is
+// none.
+const MsgInvalidStreamARN = "Invalid StreamArn"
+
+// ours reports whether the ARN is one of a table of this deployment.
+func (a *tagARN) ours(c *Catalog) bool {
+	return a.shaped && a.partition == "aws" && a.vendor == "dynamodb" && a.region == c.cfg.Region && a.kind == "table" && ValidTableName(a.name)
+}
+
+// table returns the name of the table to tag.
+func (a *tagARN) table(c *Catalog) (string, error) {
+	if a.stream || !a.ours(c) {
+		return "", badTableARN(a.arn)
+	}
+	return a.name, nil
 }
 
 func arnNotFound(arn string) error {
-	return protocol.NewResourceNotFoundException("Requested resource not found: ResourcArn: " + arn + " not found")
+	return protocol.NewResourceNotFoundException("Requested resource not found: ResourceArn: " + arn + " not found")
 }
 
 // TagResource adds or replaces tags of a table.
 func (c *Catalog) TagResource(ctx context.Context, in *api.TagResourceInput) (*api.TagResourceOutput, error) {
-	name, err := c.tableFromARN(in.ResourceArn)
+	r, err := c.tagResource(in.ResourceArn)
 	if err != nil {
 		return nil, err
 	}
-	tags, err := parseTags(in.Tags)
+	if in.Tags == nil {
+		var cs protocol.Constraints
+		cs.Null("tags")
+		return nil, cs.Err()
+	}
+	if err := checkTags(in.Tags); err != nil {
+		return nil, err
+	}
+	if len(in.Tags) == 0 {
+		return nil, invalid("Tags must not be empty") // wording not verified
+	}
+	name, err := r.table(c)
 	if err != nil {
 		return nil, err
 	}
-	if len(tags) == 0 {
-		return nil, validation("1 validation error detected: Value null at 'tags' failed to satisfy constraint: Member must not be null")
-	}
-	t0, err := c.tagTarget(ctx, name, *in.ResourceArn)
+	t0, err := c.tagTarget(ctx, name, r.arn)
 	if err != nil {
 		return nil, err
 	}
+	if err := checkReservedTags(in.Tags); err != nil {
+		return nil, err
+	}
+	tags := tagsOf(in.Tags)
 	_, err = RunMarked(ctx, c, t0, func(tr fdb.Transaction) (struct{}, error) {
 		return struct{}{}, c.mutateTags(tr, t0, *in.ResourceArn, func(t *Table) error {
 			for _, nt := range tags {
@@ -64,7 +124,7 @@ func (c *Catalog) TagResource(ctx context.Context, in *api.TagResourceInput) (*a
 				}
 			}
 			if len(t.Tags) > MaxTags {
-				return protocol.NewLimitExceededException("The number of tags exceeds the limit of 50 for the resource")
+				return validation(MsgTooManyTags)
 			}
 			return nil
 		})
@@ -77,16 +137,25 @@ func (c *Catalog) TagResource(ctx context.Context, in *api.TagResourceInput) (*a
 
 // UntagResource removes tags of a table (absent keys are ignored).
 func (c *Catalog) UntagResource(ctx context.Context, in *api.UntagResourceInput) (*api.UntagResourceOutput, error) {
-	name, err := c.tableFromARN(in.ResourceArn)
+	r, err := c.tagResource(in.ResourceArn)
 	if err != nil {
 		return nil, err
 	}
 	if in.TagKeys == nil {
-		return nil, validation("1 validation error detected: Value null at 'tagKeys' failed to satisfy constraint: Member must not be null")
+		var cs protocol.Constraints
+		cs.Null("tagKeys")
+		return nil, cs.Err()
 	}
 	drop := map[string]bool{}
 	for _, k := range in.TagKeys {
+		if err := checkTagKey(k); err != nil {
+			return nil, err
+		}
 		drop[k] = true
+	}
+	name, err := r.table(c)
+	if err != nil {
+		return nil, err
 	}
 	t0, err := c.tagTarget(ctx, name, *in.ResourceArn)
 	if err != nil {
@@ -140,7 +209,11 @@ func (c *Catalog) mutateTags(tr fdb.Transaction, t0 *Table, arn string, fn func(
 
 // ListTagsOfResource lists the tags of a table, sorted by key, in one page.
 func (c *Catalog) ListTagsOfResource(ctx context.Context, in *api.ListTagsOfResourceInput) (*api.ListTagsOfResourceOutput, error) {
-	name, err := c.tableFromARN(in.ResourceArn)
+	r, err := c.tagResource(in.ResourceArn)
+	if err != nil {
+		return nil, err
+	}
+	name, err := r.table(c)
 	if err != nil {
 		return nil, err
 	}

@@ -1,11 +1,10 @@
 package catalog
 
 import (
-	"strings"
+	"fmt"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/protocol"
-	"github.com/qneyrat/dynafdb/internal/types"
 )
 
 // Limits of the control plane.
@@ -41,47 +40,77 @@ func tableNameChar(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.'
 }
 
-// CheckTableName validates a TableName member (nil means absent).
-func CheckTableName(name *string) error {
-	if name == nil || !ValidTableName(*name) {
-		return validation(MsgInvalidName)
+func tableNameChars(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if !tableNameChar(s[i]) {
+			return false
+		}
 	}
-	return nil
+	return s != ""
 }
 
 // MsgTableNameRequired is the service's text for a TableName left out.
 const MsgTableNameRequired = "The parameter 'TableName' is required but was not present in the request"
 
-// tableNamePattern is the pattern the service prints for a table name.
-const tableNamePattern = "[a-zA-Z0-9_.-]+"
+// NamePattern is the pattern the service prints for a table or index name.
+const NamePattern = "[a-zA-Z0-9_.-]+"
 
-// CheckRequestTableName validates the TableName of a data plane operation
-// (once resolved, ResolveTableName) with the service's member constraints:
-// the length and the characters are reported together.
+// AddNameFaults adds to c the faults of a table or index name at member: its
+// length (UTF-16 units), then its characters.
+func AddNameFaults(c *protocol.Constraints, name, member string) {
+	addNameFaults(c, name, utf16Len(name), member)
+}
+
+func addNameFaults(c *protocol.Constraints, name string, n int, member string) {
+	switch {
+	case n < 3:
+		c.Value(name, member, protocol.MinLength(3))
+	case n > 255:
+		c.Value(name, member, protocol.MaxLength(255))
+	}
+	if !tableNameChars(name) {
+		c.Value(name, member, protocol.Pattern(NamePattern))
+	}
+}
+
+// CheckTableName validates a plain table name of the control plane (nil
+// means absent). Catalog.ControlTableName also takes an ARN.
+func CheckTableName(name *string) error {
+	if name == nil {
+		return validation(MsgTableNameRequired)
+	}
+	var c protocol.Constraints
+	AddNameFaults(&c, *name, "tableName")
+	return c.Err()
+}
+
+// CheckRequestTableName validates the TableName of an item operation, a name
+// or an ARN, with the service's member constraints. A plain name out of 1 to
+// 1024 characters has a fault of its own.
 func CheckRequestTableName(name *string) error {
 	if name == nil {
 		return validation(MsgTableNameRequired)
 	}
 	var c protocol.Constraints
-	switch n := len(*name); {
-	case n == 0:
-		c.At("TableName", protocol.MinLength(1))
-		return c.Err()
-	case n > 1024:
-		c.At("TableName", protocol.MaxLength(1024))
-		return c.Err()
-	case n < 3:
-		c.Value(*name, "tableName", protocol.MinLength(3))
-	case n > 255:
-		c.Value(*name, "tableName", protocol.MaxLength(255))
-	}
-	for i := 0; i < len(*name); i++ {
-		if !tableNameChar((*name)[i]) {
-			c.Value(*name, "tableName", protocol.Pattern(tableNamePattern))
-			break
-		}
+	if !AddNameBounds(&c, *name, "TableName") {
+		AddRequestNameFaults(&c, *name, "tableName")
 	}
 	return c.Err()
+}
+
+// AddNameBounds adds to c the fault of a TableName that is empty or over
+// 1024 characters and reports whether there is one. The service checks these
+// bounds before any other constraint of a request.
+func AddNameBounds(c *protocol.Constraints, name, member string) bool {
+	switch n := utf16Len(name); {
+	case n == 0:
+		c.At(member, protocol.MinLength(1))
+	case n > 1024:
+		c.At(member, protocol.MaxLength(1024))
+	default:
+		return false
+	}
+	return true
 }
 
 func str(p *string) string {
@@ -91,434 +120,267 @@ func str(p *string) string {
 	return *p
 }
 
-// parseKeySchema checks a table or index KeySchema and returns it with the
-// attribute types left unset.
-func parseKeySchema(ks []api.KeySchemaElement) (types.KeySchema, error) {
-	var out types.KeySchema
-	if len(ks) == 0 {
-		return out, validation(MsgNoKeySchema)
+// billingMode returns the mode a request asks for, "" when it names none.
+// TableThroughputMode is another name of BillingMode, which wins.
+func billingMode(mode, throughputMode *api.BillingMode) string {
+	switch {
+	case mode != nil:
+		return string(*mode)
+	case throughputMode != nil:
+		return string(*throughputMode)
 	}
-	return checkKeySchemaElements(ks)
+	return ""
 }
 
-// checkKeySchemaElements is parseKeySchema once the schema is known to be
-// non-empty (CreateTable checks AttributeDefinitions in between).
-func checkKeySchemaElements(ks []api.KeySchemaElement) (types.KeySchema, error) {
-	var out types.KeySchema
-	if len(ks) > 2 {
-		return out, validation(MsgKeySchemaTooBig)
+const (
+	msgUnitsOnDemand = "Neither ReadCapacityUnits nor WriteCapacityUnits can be specified when BillingMode is PAY_PER_REQUEST"
+	msgNoUnits       = "ReadCapacityUnits and WriteCapacityUnits must both be specified when BillingMode is PROVISIONED"
+)
+
+func checkMaxUnits(pt *api.ProvisionedThroughput) error {
+	if pt != nil && (*pt.ReadCapacityUnits > MaxTableThroughput || *pt.WriteCapacityUnits > MaxTableThroughput) {
+		return validation(MsgThroughputTooHigh)
 	}
-	for _, e := range ks {
-		if e.AttributeName == nil {
-			return out, validation(MsgAttrNameMissing)
-		}
-		if n := len(*e.AttributeName); n == 0 || n > 255 {
-			return out, validation(MsgKeyNameLength)
-		}
-		if e.KeyType == nil {
-			return out, validation(MsgKeyTypeMissing)
-		}
+	return nil
+}
+
+// projectedBudget refuses more than MaxProjectedNonKey projected attributes
+// in the indexes of t.
+func projectedBudget(t *Table) error {
+	n := 0
+	for _, ix := range t.Indexes() {
+		n += len(ix.Projection.NonKey)
 	}
-	hashes := 0
-	for _, e := range ks {
-		if *e.KeyType == "HASH" {
-			hashes++
+	if n > MaxProjectedNonKey {
+		return invalid(fmt.Sprintf("Number of projected attributes in all indexes exceeds limit of %d, number of projected attributes:%d", MaxProjectedNonKey, n))
+	}
+	return nil
+}
+
+func unusedDefinitions(t *Table, defs []api.AttributeDefinition) error {
+	used := newHashSet(16)
+	used.add(t.KeySchema.PartitionKey)
+	if t.KeySchema.HasSortKey() {
+		used.add(t.KeySchema.SortKey)
+	}
+	for _, ix := range t.Indexes() {
+		for _, n := range ix.KeyNames() {
+			used.add(n)
 		}
 	}
 	switch {
-	case hashes == 0:
-		return out, validation(MsgNoHashKey)
-	case hashes > 1:
-		return out, validation(MsgTooManyHashKeys)
-	case *ks[0].KeyType != "HASH":
-		return out, validation(MsgKeyOrder)
+	case used.n == len(defs):
+		return nil
+	case len(t.Indexes()) == 0:
+		return invalid("Number of attributes in KeySchema does not exactly match number of attributes defined in AttributeDefinitions")
 	}
-	out.PartitionKey = *ks[0].AttributeName
-	if len(ks) == 2 {
-		if *ks[1].KeyType != "RANGE" {
-			return out, validation(MsgNoHashKey)
-		}
-		if *ks[1].AttributeName == out.PartitionKey {
-			return out, validation(MsgSameKeyName)
-		}
-		out.SortKey = *ks[1].AttributeName
-	}
-	return out, nil
+	return invalid("Some AttributeDefinitions are not used. AttributeDefinitions: " + listing(sized(definedNames(defs))) + ", keys used: " + listing(used))
 }
 
-// parseAttributeDefinitions checks AttributeDefinitions (present, names and
-// types, no duplicates) and returns name -> kind.
-func parseAttributeDefinitions(defs []api.AttributeDefinition) ([]AttributeDefinition, map[string]types.Kind, error) {
-	if len(defs) == 0 {
-		return nil, nil, validation(MsgNoAttributes)
-	}
-	out := make([]AttributeDefinition, 0, len(defs))
-	kinds := make(map[string]types.Kind, len(defs))
-	for _, d := range defs {
-		if d.AttributeName == nil {
-			return nil, nil, validation(MsgAttrNameMissing)
-		}
-		if d.AttributeType == nil {
-			return nil, nil, validation(MsgAttrTypeMissing)
-		}
-		t := string(*d.AttributeType)
-		if t != "S" && t != "N" && t != "B" {
-			return nil, nil, validation(MsgAttrTypeEnum)
-		}
-		if n := len(*d.AttributeName); n == 0 || n > 255 {
-			return nil, nil, validation(MsgKeyNameLength)
-		}
-		if _, dup := kinds[*d.AttributeName]; dup {
-			return nil, nil, validation(MsgDuplicateAttr)
-		}
-		kinds[*d.AttributeName] = types.KindFromString(t)
-		out = append(out, AttributeDefinition{Name: *d.AttributeName, Type: t})
-	}
-	return out, kinds, nil
-}
-
-func parseProjection(p *api.Projection) (Projection, error) {
-	if p == nil || p.ProjectionType == nil {
-		return Projection{}, validation(MsgNoProjection)
-	}
-	t := string(*p.ProjectionType)
-	switch t {
-	case ProjectAll, ProjectKeysOnly:
-		if len(p.NonKeyAttributes) > 0 {
-			return Projection{}, validation(MsgNonKeyNotInclude)
-		}
-	case ProjectInclude:
-		if len(p.NonKeyAttributes) == 0 {
-			return Projection{}, validation(MsgIncludeNeedsAttrs)
-		}
-		seen := map[string]bool{}
-		for _, a := range p.NonKeyAttributes {
-			if n := len(a); n == 0 || n > 255 {
-				return Projection{}, validation(MsgKeyNameLength)
-			}
-			if seen[a] {
-				return Projection{}, validation(MsgDuplicateAttr)
-			}
-			seen[a] = true
-		}
-	default:
-		return Projection{}, validation(MsgProjectionType)
-	}
-	return Projection{Type: t, NonKey: append([]string(nil), p.NonKeyAttributes...)}, nil
-}
-
-func checkThroughput(pt *api.ProvisionedThroughput) (r, w int64, err error) {
-	if pt.ReadCapacityUnits == nil || pt.WriteCapacityUnits == nil || *pt.ReadCapacityUnits < 1 || *pt.WriteCapacityUnits < 1 {
-		return 0, 0, validation(MsgThroughputAtLeast1)
-	}
-	if *pt.ReadCapacityUnits > MaxTableThroughput || *pt.WriteCapacityUnits > MaxTableThroughput {
-		return 0, 0, validation(MsgThroughputTooHigh)
-	}
-	return *pt.ReadCapacityUnits, *pt.WriteCapacityUnits, nil
-}
-
-func parseStreamSpec(s *api.StreamSpecification) (Stream, error) {
-	if s == nil {
-		return Stream{}, nil
-	}
-	if s.StreamEnabled == nil {
-		return Stream{}, validation(MsgStreamEnabledNull)
-	}
-	if *s.StreamEnabled {
-		if s.StreamViewType == nil || *s.StreamViewType == "" {
-			return Stream{}, validation(MsgStreamViewMissing)
-		}
-		switch v := string(*s.StreamViewType); v {
-		case "NEW_IMAGE", "OLD_IMAGE", "NEW_AND_OLD_IMAGES", "KEYS_ONLY":
-			return Stream{Enabled: true, ViewType: v}, nil
-		default:
-			return Stream{}, enumErr(v, "streamSpecification.streamViewType", "NEW_IMAGE, OLD_IMAGE, NEW_AND_OLD_IMAGES, KEYS_ONLY")
-		}
-	}
-	if s.StreamViewType != nil {
-		return Stream{}, validation(MsgStreamViewWhenOff)
-	}
-	return Stream{}, nil
-}
-
-func parseBillingMode(b *api.BillingMode) (string, error) {
-	if b == nil {
-		return BillingProvisioned, nil
-	}
-	switch m := string(*b); m {
-	case BillingProvisioned, BillingPayPerRequest:
-		return m, nil
-	default:
-		return "", enumErr(m, "billingMode", "PROVISIONED, PAY_PER_REQUEST")
-	}
-}
-
-// validateCreate checks a CreateTable request in DynamoDB's order and
-// returns the descriptor without identity, prefix nor dates.
+// validateCreate checks a CreateTable request and returns the descriptor
+// without identity, prefix nor dates. The order is the service's (ExtendDB
+// suite: tests/test_tag_check_order.py, test_table_enum_members.py,
+// test_provisioned_gsi_throughput.py, test_key_schema_definitions.py,
+// test_create_table_vector_index_checks.py): the name, the tags, the table
+// class, each member on its own (members.go), the billing of the table, the
+// encryption, the billing of the indexes, the key schemas (the table's, each
+// LSI, each GSI), the names of the indexes, the projected attributes, the
+// definitions nothing uses, the stream, the number of GSIs, the warm
+// throughput; and last what dynafdb does not have.
 func validateCreate(in *api.CreateTableInput) (*Table, error) {
 	if err := CheckTableName(in.TableName); err != nil {
 		return nil, err
 	}
-	if len(in.KeySchema) == 0 {
-		return nil, validation(MsgNoKeySchema)
-	}
-	if len(in.AttributeDefinitions) == 0 {
-		return nil, validation(MsgNoAttributes)
-	}
-	ks, err := checkKeySchemaElements(in.KeySchema)
-	if err != nil {
+	if err := checkTags(in.Tags); err != nil {
 		return nil, err
 	}
-	defs, kinds, err := parseAttributeDefinitions(in.AttributeDefinitions)
-	if err != nil {
+	if len(in.Tags) > MaxTags {
+		return nil, validation(MsgTooManyTags)
+	}
+	if err := checkTableClass(in.TableClass); err != nil {
 		return nil, err
 	}
-	var ok bool
-	if ks.PartitionKind, ok = kinds[ks.PartitionKey]; !ok {
-		return nil, validation(MsgHashNotDefined)
-	}
-	if ks.HasSortKey() {
-		if ks.SortKind, ok = kinds[ks.SortKey]; !ok {
-			return nil, validation(MsgRangeNotDefined)
-		}
-	}
-	mode, err := parseBillingMode(in.BillingMode)
-	if err != nil {
+	if err := createMembers(in); err != nil {
 		return nil, err
 	}
-	t := &Table{
-		Format:               DescriptorFormat,
-		Name:                 *in.TableName,
-		Status:               StatusActive,
-		AttributeDefinitions: defs,
-		KeySchema:            ks,
-		Billing:              Billing{Mode: mode},
+	mode := billingMode(in.BillingMode, in.TableThroughputMode)
+	if mode == "" {
+		mode = BillingProvisioned
 	}
-	used := map[string]bool{ks.PartitionKey: true, ks.SortKey: true}
-	delete(used, "")
-	projected := 0
-
-	// Local secondary indexes.
-	if len(in.LocalSecondaryIndexes) > 0 {
-		if !ks.HasSortKey() {
-			return nil, validation(MsgLSIOnHashTable)
-		}
-		if len(in.LocalSecondaryIndexes) > MaxLSI {
-			return nil, validation(MsgTooManyLSI)
-		}
-		names := map[string]bool{}
-		for _, l := range in.LocalSecondaryIndexes {
-			if l.IndexName == nil || !ValidTableName(*l.IndexName) {
-				return nil, validation(MsgInvalidName)
-			}
-			iks, err := parseKeySchema(l.KeySchema)
-			if err != nil {
-				return nil, err
-			}
-			if !iks.HasSortKey() {
-				return nil, validation(MsgLSINoRange)
-			}
-			if iks.PartitionKey != ks.PartitionKey {
-				return nil, validation(MsgLSISameHash)
-			}
-			iks.PartitionKind = ks.PartitionKind
-			if iks.SortKind, ok = kinds[iks.SortKey]; !ok {
-				return nil, validation(MsgLSIRangeUndefined)
-			}
-			proj, err := parseProjection(l.Projection)
-			if err != nil {
-				return nil, err
-			}
-			if names[*l.IndexName] {
-				return nil, validation(MsgDupLSI)
-			}
-			names[*l.IndexName] = true
-			used[iks.SortKey] = true
-			projected += len(proj.NonKey)
-			t.LSIs = append(t.LSIs, &Index{Name: *l.IndexName, Num: t.NextIndexNum, KeySchema: iks, Projection: proj, Status: StatusActive})
-			t.NextIndexNum++
-		}
+	switch {
+	case mode == BillingPayPerRequest && in.ProvisionedThroughput != nil:
+		return nil, invalid(msgUnitsOnDemand)
+	case mode == BillingProvisioned && in.ProvisionedThroughput == nil:
+		return nil, invalid(msgNoUnits)
 	}
-
-	// Global secondary indexes.
-	if in.GlobalSecondaryIndexes != nil {
-		if len(in.GlobalSecondaryIndexes) == 0 {
-			return nil, validation(MsgGSIListEmpty)
-		}
-		if len(in.GlobalSecondaryIndexes) > MaxGSI {
-			return nil, validation(MsgTooManyGSI)
-		}
-		names := map[string]bool{}
-		for _, g := range in.GlobalSecondaryIndexes {
-			ix, err := parseGSI(g.IndexName, g.KeySchema, g.Projection, kinds)
-			if err != nil {
-				return nil, err
-			}
-			if names[ix.Name] {
-				return nil, validation(MsgDupGSI)
-			}
-			names[ix.Name] = true
-			for _, l := range t.LSIs {
-				if l.Name == ix.Name {
-					return nil, validation(MsgLSIGSISameName)
-				}
-			}
-			if mode == BillingProvisioned && g.ProvisionedThroughput == nil {
-				return nil, validation(MsgNoProvisionedGSI)
-			}
-			if g.ProvisionedThroughput != nil { // kept even on demand, as DynamoDB Local does
-				if ix.Read, ix.Write, err = checkThroughput(g.ProvisionedThroughput); err != nil {
-					return nil, err
-				}
-			}
-			ix.OnDemand = onDemand(g.OnDemandThroughput)
-			for _, n := range ix.KeyNames() {
-				used[n] = true
-			}
-			projected += len(ix.Projection.NonKey)
-			ix.Num = t.NextIndexNum
-			t.NextIndexNum++
-			t.GSIs = append(t.GSIs, ix)
-		}
+	if err := checkSSE(in.SSESpecification); err != nil {
+		return nil, err
 	}
-	if projected > MaxProjectedNonKey {
-		return nil, validation(MsgTooManyProjected)
+	if err := checkReservedTags(in.Tags); err != nil {
+		return nil, err
 	}
-	if len(used) != len(defs) {
-		return nil, validation(MsgAttrCountMismatch)
+	if err := checkMaxUnits(in.ProvisionedThroughput); err != nil {
+		return nil, err
 	}
-
-	// Capacity.
-	if mode == BillingProvisioned {
-		if in.ProvisionedThroughput == nil {
-			return nil, validation(MsgNoProvisioned)
+	for _, g := range in.GlobalSecondaryIndexes {
+		if mode == BillingPayPerRequest && g.ProvisionedThroughput != nil {
+			return nil, invalid("ProvisionedThroughput should not be specified for index: " + *g.IndexName + " when BillingMode is PAY_PER_REQUEST")
 		}
-		if t.Billing.Read, t.Billing.Write, err = checkThroughput(in.ProvisionedThroughput); err != nil {
+		if err := checkMaxUnits(g.ProvisionedThroughput); err != nil {
 			return nil, err
 		}
 	}
-	t.OnDemand = onDemand(in.OnDemandThroughput)
 
-	if t.Stream, err = parseStreamSpec(in.StreamSpecification); err != nil {
+	t := &Table{Format: DescriptorFormat, Name: *in.TableName, Status: StatusActive, Billing: Billing{Mode: mode}}
+	if pt := in.ProvisionedThroughput; pt != nil {
+		t.Billing.Read, t.Billing.Write = *pt.ReadCapacityUnits, *pt.WriteCapacityUnits
+	}
+	hash, rng, err := checkKeys(in.KeySchema, in.AttributeDefinitions, keyRules{max: 2, first: true})
+	if err != nil {
 		return nil, err
 	}
-	if in.DeletionProtectionEnabled != nil {
-		t.DeletionProtection = *in.DeletionProtectionEnabled
+	t.KeySchema = pairSchema(hash, rng)
+	for _, d := range in.AttributeDefinitions {
+		t.AttributeDefinitions = append(t.AttributeDefinitions, AttributeDefinition{Name: *d.AttributeName, Type: string(*d.AttributeType)})
 	}
-	if in.TableClass != nil {
-		switch c := string(*in.TableClass); c {
-		case "STANDARD", "STANDARD_INFREQUENT_ACCESS":
-			t.TableClass = c
-		default:
-			return nil, enumErr(c, "tableClass", "STANDARD, STANDARD_INFREQUENT_ACCESS")
+	if err := createLSIs(t, in); err != nil {
+		return nil, err
+	}
+	if in.GlobalSecondaryIndexes != nil && len(in.GlobalSecondaryIndexes) == 0 {
+		return nil, invalid("List of GlobalSecondaryIndexes is empty")
+	}
+	for _, g := range in.GlobalSecondaryIndexes {
+		if mode == BillingProvisioned && g.ProvisionedThroughput == nil {
+			return nil, invalid("ProvisionedThroughput is not specified for index: " + *g.IndexName)
+		}
+		ix, err := newGSI(g.IndexName, g.KeySchema, g.Projection, in.AttributeDefinitions, keyRules{max: MaxGSIHashKeys + MaxGSIRangeKeys, index: true})
+		if err != nil {
+			return nil, err
+		}
+		ix.setUnits(g.ProvisionedThroughput, g.OnDemandThroughput)
+		ix.Status, ix.Num = StatusActive, t.NextIndexNum
+		t.NextIndexNum++
+		t.GSIs = append(t.GSIs, ix)
+	}
+	names := map[string]bool{}
+	for _, ix := range t.Indexes() {
+		if names[ix.Name] {
+			return nil, invalid("Duplicate index name: " + ix.Name)
+		}
+		names[ix.Name] = true
+	}
+	if in.VectorIndexes != nil && len(in.VectorIndexes) == 0 {
+		return nil, invalid("List of VectorIndexes is empty")
+	}
+	if err := projectedBudget(t); err != nil {
+		return nil, err
+	}
+	if len(in.VectorIndexes) == 0 { // their keys use definitions too
+		if err := unusedDefinitions(t, in.AttributeDefinitions); err != nil {
+			return nil, err
 		}
 	}
-	if t.Tags, err = parseTags(in.Tags); err != nil {
+	if s := in.StreamSpecification; s != nil {
+		switch {
+		case *s.StreamEnabled && s.StreamViewType == nil:
+			return nil, invalid("Table is being created with a stream enabled, UpdateViewType is required")
+		case !*s.StreamEnabled && s.StreamViewType != nil:
+			return nil, invalid(msgStreamOffView)
+		case *s.StreamEnabled:
+			t.Stream = Stream{Enabled: true, ViewType: string(*s.StreamViewType)}
+		}
+	}
+	if len(t.GSIs) > MaxGSI {
+		return nil, invalid(MsgTooManyGSI)
+	}
+	if t.Warm, err = createWarm(in.WarmThroughput, "table", mode, t.Billing.Read, t.Billing.Write); err != nil {
 		return nil, err
 	}
+	for i, g := range in.GlobalSecondaryIndexes {
+		ix := t.GSIs[i]
+		if ix.Warm, err = createWarm(g.WarmThroughput, "index "+ix.Name, mode, ix.Read, ix.Write); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case len(in.VectorIndexes) > 0:
+		return nil, validation(MsgNoVectorIndex)
+	case in.ResourcePolicy != nil:
+		return nil, validation(MsgNoResourcePolicy)
+	}
+	if err := CheckKMSKey(in.SSESpecification); err != nil {
+		return nil, err
+	}
+	t.OnDemand = onDemand(in.OnDemandThroughput)
+	t.DeletionProtection = in.DeletionProtectionEnabled != nil && *in.DeletionProtectionEnabled
+	if in.TableClass != nil {
+		t.TableClass = string(*in.TableClass)
+	}
+	t.SSE = sseType(in.SSESpecification)
+	t.Tags = tagsOf(in.Tags)
 	return t, nil
 }
 
-func parseGSI(name *string, ksIn []api.KeySchemaElement, projIn *api.Projection, kinds map[string]types.Kind) (*Index, error) {
-	if name == nil || !ValidTableName(*name) {
-		return nil, validation(MsgInvalidName)
+func createLSIs(t *Table, in *api.CreateTableInput) error {
+	ks := t.KeySchema
+	switch {
+	case in.LocalSecondaryIndexes == nil:
+		return nil
+	case len(in.LocalSecondaryIndexes) == 0:
+		return invalid("List of LocalSecondaryIndexes is empty")
+	case !ks.HasSortKey():
+		return invalid("Table KeySchema does not have a range key, which is required when specifying a LocalSecondaryIndex")
+	case len(in.LocalSecondaryIndexes) > MaxLSI:
+		return invalid(fmt.Sprintf("Number of LocalSecondaryIndexes exceeds per-table limit of %d", MaxLSI))
 	}
-	hash, rng, err := parseGSIKeySchema(ksIn)
-	if err != nil {
-		return nil, err
-	}
-	for _, list := range [][]types.KeyAttr{hash, rng} {
-		for i, a := range list {
-			k, ok := kinds[a.Name]
-			if !ok {
-				return nil, validation("Attribute " + a.Name + " is not defined in AttributeDefinitions")
-			}
-			list[i].Kind = k
+	for _, l := range in.LocalSecondaryIndexes {
+		hash, rng, err := checkKeys(l.KeySchema, in.AttributeDefinitions, keyRules{max: 2, index: true})
+		if err != nil {
+			return err
 		}
+		iks := pairSchema(hash, rng)
+		if !iks.HasSortKey() {
+			return invalid("Index KeySchema does not have a range key for index: " + *l.IndexName)
+		}
+		if iks.PartitionKey != ks.PartitionKey {
+			return invalid("Index KeySchema does not have the same leading hash key as table KeySchema for index: " + *l.IndexName +
+				". index hash key: " + iks.PartitionKey + ", table hash key: " + ks.PartitionKey)
+		}
+		proj, err := checkProjection(l.Projection)
+		if err != nil {
+			return err
+		}
+		t.LSIs = append(t.LSIs, &Index{Name: *l.IndexName, Num: t.NextIndexNum, KeySchema: iks, Projection: proj, Status: StatusActive})
+		t.NextIndexNum++
 	}
-	proj, err := parseProjection(projIn)
+	return nil
+}
+
+// newGSI returns the GSI a CreateTable or UpdateTable request describes. Its
+// key has up to MaxGSIHashKeys HASH then MaxGSIRangeKeys RANGE attributes.
+func newGSI(name *string, ks []api.KeySchemaElement, p *api.Projection, defs []api.AttributeDefinition, r keyRules) (*Index, error) {
+	hash, rng, err := checkKeys(ks, defs, r)
 	if err != nil {
 		return nil, err
 	}
-	ix := &Index{Name: *name, Global: true, Projection: proj, Status: StatusActive}
-	ix.KeySchema = types.KeySchema{PartitionKey: hash[0].Name, PartitionKind: hash[0].Kind}
-	if len(rng) > 0 {
-		ix.KeySchema.SortKey, ix.KeySchema.SortKind = rng[0].Name, rng[0].Kind
+	proj, err := checkProjection(p)
+	if err != nil {
+		return nil, err
 	}
+	ix := &Index{Name: *name, Global: true, KeySchema: pairSchema(hash, rng), Projection: proj}
 	if len(hash) > 1 || len(rng) > 1 {
 		ix.Multi = &MultiKey{Hash: hash, Range: rng}
 	}
 	return ix, nil
 }
 
-// parseGSIKeySchema checks the KeySchema of a global secondary index, which
-// may hold up to MaxGSIHashKeys HASH then MaxGSIRangeKeys RANGE attributes,
-// in DynamoDB Local's order (testdata/oracle_mgsi_create.json): the length;
-// for each element in turn its name, name length, key type and a name
-// already used; no HASH element; a HASH element after another kind or a
-// first element that is not HASH; too many HASH, then RANGE elements. It
-// returns the attributes with their kinds unset.
-func parseGSIKeySchema(ks []api.KeySchemaElement) (hash, rng []types.KeyAttr, err error) {
-	if len(ks) == 0 {
-		return nil, nil, validation(MsgNoKeySchema)
+func (ix *Index) setUnits(pt *api.ProvisionedThroughput, od *api.OnDemandThroughput) {
+	if pt != nil {
+		ix.Read, ix.Write = *pt.ReadCapacityUnits, *pt.WriteCapacityUnits
 	}
-	if len(ks) > MaxGSIHashKeys+MaxGSIRangeKeys {
-		return nil, nil, validation(MsgKeySchemaTooBig)
+	if od != nil {
+		ix.OnDemand = onDemand(od)
 	}
-	seen := map[string]bool{}
-	for _, e := range ks {
-		if e.AttributeName == nil {
-			return nil, nil, validation(MsgAttrNameMissing)
-		}
-		// An empty name is not refused here: it is then not defined in
-		// AttributeDefinitions (DynamoDB Local).
-		if len(*e.AttributeName) > 255 {
-			return nil, nil, validation(MsgKeyNameLength)
-		}
-		if e.KeyType == nil {
-			return nil, nil, validation(MsgKeyTypeMissing)
-		}
-		if seen[*e.AttributeName] {
-			return nil, nil, validation(MsgSameKeyName)
-		}
-		seen[*e.AttributeName] = true
-	}
-	for _, e := range ks {
-		// DynamoDB Local accepts and stores any other key type in a
-		// multi-attribute key; the real service validates the enum (wording
-		// not verified).
-		if kt := string(*e.KeyType); kt != "HASH" && kt != "RANGE" {
-			return nil, nil, enumErr(kt, "keyType", "HASH, RANGE")
-		}
-	}
-	hashes, order := 0, true
-	for i, e := range ks {
-		if *e.KeyType == "HASH" {
-			hashes++
-			if i > 0 && *ks[i-1].KeyType != "HASH" {
-				order = false
-			}
-		}
-	}
-	switch {
-	case hashes == 0:
-		return nil, nil, validation(MsgNoHashKey)
-	case !order || *ks[0].KeyType != "HASH":
-		return nil, nil, validation(MsgKeyOrder)
-	case hashes > MaxGSIHashKeys:
-		return nil, nil, validation(MsgTooManyGSIHashKeys)
-	case len(ks)-hashes > MaxGSIRangeKeys:
-		return nil, nil, validation(MsgTooManyGSIRangeKeys)
-	}
-	for i, e := range ks {
-		a := types.KeyAttr{Name: *e.AttributeName}
-		if i < hashes {
-			hash = append(hash, a)
-		} else {
-			rng = append(rng, a)
-		}
-	}
-	return hash, rng, nil
 }
 
 func onDemand(o *api.OnDemandThroughput) *OnDemand {
@@ -533,32 +395,4 @@ func onDemand(o *api.OnDemandThroughput) *OnDemand {
 		od.MaxWrite = *o.MaxWriteRequestUnits
 	}
 	return od
-}
-
-// Tag limits (real DynamoDB; DynamoDB Local does not support tagging).
-const (
-	MaxTags        = 50
-	MaxTagKeyLen   = 128
-	MaxTagValueLen = 256
-)
-
-func parseTags(in []api.Tag) ([]Tag, error) {
-	if in == nil {
-		return nil, nil
-	}
-	out := make([]Tag, 0, len(in))
-	for _, t := range in {
-		if t.Key == nil || *t.Key == "" || len(*t.Key) > MaxTagKeyLen {
-			return nil, validation("One or more parameter values were invalid: Tag keys must be between 1 and 128 characters long")
-		}
-		if strings.HasPrefix(*t.Key, "aws:") {
-			return nil, validation("One or more parameter values were invalid: Tag key cannot start with \"aws:\"")
-		}
-		v := str(t.Value)
-		if len(v) > MaxTagValueLen {
-			return nil, validation("One or more parameter values were invalid: Tag values must be no more than 256 characters long")
-		}
-		out = append(out, Tag{Key: *t.Key, Value: v})
-	}
-	return out, nil
 }
