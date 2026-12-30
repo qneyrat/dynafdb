@@ -140,8 +140,16 @@ var knownRules = []knownRule{
 		}
 		m, _ := r.Oracle.(map[string]any)
 		msg, _ := m["message"].(string)
-		if strings.HasPrefix(msg, "One or more parameter values are not valid. A value specified for a secondary index key is not supported.") {
-			return onlyKeyFault(r.Ours) // an empty index key is found after the keys of every action
+		// The keys of every action come before what depends on an item and
+		// before an empty index key.
+		switch {
+		case strings.HasPrefix(msg, "One or more parameter values are not valid. A value specified for a secondary index key is not supported."),
+			msg == "The provided expression refers to an attribute that does not exist in the item",
+			msg == "An operand in the update expression has an incorrect data type",
+			msg == "The document path provided in the update expression is invalid for update":
+			if onlyKeyFault(r.Ours) {
+				return true
+			}
 		}
 		for _, ours := range reasonMessages(r.Ours) {
 			if ours == msg || indexKeyWording(msg, ours) || keyWording(msg, ours) {
