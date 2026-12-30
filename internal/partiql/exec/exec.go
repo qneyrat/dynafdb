@@ -84,6 +84,19 @@ type compiled struct {
 	ix   *catalog.Index
 }
 
+// refused returns the refusal of the first parameter the decoder refused for
+// its content (types.Refused). It comes before the statement is read, after a
+// blank statement (ExtendDB suite, measured on Amazon DynamoDB; DynamoDB
+// Local refuses the whole request).
+func refused(params []types.AV) error {
+	for _, v := range params {
+		if v.Kind == types.KindRefused {
+			return validation(v.S)
+		}
+	}
+	return nil
+}
+
 // compile parses and analyzes a statement, then looks up its table.
 func (x *Executor) compile(ctx context.Context, stmt string, params []types.AV, inTxn bool) (*compiled, error) {
 	st, err := partiql.Parse(stmt)
@@ -132,6 +145,9 @@ func (x *Executor) bind(ctx context.Context, plan *partiql.Plan) (*compiled, err
 // ExecuteStatement implements the ExecuteStatement operation.
 func (x *Executor) ExecuteStatement(ctx context.Context, in *api.ExecuteStatementInput) (*api.ExecuteStatementOutput, error) {
 	if err := statementConstraints(in); err != nil {
+		return nil, err
+	}
+	if err := refused(in.Parameters); err != nil {
 		return nil, err
 	}
 	c, err := x.compile(ctx, *in.Statement, in.Parameters, false)

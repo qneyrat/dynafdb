@@ -33,3 +33,23 @@ func Magnitude32(s string) (magnitude int64, fits bool) {
 	digits := utf8.RuneCountInString(strings.TrimLeft(whole+fraction, "0"))
 	return max(int64(digits), 1) - scale, true
 }
+
+// ParseParameter is Parse for a PartiQL parameter: an exponent or a scale out
+// of 32 bits is not a number, a magnitude out of 32 bits is an underflow
+// (Magnitude32), and an empty string leaves nothing after the sentence.
+func ParseParameter(s string) (Decimal, error) {
+	d, err := Parse(s)
+	if IsNotANumber(err) {
+		if s == "" {
+			return Decimal{}, &Error{Message: MsgNotANumber, NotANumber: true}
+		}
+		return Decimal{}, err
+	}
+	switch m, fits := Magnitude32(s); {
+	case !fits:
+		return Decimal{}, NotANumber(s)
+	case m > math.MaxInt32:
+		return Decimal{}, errUnderflow
+	}
+	return d, err
+}

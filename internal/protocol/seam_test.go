@@ -59,7 +59,7 @@ func TestSeamWithLocal(t *testing.T) {
 			if !ok {
 				t.Fatalf("unknown target %s", c.Target)
 			}
-			err := Unmarshal([]byte(c.Body), op.NewInput())
+			err := unmarshalParameters([]byte(c.Body), op.NewInput())
 			var gotType, gotMsg string
 			if err != nil {
 				e, ok := AsError(err)

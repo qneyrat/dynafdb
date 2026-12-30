@@ -17,3 +17,19 @@ func TestMagnitude32(t *testing.T) {
 		}
 	}
 }
+
+func TestParseParameter(t *testing.T) {
+	for in, want := range map[string]string{
+		"1.50": "", "1e125": "", "0": "",
+		"1e126": MsgOverflow, "1e2147483646": MsgOverflow, "1e2147483647": MsgUnderflow, "1e-131": MsgUnderflow,
+		"":              MsgNotANumber,
+		"abc":           MsgNotANumber + ": abc",
+		"1e2147483648":  MsgNotANumber + ": 1e2147483648",
+		"1e-2147483648": MsgNotANumber + ": 1e-2147483648",
+	} {
+		_, err := ParseParameter(in)
+		if err == nil && want != "" || err != nil && err.Error() != want {
+			t.Errorf("ParseParameter(%q) = %v, want %q", in, err, want)
+		}
+	}
+}

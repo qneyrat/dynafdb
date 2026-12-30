@@ -115,7 +115,7 @@ func writeKeyFound(c *compiled) bool {
 
 // BatchExecuteStatement implements the BatchExecuteStatement operation.
 func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecuteStatementInput) (*api.BatchExecuteStatementOutput, error) {
-	if err := batchConstraints(in); err != nil {
+	if err := batchConstraints(in, requestBody(ctx)); err != nil {
 		return nil, err
 	}
 	ents := make([]*batchEntry, len(in.Statements))
@@ -125,6 +125,9 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 		if isBlank(*s.Statement) {
 			// ExtendDB suite, measured on Amazon DynamoDB.
 			en.err = validation(MsgStatementEmpty)
+			continue
+		}
+		if en.err = refused(s.Parameters); en.err != nil {
 			continue
 		}
 		st, err := partiql.Parse(*s.Statement)

@@ -46,7 +46,7 @@ const MsgTokenMismatch = "Specified idempotent token was used with different req
 // ExecuteTransaction implements the ExecuteTransaction operation.
 func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransactionInput) (*api.ExecuteTransactionOutput, error) {
 	sts := in.TransactStatements
-	if err := transactionConstraints(in); err != nil {
+	if err := transactionConstraints(in, requestBody(ctx)); err != nil {
 		return nil, err
 	}
 	// Members are read one after another (ExtendDB suite, measured on
@@ -68,6 +68,9 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	for i, s := range sts {
 		if isBlank(*s.Statement) {
 			return nil, validation(MsgTxnBlank)
+		}
+		if err := refused(s.Parameters); err != nil {
+			return nil, err // without the member's position
 		}
 		st, err := partiql.Parse(*s.Statement)
 		if err != nil {

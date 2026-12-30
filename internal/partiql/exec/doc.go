@@ -123,9 +123,21 @@
 // statement, parameters); a transaction its clientRequestToken, the list,
 // each member, then returnConsumedCapacity. A list past its limit is echoed
 // as Java's toString of the service's classes (BatchStatementRequest(...),
-// AttributeValue(...); a map's members in java.util.HashMap order, keys of
-// one bucket in sorted order since a Go map loses the request's order).
+// AttributeValue(...); a map's members in java.util.HashMap order, filled
+// in the order of the request's body).
 // ExtendDB suite, measured on Amazon DynamoDB, not verified by us.
+//
+// # Parameters
+//
+// A parameter of the wrong JSON type is a SerializationException for the
+// whole request, before everything else. One refused for its content (an
+// empty set, a null, a value without a type, a number, the nesting) decodes
+// as types.Refused and fails its statement when it is reached, after a blank
+// statement and before a syntax error: the statement's Error entry in a
+// batch, a ValidationException without the member's position in a
+// transaction (refused; ExtendDB suite, tests/test_partiql_batch.py and
+// test_partiql_transaction.py; DynamoDB Local refuses the whole request
+// first). Numbers are read with number.ParseParameter.
 //
 // # Notes
 //

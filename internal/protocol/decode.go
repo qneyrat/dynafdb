@@ -61,7 +61,9 @@ var (
 // SerializationException with that message. A ValidationException does not
 // stop decoding: it is returned at the end unless a SerializationException
 // comes later in the body; InvalidMember then gives the first one of each
-// member. interface{} targets use encoding/json with UseNumber.
+// member. An invalid parameter of a PartiQL statement is no error here: it
+// decodes as a types.Refused value, since it only fails its statement.
+// interface{} targets use encoding/json with UseNumber.
 //
 // Errors are *Error values of type SerializationException.
 func Unmarshal(body []byte, v any) error {
@@ -249,11 +251,15 @@ func (d *decoder) rawInto(raw json.RawMessage, v reflect.Value, entry bool) erro
 		u = v.Addr().Interface().(json.Unmarshaler)
 	}
 	var err error
-	if r, ok := u.(bodyReader); ok {
+	av, _ := u.(*types.AV)
+	parameter := d.parameters && av != nil
+	if parameter && raw[0] == '{' {
+		*av, err = types.ReadParameter(raw)
+	} else if r, ok := u.(bodyReader); ok {
 		if raw[0] != '{' && !isNull {
 			return NewSerializationException(types.WrongJSONContainer(raw[0], entry))
 		}
-		err = r.ReadBody(raw, d.older || d.parameters)
+		err = r.ReadBody(raw, d.older)
 	} else {
 		err = u.UnmarshalJSON(raw)
 	}
@@ -267,6 +273,10 @@ func (d *decoder) rawInto(raw json.RawMessage, v reflect.Value, entry bool) erro
 	f := memberFault{d.member, e, raw}
 	// A value that deep is always at fault, for its nesting or something else.
 	d.unread = d.unread || f.untyped() || d.depth+jsonDepth(raw) >= olderDepth
+	if parameter {
+		*av = types.Refused(e.Message)
+		return nil
+	}
 	if n := len(d.invalid); n == 0 || d.invalid[n-1].member != d.member {
 		d.invalid = append(d.invalid, f)
 	}

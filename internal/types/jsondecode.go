@@ -95,7 +95,7 @@ func eitherReader(read func([]byte, bool) error, data []byte) error {
 // request is read again as a whole with the older one when the first cannot
 // read one of its values (package protocol).
 func (a *AV) ReadBody(data []byte, older bool) error {
-	v, err := parseAV(data, older)
+	v, err := parseAV(data, older, false)
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,11 @@ func ParseAV(data []byte) (a AV, err error) {
 	return a, err
 }
 
-func parseAV(data []byte, older bool) (AV, error) {
+// ReadParameter reads a parameter of a PartiQL statement, always with the
+// older reader's base64, and its numbers with number.ParseParameter.
+func ReadParameter(data []byte) (AV, error) { return parseAV(data, true, true) }
+
+func parseAV(data []byte, older, parameter bool) (AV, error) {
 	p := parser{data: data, older: older}
 	p.ws()
 	if p.isNull() {
@@ -135,7 +139,10 @@ func parseAV(data []byte, older bool) (AV, error) {
 	if err := p.end(); err != nil {
 		return AV{}, err
 	}
-	av, err := javaFirst(func(b builder) (AV, error) { return b.build(n, 0, standaloneNesting) })
+	av, err := javaFirst(func(b builder) (AV, error) {
+		b.parameter = parameter
+		return b.build(n, 0, standaloneNesting)
+	})
 	if err != nil {
 		return AV{}, markUntyped(err, []wentry{{node: n}})
 	}
@@ -953,7 +960,17 @@ func (p *parser) number() error {
 }
 
 // builder validates the tree and converts it.
-type builder struct{ java bool } // visit the entries of a map in the order of a Java HashMap
+type builder struct {
+	java      bool // visit the entries of a map in the order of a Java HashMap
+	parameter bool // a parameter of a PartiQL statement
+}
+
+func (b builder) number(s string) (number.Decimal, error) {
+	if b.parameter {
+		return number.ParseParameter(s)
+	}
+	return number.Parse(s)
+}
 
 // javaFirst builds a value in document order, which is enough when it is
 // valid, and again in the order of the service to find the fault it names.
@@ -995,14 +1012,14 @@ func (b builder) build(n *wnode, depth, max int) (AV, error) {
 		av.SS = ss
 	}
 	if n.has(KindN) {
-		d, err := number.Parse(n.n)
+		d, err := b.number(n.n)
 		if err != nil {
 			return AV{}, numberErr(err)
 		}
 		av.N = d.Canonical()
 	}
 	if n.has(KindNS) {
-		ns, err := buildNS(n.ns)
+		ns, err := b.buildNS(n.ns)
 		if err != nil {
 			return AV{}, err
 		}
@@ -1163,7 +1180,7 @@ func buildSS(elems []wstr) ([]string, error) {
 
 // buildNS checks emptiness, then each element in order: parse (null is not a
 // number), then duplicate of an earlier element by numeric value.
-func buildNS(elems []wstr) ([]string, error) {
+func (b builder) buildNS(elems []wstr) ([]string, error) {
 	if len(elems) == 0 {
 		return nil, validationErr(ReasonEmptySet, MsgEmptyNS)
 	}
@@ -1173,7 +1190,7 @@ func buildNS(elems []wstr) ([]string, error) {
 		if e.null {
 			return nil, validationErr(ReasonNullSetMember, MsgNullNSMember)
 		}
-		d, err := number.Parse(e.s)
+		d, err := b.number(e.s)
 		if err != nil {
 			return nil, numberErr(err)
 		}

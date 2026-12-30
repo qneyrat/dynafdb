@@ -15,6 +15,7 @@ import (
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/servicetest"
+	"github.com/qneyrat/dynafdb/internal/types"
 )
 
 // fakePre does some of the checks that come before attribute values, reading
@@ -58,6 +59,22 @@ func fakeFn(op string, in any) error {
 	return nil
 }
 
+// unmarshalParameters is Unmarshal, then the refusal of the first invalid
+// parameter of an ExecuteStatement, which package partiql/exec answers.
+func unmarshalParameters(body []byte, in any) error {
+	if err := Unmarshal(body, in); err != nil {
+		return err
+	}
+	if st, ok := in.(*api.ExecuteStatementInput); ok {
+		for _, v := range st.Parameters {
+			if v.Kind == types.KindRefused {
+				return NewValidationException(v.S)
+			}
+		}
+	}
+	return nil
+}
+
 func TestTypedPrecheckPrecedence(t *testing.T) {
 	raw, err := os.ReadFile("testdata/local_av_precedence.json")
 	if err != nil {
@@ -88,7 +105,7 @@ func TestTypedPrecheckPrecedence(t *testing.T) {
 		var h Handler
 		decodeOnly := func(ctx context.Context, req *Request) (any, error) {
 			in := op.NewInput()
-			if err := Unmarshal(req.Body, in); err != nil {
+			if err := unmarshalParameters(req.Body, in); err != nil {
 				return nil, err
 			}
 			return nil, fakeFn(op.Name, in)

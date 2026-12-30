@@ -17,8 +17,8 @@ import (
 const OrderPartiQL = 55
 
 // ExecuteStatement, BatchExecuteStatement and ExecuteTransaction (packages
-// partiql and partiql/exec). Requests decode with Typed's rules: attribute
-// values (Parameters) are validated before anything else.
+// partiql and partiql/exec). Requests decode with Typed's rules, but an
+// invalid parameter only fails its statement (types.Refused).
 func init() {
 	RegisterFeature(Feature{Name: "partiql", Order: OrderPartiQL, Setup: func(s *Server) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

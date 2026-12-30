@@ -36,6 +36,8 @@
 // other way round (ExtendDB suite, tests/test_partiql_numbers.py and
 // tests/test_item_operations.py).
 //
+// The parameters of PartiQL keep to 32 bits (java32.go, ParseParameter).
+//
 // "-0" is zero. Errors are *Error values whose Message is DynamoDB's text,
 // without the "ValidationException" code.
 //
