@@ -33,7 +33,9 @@ Variables : `LOCAL_URL` (défaut `http://localhost:8001`), `DYNAFDB_URL`
 `~/Dev/perso/dynafdb-tools/.venv/bin/python`), `JOBS` (fichiers en parallèle,
 8), `SUITES` (sous-ensemble de `extenddb,extenddb-py,alternator`), `FILES`
 (regexp sur les noms de fichiers), `RESUME=1` (garde les résultats déjà là et
-ne lance que les fichiers manquants).
+ne lance que les fichiers manquants), `CONFORMANCE_ACCESS_KEY` et
+`CONFORMANCE_SECRET_KEY` (la clé dont les suites signent, `x` et `x` par
+défaut).
 
 Sous-commandes : `fetch`, `local`, `dynafdb`, `report`. Exemple, refaire un
 fichier contre un serveur lancé sur un autre port :
@@ -119,3 +121,8 @@ test avant de suivre son message, et garder la réponse du service.
   (`MissingAuthenticationTokenException`) et toute signature acceptée, comme
   sur Local : les lignes non signées de `test_syntax_fault_message` passent
   alors (7 tests de la référence).
+- Les tests qui signent mal ou avec une clé inconnue demandent un vrai contrôle
+  des signatures (`test_syntax_fault_message`, `test_request_nesting_depth`,
+  `test_presigned_query_with_header` : une quarantaine) : lancer le serveur
+  avec `-auth sigv4`, créer une clé (`dynafdbctl keys create -admin`) et la
+  donner par `CONFORMANCE_ACCESS_KEY` et `CONFORMANCE_SECRET_KEY`.

@@ -91,7 +91,8 @@ def run_file(target, suite, cwd, f, env, extra, timeout, retries):
     base = os.path.join(OUT, target, suite, os.path.basename(f)[:-3])
     os.makedirs(os.path.dirname(base), exist_ok=True)
     e = dict(os.environ)
-    e.update({"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "x",
+    e.update({"AWS_ACCESS_KEY_ID": os.environ.get("CONFORMANCE_ACCESS_KEY", "x"),
+              "AWS_SECRET_ACCESS_KEY": os.environ.get("CONFORMANCE_SECRET_KEY", "x"),
               "AWS_DEFAULT_REGION": "us-east-1", "PYTHONDONTWRITEBYTECODE": "1"})
     for k, v in env.items():
         e[k] = v + (os.pathsep + e["PYTHONPATH"] if k == "PYTHONPATH" and e.get("PYTHONPATH") else "")

@@ -17,6 +17,8 @@
 #   FILES        regexp on test file names
 #   RESUME       set: keep earlier results and run only the files without any
 #   CONFORMANCE_OUT  results directory (default tmp/conformance)
+#   CONFORMANCE_ACCESS_KEY, CONFORMANCE_SECRET_KEY  the key the suites sign
+#                with (default x, x; a real one for a server with -auth sigv4)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
