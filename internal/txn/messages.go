@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
@@ -49,9 +50,16 @@ func nullMember(i int, action, member string) error {
 	return validationf("Value null at 'transactItems.%d.member.%s.%s' failed to satisfy constraint: Member must not be null", i+1, action, member)
 }
 
-func tokenTooLong() error {
+// checkTokenLength refuses an empty ClientRequestToken (ExtendDB suite,
+// tests/test_empty_expression_shapes.py) and one of more than 36 characters.
+func checkTokenLength(token string) error {
 	var c protocol.Constraints
-	c.At("ClientRequestToken", protocol.MaxLength(MaxTokenLength))
+	switch n := utf8.RuneCountInString(token); {
+	case n == 0:
+		c.At("ClientRequestToken", protocol.MinLength(1))
+	case n > MaxTokenLength:
+		c.At("ClientRequestToken", protocol.MaxLength(MaxTokenLength))
+	}
 	return c.Err()
 }
 

@@ -8,8 +8,8 @@
 //
 //  1. Static validation (testdata/oracle_txn.json,
 //     internal/server/conf_misc_test.go):
-//     the list (null, empty, more than 100), ClientRequestToken (36
-//     characters at most), then entry by entry: one action, its
+//     the list (null, empty, more than 100), ClientRequestToken (1
+//     to 36 characters), then entry by entry: one action, its
 //     expressions (names that are too long, an Item nested too deep, then
 //     attribute values, placeholder maps, ExpressionAttributeValues of at
 //     most 2 MiB, syntax, each expression of at most 1 MiB with its

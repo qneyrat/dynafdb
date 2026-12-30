@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -231,8 +230,10 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 	case len(items) > MaxItems:
 		return nil, validation(MsgItemsTooMany)
 	}
-	if in.ClientRequestToken != nil && utf8.RuneCountInString(*in.ClientRequestToken) > MaxTokenLength {
-		return nil, tokenTooLong()
+	if in.ClientRequestToken != nil {
+		if err := checkTokenLength(*in.ClientRequestToken); err != nil {
+			return nil, err
+		}
 	}
 	if err := checkWriteNames(items); err != nil {
 		return nil, err
