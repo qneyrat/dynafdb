@@ -1,0 +1,3 @@
+# PartiQL. See ../README.md.
+^extenddb/test_partiql_index_keys$	::(test_single_vector_refusal|test_single_consistent_read_beats_vector_refusal|test_batch_vector_index_needs_primary_key|test_transaction_vector_index_refused)$	needs a table with a vector index (vector search, out of scope)
+^extenddb/test_partiql_phase3$	::test_select_from_vector_index_is_refused	needs a table with a vector index (vector search, out of scope)
