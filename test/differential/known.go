@@ -36,10 +36,23 @@ func body(op *Op) map[string]any {
 	return m
 }
 
+// capacityEntry is entry i of ConsumedCapacity in our answer, nil without.
+func capacityEntry(r Result, i string) map[string]any {
+	res, _ := r.Ours.(map[string]any)
+	caps, _ := res["ConsumedCapacity"].([]any)
+	n, err := strconv.Atoi(i)
+	if err != nil || n >= len(caps) {
+		return nil
+	}
+	e, _ := caps[n].(map[string]any)
+	return e
+}
+
 var (
 	reIndexStats = regexp.MustCompile(`(GlobalSecondaryIndexes|LocalSecondaryIndexes)\[\d+\]\.(ItemCount|IndexSizeBytes)$`)
 	reCapPath    = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits)$`)
 	reCapTxn     = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
+	reCapNamed   = regexp.MustCompile(`^ConsumedCapacity\[(\d+)\]\.(?:(Table|GlobalSecondaryIndexes|LocalSecondaryIndexes)\.(?:([^.]+)\.)?)?(Read|Write)CapacityUnits$`)
 	reCapWrite   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|GlobalSecondaryIndexes(\.[^.]+(\.CapacityUnits)?)?)$`)
 	reCapQuery   = regexp.MustCompile(`^ConsumedCapacity(\[\d+\])?\.(CapacityUnits|Table\.CapacityUnits|(GlobalSecondaryIndexes|LocalSecondaryIndexes)\.[^.]+\.CapacityUnits)$`)
 	reTxnItem    = regexp.MustCompile(`^Responses\[\d+\]\.Item$`)
@@ -319,6 +332,48 @@ var knownRules = []knownRule{
 		}
 		reqs, _ := body(r.Op)["RequestItems"].(map[string]any)
 		return len(reqs) > 1
+	}},
+	{"a transaction names its read or write units beside CapacityUnits, as the real service does (package engine, TransactionCapacity)", func(r Result, d Diff) bool {
+		m := reCapNamed.FindStringSubmatch(d.Path)
+		if m == nil || d.Oracle != nil || r.Op.Target != "TransactWriteItems" && (r.Op.Target != "TransactGetItems" || m[4] != "Read") {
+			return false
+		}
+		u := capacityEntry(r, m[1])
+		for _, k := range m[2:4] {
+			if k != "" {
+				u, _ = u[k].(map[string]any)
+			}
+		}
+		return u["CapacityUnits"] != nil && canon(u["CapacityUnits"]) == canon(d.Ours)
+	}},
+	{"TransactWriteItems charges the indexes as an UpdateItem, as the real service does; DynamoDB Local doubles their units (package capacity, ScaleTable)", func(r Result, d Diff) bool {
+		m := reCapTxn.FindStringSubmatch(d.Path)
+		if r.Op.Target != "TransactWriteItems" || m == nil || m[2] == "Table.CapacityUnits" {
+			return false
+		}
+		a, okA := d.Oracle.(float64)
+		b, okB := d.Ours.(float64)
+		if !okA || !okB || a <= b || a > 2*b {
+			return false
+		}
+		if m[2] != "CapacityUnits" {
+			return true // the units of one index
+		}
+		// The total: no more than the units of the indexes, when the answer
+		// shows them.
+		u := capacityEntry(r, m[1])
+		if u["Table"] == nil {
+			return true
+		}
+		sum := 0.0
+		for _, k := range []string{"GlobalSecondaryIndexes", "LocalSecondaryIndexes"} {
+			ix, _ := u[k].(map[string]any)
+			for _, x := range ix {
+				n, _ := x.(map[string]any)["CapacityUnits"].(float64)
+				sum += n
+			}
+		}
+		return a-b <= sum
 	}},
 	{"TransactWriteItems capacity with several actions on a table, or a Delete of a missing item: DynamoDB Local aggregates per-item units in its own way (often once for equal amounts or for new items, not by value alone: probed 2026-12-21) and charges 1, not 2, for a Delete of a missing item; we charge every item (package txn doc.go)", func(r Result, d Diff) bool {
 		m := reCapTxn.FindStringSubmatch(d.Path)
