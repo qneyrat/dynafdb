@@ -22,6 +22,7 @@ const (
 	MsgDuplicatesNS  = "Input collection contains duplicates"
 	MsgDuplicatesBS  = "One or more parameter values were invalid: Input collection of type BS contains duplicates."
 	MsgNullSSMember  = "One or more parameter values were invalid: An string set may not have a null string as a member"
+	MsgNullNSMember  = "One or more parameter values were invalid: Numeric sets may not contain null"
 	MsgNesting       = "Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit"
 	MsgNestingShort  = "Nesting Levels have exceeded supported limits"
 	MsgEmptyName     = "Empty attribute name"
@@ -59,7 +60,7 @@ const (
 	ReasonNullNotTrue                       // {"NULL": false}
 	ReasonEmptySet                          // SS, NS or BS with no element
 	ReasonDuplicates                        // SS, NS or BS with equal elements
-	ReasonNullSetMember                     // null element in SS (NS reports ReasonNumber, BS ReasonSyntax)
+	ReasonNullSetMember                     // null element in SS or NS (BS reports ReasonSyntax)
 	ReasonNumber                            // N or NS element rejected by number.Parse
 	ReasonNesting                           // too many nested L and M
 	ReasonEmptyName                         // "" as an item attribute name or map key
@@ -86,6 +87,17 @@ type Error struct {
 	// Key is the ExpressionAttributeValues entry (":v") holding the faulty
 	// value when it was decoded through Values, "" otherwise.
 	Key string
+	// NotANumber is set (with ReasonNumber) for a string that is not a
+	// number, unlike one with too many digits or out of range.
+	NotANumber bool
+	// Untyped is set when a value decoded with the faulty one (another entry
+	// of the item or of the map, or this one) does not have exactly one data
+	// type: null, no type, several, or an unknown one. The service then
+	// answers such a request with older checks (protocol.OlderChecks).
+	Untyped bool
+	// inValues is Message as InExpressionValues words it, when it differs (a
+	// string that is not a number).
+	inValues string
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -93,17 +105,30 @@ func (e *Error) Error() string { return e.Message }
 // InExpressionValues returns the message DynamoDB gives when the faulty value
 // is the ExpressionAttributeValues entry named key (":v").
 func (e *Error) InExpressionValues(key string) string {
-	return "ExpressionAttributeValues contains invalid value: " + e.Message + " for key " + key
+	msg := e.Message
+	if e.inValues != "" {
+		msg = e.inValues
+	}
+	return "ExpressionAttributeValues contains invalid value: " + msg + " for key " + key
 }
 
-// ClientMessage returns the text to send to the client:
-// InExpressionValues(e.Key) for an error found in a Values entry, Message
-// otherwise.
+// ClientMessage returns the text to send to the client. For an error found
+// in a Values entry, a value without a type of its own (Untyped), or nested
+// too deep, is named by its entry (InExpressionValues); a number or a set it
+// refuses is not. PutItem, UpdateItem and DeleteItem do not name a nesting
+// fault either (package engine, request.go).
 func (e *Error) ClientMessage() string {
-	if e.Key != "" {
+	if e.Key == "" {
+		return e.Message
+	}
+	if e.Untyped {
 		return e.InExpressionValues(e.Key)
 	}
-	return e.Message
+	switch e.Reason {
+	case ReasonNumber, ReasonEmptySet, ReasonDuplicates, ReasonNullSetMember:
+		return e.Message
+	}
+	return e.InExpressionValues(e.Key)
 }
 
 func validationErr(r Reason, msg string) *Error {

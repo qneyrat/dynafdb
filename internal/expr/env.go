@@ -86,13 +86,54 @@ func (e *Env) CheckUnused() error {
 	return nil
 }
 
-// Validate checks the placeholder maps themselves (before any expression is parsed):
-// non-empty when present, keys of at most MaxPlaceholderKey bytes, then of the form #[A-Za-z0-9_]+ and :[A-Za-z0-9_]+, and
-// attribute names neither empty nor longer than MaxAttributeName bytes. Attribute values must be validated by the caller.
+// Validate checks the placeholder maps themselves (before any expression is
+// parsed): ValidateNames, then ValidateValueKeys. Attribute values must be
+// validated by the caller.
 func (e *Env) Validate() error {
-	if err := e.ValidateKeys(); err != nil {
+	if err := e.ValidateNames(); err != nil {
 		return err
 	}
+	return e.ValidateValueKeys()
+}
+
+// MaxAttributeName is the longest attribute name an ExpressionAttributeNames
+// value may hold, in bytes of UTF-8 (DynamoDB Local, every operation; the
+// ExtendDB suite measured the same limit on Amazon DynamoDB).
+const MaxAttributeName = 65535
+
+// ValidateNames checks ExpressionAttributeNames when present: not empty, no
+// key over MaxPlaceholderKey bytes, the names (ValidateNameValues), then keys
+// of the form #[A-Za-z0-9_]+: the service reports the names before the form
+// of the keys. Its older checks (protocol.OlderChecks) report every fault of
+// the keys first: ValidateNameKeys, then ValidateNameValues.
+func (e *Env) ValidateNames() error {
+	if err := e.checkNameMap(); err != nil {
+		return err
+	}
+	if err := e.ValidateNameValues(); err != nil {
+		return err
+	}
+	return e.checkNameSyntax()
+}
+
+// ValidateNameKeys is ValidateNames without the names themselves.
+func (e *Env) ValidateNameKeys() error {
+	if err := e.checkNameMap(); err != nil {
+		return err
+	}
+	return e.checkNameSyntax()
+}
+
+func (e *Env) checkNameMap() error {
+	if e.Names != nil && len(e.Names) == 0 {
+		return errorf("ExpressionAttributeNames must not be empty")
+	}
+	return checkKeyLengths("ExpressionAttributeNames", e.nameKeys())
+}
+
+// ValidateNameValues refuses a name that is empty or longer than
+// MaxAttributeName.
+func (e *Env) ValidateNameValues() error {
 	for _, k := range javaOrder(e.nameKeys()) {
 		if e.Names[k] == "" {
 			return errorf("ExpressionAttributeNames contains invalid value: Empty attribute name for key %s", k)
@@ -104,39 +145,31 @@ func (e *Env) Validate() error {
 	return nil
 }
 
-// MaxAttributeName is the longest attribute name an ExpressionAttributeNames
-// value may hold, in bytes of UTF-8 (DynamoDB Local, every operation; the
-// ExtendDB suite measured the same limit on Amazon DynamoDB).
-const MaxAttributeName = 65535
-
-// ValidateKeys is the part of Validate that DynamoDB runs before it
-// validates attribute values: the maps are not empty, and their keys are
-// not too long and well formed. Empty attribute names are checked later.
-func (e *Env) ValidateKeys() error {
-	if e.Names != nil {
-		if len(e.Names) == 0 {
-			return errorf("ExpressionAttributeNames must not be empty")
-		}
-		if err := checkKeyLengths("ExpressionAttributeNames", e.nameKeys()); err != nil {
-			return err
-		}
-		for _, k := range javaOrder(e.nameKeys()) {
-			if !validPlaceholder(k, '#') {
-				return errorf("ExpressionAttributeNames contains invalid key: Syntax error; key: \"%s\"", k)
-			}
+func (e *Env) checkNameSyntax() error {
+	for _, k := range javaOrder(e.nameKeys()) {
+		if !validPlaceholder(k, '#') {
+			return errorf("ExpressionAttributeNames contains invalid key: Syntax error; key: \"%s\"", k)
 		}
 	}
-	if e.Values != nil {
-		if len(e.Values) == 0 {
-			return errorf("ExpressionAttributeValues must not be empty")
-		}
-		if err := checkKeyLengths("ExpressionAttributeValues", e.valueKeys()); err != nil {
-			return err
-		}
-		for _, k := range javaOrder(e.valueKeys()) {
-			if !validPlaceholder(k, ':') {
-				return errorf("ExpressionAttributeValues contains invalid key: Syntax error; key: \"%s\"", k)
-			}
+	return nil
+}
+
+// ValidateValueKeys checks the keys of ExpressionAttributeValues when
+// present: not empty, no key over MaxPlaceholderKey bytes, then keys of the
+// form :[A-Za-z0-9_]+. The service reports an invalid value after them.
+func (e *Env) ValidateValueKeys() error {
+	if e.Values == nil {
+		return nil
+	}
+	if len(e.Values) == 0 {
+		return errorf("ExpressionAttributeValues must not be empty")
+	}
+	if err := checkKeyLengths("ExpressionAttributeValues", e.valueKeys()); err != nil {
+		return err
+	}
+	for _, k := range javaOrder(e.valueKeys()) {
+		if !validPlaceholder(k, ':') {
+			return errorf("ExpressionAttributeValues contains invalid key: Syntax error; key: \"%s\"", k)
 		}
 	}
 	return nil

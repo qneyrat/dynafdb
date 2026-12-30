@@ -24,6 +24,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/fdbx/fdbtest"
 	"github.com/qneyrat/dynafdb/internal/server"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 type txnCase struct {
@@ -133,7 +134,7 @@ var quirkAnswers = map[string]string{
 	"bad ReturnValuesOnConditionCheckFailure": "400 {\"__type\":\"ValidationException\",\"message\":\"1 validation error detected: Value 'FOO' at 'transactItems.1.member.put.returnValuesOnConditionCheckFailure' failed to satisfy constraint: Member must satisfy enum value set: [ALL_OLD, NONE]\"}",
 	"bad ReturnConsumedCapacity":              "200 {}",
 	"key update second":                       "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
-	"key update + missing table":              "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Cannot do operations on a non-existent table\"}",
+	"key update + missing table":              "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Requested resource not found\"}",
 	"key update + duplicate":                  "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
 	"key update + missing key":                "400 {\"__type\":\"ValidationException\",\"message\":\"One of the required keys was not given a value\"}",
 	"check fails + key update":                "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
@@ -165,6 +166,7 @@ func TestOracleTransact(t *testing.T) {
 	}
 	url := newHTTP(t)
 	createTxnTables(t, url)
+	service := servicetest.Load(t, "oracle_txn")
 	quirks := 0
 	for _, c := range file.Cases {
 		var body []byte
@@ -188,6 +190,14 @@ func TestOracleTransact(t *testing.T) {
 			delete(g, "message")
 			delete(w, "message")
 		}
+		if c.Quirk == "" {
+			if diff, done := service.Check(c.Name, bodyAnswer(c.Status, w), bodyAnswer(st, g)); done {
+				if diff != "" {
+					t.Errorf("%s %s:\n%s", c.Op, c.Name, diff)
+				}
+				continue
+			}
+		}
 		same := st == c.Status && reflect.DeepEqual(g, w)
 		if c.Quirk != "" {
 			quirks++
@@ -206,6 +216,17 @@ func TestOracleTransact(t *testing.T) {
 		}
 	}
 	t.Logf("%d cases, %d documented quirks", len(file.Cases), quirks)
+}
+
+// bodyAnswer is a normalized response as the overrides of package
+// servicetest record it.
+func bodyAnswer(status int, body map[string]any) servicetest.Answer {
+	if status == 200 {
+		return servicetest.Answer{}
+	}
+	typ, _ := body["__type"].(string)
+	msg, _ := body["message"].(string)
+	return servicetest.Answer{Type: typ, Message: msg}
 }
 
 // The AWS SDK fills ClientRequestToken itself and parses

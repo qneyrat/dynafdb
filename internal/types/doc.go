@@ -71,7 +71,10 @@
 // Values.UnmarshalJSON records the entry in Error.Key, and
 // Error.ClientMessage picks the right form; a plain map[string]AV decoded by
 // encoding/json loses the key. Serialization errors are never wrapped and
-// carry no Key.
+// carry no Key. An invalid number is not wrapped either (service). Error.Untyped
+// marks a value that has no readable type (null, none, several, unknown): the
+// service answers such a body with older checks (protocol.OlderChecks), which
+// wrap every fault, and reports an untyped entry before the others.
 //
 // AV.UnmarshalJSON and Values reject a JSON null value with MsgNullValue and
 // allow one more nesting level than items (32): DynamoDB Local accepts such

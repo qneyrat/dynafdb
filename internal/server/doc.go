@@ -48,10 +48,12 @@
 //
 // # Decoding and validation order
 //
-// Handlers use protocol.Typed, or protocol.TypedPrecheck for single-table
-// item operations (TableName, table existence and ReturnValues are checked
-// before attribute values, as DynamoDB does). Validation messages come from
-// the catalog and engine packages and are checked against DynamoDB Local.
+// Handlers use protocol.Typed, or protocol.TypedPrecheck for the single-item
+// operations, Query and Scan: the service checks other members before it
+// reports an attribute value that does not decode, and all of that before it
+// looks the table up (package engine, request.go). Validation messages come
+// from the catalog and engine packages; the measured suite
+// (test/conformance) decides them, DynamoDB Local is the fast check.
 //
 // # Interception (Intercept)
 //

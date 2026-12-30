@@ -112,7 +112,11 @@
 // A table ARN ("arn:<partition>:dynamodb:<region>:<account>:table/<name>")
 // is accepted in place of TableName by DescribeTable and, through
 // engine.TableForRequest, the single-table data plane operations and the
-// batches (ResolveTableName, tablearn.go; DynamoDB Local's rules). An
+// batches (ResolveTableName, tablearn.go; DynamoDB Local's rules). The
+// single-table data plane operations then check the name with
+// CheckRequestTableName (the service's member constraints), the others with
+// CheckTableName. A missing table is NotFound() on the data plane and
+// TableNotFound(name), which names it, on the control plane. An
 // UpdateTable that changes the stream status refuses a capacity change
 // (MsgStreamAndCapacity, DynamoDB Local) and a GSI creation or deletion
 // (MsgStreamAndIndex, Amazon DynamoDB; stream_rules.go).

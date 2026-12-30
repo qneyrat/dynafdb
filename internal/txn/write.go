@@ -96,8 +96,9 @@ func newAction(i int, it api.TransactWriteItem) (*action, error) {
 }
 
 // parseExpressions checks the expressions of an action without its table
-// (placeholder maps, the size of the values, syntax, the resolved size of
-// each expression, unused placeholders): DynamoDB reports these
+// (placeholder maps, the size of the values, the syntax and the resolved
+// size of the ConditionExpression then of the UpdateExpression, unused
+// placeholders): DynamoDB reports these
 // before missing members, sizes, tables and keys. The engine parses them
 // again, with the table, in prepare.
 func (a *action) parseExpressions() error {
@@ -111,19 +112,19 @@ func (a *action) parseExpressions() error {
 	if err := engine.CheckValuesSize(env); err != nil {
 		return err
 	}
-	if a.update != nil {
-		if _, err := expr.ParseUpdate(*a.update, env); err != nil {
-			return exprError(err)
-		}
-		if err := engine.CheckResolvedSize(env, *a.update, engine.MsgUpdateTooLarge); err != nil {
-			return err
-		}
-	}
 	if a.cond != nil {
 		if _, err := expr.ParseCondition(*a.cond, env); err != nil {
 			return exprError(err)
 		}
 		if err := engine.CheckResolvedSize(env, *a.cond, engine.MsgConditionTooLarge); err != nil {
+			return err
+		}
+	}
+	if a.update != nil {
+		if _, err := expr.ParseUpdate(*a.update, env); err != nil {
+			return exprError(err)
+		}
+		if err := engine.CheckResolvedSize(env, *a.update, engine.MsgUpdateTooLarge); err != nil {
 			return err
 		}
 	}
@@ -290,12 +291,17 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 }
 
 // prepareActions runs the checks that come after the token: required
-// members, tables, ReturnValuesOnConditionCheckFailure, keys, the engine's
+// members, ReturnValuesOnConditionCheckFailure, tables, keys, the engine's
 // Prepare* and duplicate items.
 func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 	for _, a := range acts {
 		if err := a.nullMembers(); err != nil {
 			return err
+		}
+	}
+	for _, a := range acts {
+		if v := a.onFail; v != nil && *v != api.ReturnValuesOnConditionCheckFailureAllOld && *v != api.ReturnValuesOnConditionCheckFailureNone {
+			return badOnFailure(a.i, a.member, string(*v))
 		}
 	}
 	seen := make(map[string]bool, len(acts))
@@ -315,9 +321,6 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 			tables[*a.tableName] = t
 		}
 		a.t = t
-		if v := a.onFail; v != nil && *v != api.ReturnValuesOnConditionCheckFailureAllOld && *v != api.ReturnValuesOnConditionCheckFailureNone {
-			return badOnFailure(a.i, a.member, string(*v))
-		}
 		var kerr error
 		if a.kind == engine.WritePut {
 			kerr = types.ValidateItemKey(a.item, t.KeySchema)

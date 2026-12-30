@@ -312,12 +312,12 @@ func (c *Catalog) Mutate(ctx context.Context, name string, fn func(tr fdb.Transa
 		return nil, err
 	}
 	if t0 == nil {
-		return nil, NotFound()
+		return nil, TableNotFound(name)
 	}
 	return RunMarked(ctx, c, t0, func(tr fdb.Transaction) (*Table, error) {
 		return c.MutateTx(tr, name, func(tr fdb.Transaction, t *Table) error {
 			if t.ID != t0.ID {
-				return NotFound()
+				return TableNotFound(name)
 			}
 			return fn(tr, t)
 		})
@@ -332,7 +332,7 @@ func (c *Catalog) MutateTx(tr fdb.Transaction, name string, fn func(tr fdb.Trans
 		return nil, err
 	}
 	if cur == nil {
-		return nil, NotFound()
+		return nil, TableNotFound(name)
 	}
 	t := cur.Clone()
 	if err := fn(tr, t); err != nil {

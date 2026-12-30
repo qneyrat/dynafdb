@@ -101,26 +101,25 @@ func Typed[In, Out any](fn func(ctx context.Context, in *In) (Out, error)) Handl
 	}
 }
 
-// TypedPrecheck is Typed for the operations where DynamoDB runs some checks
-// before it validates attribute values. Unmarshal decodes the whole body
-// before returning an invalid attribute value's ValidationException (the
+// TypedPrecheck is Typed for the operations where the service runs some
+// checks before it reports an invalid attribute value. Unmarshal decodes the
+// whole body before returning the ValidationException of such a value (the
 // value is left zero, every other member is decoded); Typed returns that
-// error at once, TypedPrecheck first calls pre with the decoded input and
-// returns pre's error if any, the ValidationException otherwise. fn only
-// runs on a valid body; pre does not run then (fn does its own checks).
+// error at once, TypedPrecheck hands it to pre with the decoded input and
+// returns what pre returns: the error of an earlier check, or invalid itself
+// (pre may reword it, errors.As finds its *types.Error). fn only runs on a
+// valid body; pre does not run then (fn does its own checks).
 //
-// Observed on DynamoDB Local (testdata/local_av_precedence.json): PutItem,
-// GetItem, UpdateItem, DeleteItem, Query and Scan check TableName (missing,
-// invalid), the table's existence, ReturnValues and Query's IndexName
-// before attribute values, but parse ConditionExpression after them;
-// BatchWriteItem, BatchGetItem, TransactWriteItems and ExecuteStatement
-// validate attribute values first (use Typed).
-func TypedPrecheck[In, Out any](pre func(ctx context.Context, in *In) error, fn func(ctx context.Context, in *In) (Out, error)) Handler {
+// PutItem, GetItem, UpdateItem, DeleteItem, Query and Scan use it (package
+// engine, request.go). The batches, TransactGetItems and ExecuteStatement
+// validate attribute values first (use Typed); neither looks a table up
+// before an invalid value.
+func TypedPrecheck[In, Out any](pre func(in *In, invalid error) error, fn func(ctx context.Context, in *In) (Out, error)) Handler {
 	return func(ctx context.Context, req *Request) (any, error) {
 		in := new(In)
 		if err := Unmarshal(req.Body, in); err != nil {
 			if IsError(err, "ValidationException") {
-				if perr := pre(ctx, in); perr != nil {
+				if perr := pre(in, err); perr != nil {
 					return nil, perr
 				}
 			}

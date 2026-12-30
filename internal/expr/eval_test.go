@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qneyrat/dynafdb/internal/number"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -175,6 +176,16 @@ func itemString(it types.Item) string {
 	return string(b)
 }
 
+// serviceText is the service's text for a message recorded on DynamoDB
+// Local: too many digits has its own sentence (ExtendDB suite,
+// tests/test_scan_number_values.py).
+func serviceText(local string) string {
+	if local == "DynamoDB only supports precision up to 38 digits" {
+		return number.MsgPrecision
+	}
+	return local
+}
+
 func TestEvalCorpus(t *testing.T) { replayEval(t, "testdata/eval.json") }
 
 // TestAdvEvalCorpus replays testdata/adv_eval.json: adversarial evaluation cases
@@ -229,7 +240,7 @@ func replayEval(t *testing.T, path string) {
 				got, err = upd.ApplyUpdate(old, ks)
 			}
 			if c.Result.Error != "" {
-				if err == nil || err.Error() != c.Result.Error {
+				if err == nil || err.Error() != serviceText(c.Result.Error) {
 					t.Errorf("%s: got %s, want error %q", name, outcome(false, err), c.Result.Error)
 				}
 				continue
@@ -266,7 +277,7 @@ func replayEval(t *testing.T, path string) {
 				err = CheckKeyPaths(proj, ks)
 			}
 			if c.Result.Error != "" {
-				if err == nil || err.Error() != c.Result.Error {
+				if err == nil || err.Error() != serviceText(c.Result.Error) {
 					t.Errorf("%s: got %v, want error %q", name, err, c.Result.Error)
 				}
 				continue
@@ -294,7 +305,7 @@ func replayEval(t *testing.T, path string) {
 				kc, err = CheckKeyCondition(cond, ks)
 			}
 			if c.Result.Error != "" || err != nil {
-				if err == nil || err.Error() != c.Result.Error {
+				if err == nil || err.Error() != serviceText(c.Result.Error) {
 					t.Errorf("%s: got %v, want error %q", name, err, c.Result.Error)
 				}
 				continue

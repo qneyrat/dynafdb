@@ -97,7 +97,7 @@ func TestParseGolden(t *testing.T) {
 			continue
 		}
 		var ne *Error
-		if !errors.As(err, &ne) || ne.Message != *r.Msg {
+		if !errors.As(err, &ne) || ne.Message != serviceText(*r.Msg, r.In) {
 			t.Errorf("Parse(%q) = %v, %v; oracle error %q", r.In, d, err, *r.Msg)
 		}
 	}
@@ -111,6 +111,21 @@ func TestParseGolden(t *testing.T) {
 
 const eavPrefix = "ExpressionAttributeValues contains invalid value: "
 
+// serviceText is the service's text for a message recorded on DynamoDB Local
+// about the number in. Two differ (measured by the ExtendDB suite,
+// tests/test_scan_number_values.py): a string that is not a number is quoted
+// back, its digits of other scripts in ASCII, and too many digits has its own
+// sentence.
+func serviceText(local, in string) string {
+	switch local {
+	case "A value provided cannot be converted into a number":
+		return "The parameter cannot be converted to a numeric value: " + strings.NewReplacer("１", "1", "５", "5", "٠", "0", "١", "1", "٥", "5").Replace(in)
+	case "DynamoDB only supports precision up to 38 digits":
+		return "Attempting to store more than 38 significant digits in a Number"
+	}
+	return local
+}
+
 func TestArithGolden(t *testing.T) {
 	var rows []arithRow
 	loadJSON(t, "arith.json", &rows)
@@ -118,7 +133,7 @@ func TestArithGolden(t *testing.T) {
 		a := MustParse(r.A) // a was stored with PutItem, so it is valid
 		if r.Msg != nil && strings.HasPrefix(*r.Msg, eavPrefix) {
 			// :v itself was rejected: "<prefix><number message> for key :v".
-			want := strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v")
+			want := serviceText(strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v"), r.B)
 			if _, err := Parse(r.B); err == nil || err.Error() != want {
 				t.Errorf("Parse(%q) = %v, oracle %q", r.B, err, want)
 			}
@@ -148,7 +163,7 @@ func TestArithGolden(t *testing.T) {
 			}
 			continue
 		}
-		if err == nil || err.Error() != *r.Msg {
+		if err == nil || err.Error() != serviceText(*r.Msg, "") {
 			t.Errorf("%s %s %s = %v, %v; oracle %q", r.A, r.Op, r.B, got, err, *r.Msg)
 		}
 	}

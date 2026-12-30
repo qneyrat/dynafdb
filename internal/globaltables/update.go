@@ -157,11 +157,11 @@ func (s *Service) updateGlobal(ctx context.Context, c *cell, in *api.UpdateTable
 		return nil, err
 	}
 	if t0 == nil || t0.Status == catalog.StatusDeleting {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(name)
 	}
 	st := Get(t0)
 	if c.role == Strong && !st.VisibleTo(s.cfg.Region) {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(name)
 	}
 	if t0.Status == catalog.StatusCreating {
 		return nil, protocol.NewResourceInUseException(catalog.MsgTableBeingCreated(name))
@@ -444,7 +444,7 @@ func (s *Service) mutate(ctx context.Context, c *cell, t0 *catalog.Table, fn fun
 			return res{}, err
 		}
 		if cur == nil || cur.ID != t0.ID || cur.Status == catalog.StatusDeleting {
-			return res{}, catalog.NotFound()
+			return res{}, catalog.TableNotFound(t0.Name)
 		}
 		st := Get(cur)
 		if cur.Status == catalog.StatusUpdating || st.Pending() {

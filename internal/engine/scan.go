@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/capacity"
@@ -12,22 +11,21 @@ import (
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
-// Parallel scan messages (DynamoDB Local).
+// Parallel scan messages (the service, measured by the ExtendDB suite).
 const (
-	MsgSegmentWithoutTotal = "If segment is specified, total segment must also be specified"
-	MsgTotalWithoutSegment = "If total segments is specified, a particular segment must also be specified for this request"
-	msgSegmentRange        = "1 validation error detected: Value '%d' at 'segment' failed to satisfy constraint: Member must have value less than or equal to %d"
-	msgTotalSegmentsRange  = "1 validation error detected: Value '%d' at 'totalSegments' failed to satisfy constraint: Member must have value less than or equal to %d"
+	MsgSegmentWithoutTotal = "The TotalSegments parameter is required but was not present in the request when Segment parameter is present"
+	MsgTotalWithoutSegment = "The Segment parameter is required but was not present in the request when parameter TotalSegments is present"
+	MsgSegmentRange        = "The Segment parameter is zero-based and must be less than parameter TotalSegments"
 )
 
 // Scan implements the Scan operation: one page, read in its own snapshot
 // transaction.
 func (e *Engine) Scan(ctx context.Context, in *api.ScanInput) (*api.ScanOutput, error) {
-	t, err := e.TableForRequest(ctx, in.TableName)
+	t, r, err := e.readTable(ctx, in.TableName, scanMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	s, err := e.prepareScan(t, in)
+	s, err := bindScan(t, in, r)
 	if err != nil {
 		return nil, err
 	}
@@ -37,38 +35,7 @@ func (e *Engine) Scan(ctx context.Context, in *api.ScanInput) (*api.ScanOutput, 
 	}
 	capacity.Record(ctx, capacity.Read, pg.consumed)
 	return &api.ScanOutput{Items: pg.items, Count: int32(pg.count), ScannedCount: int32(pg.scanned),
-		LastEvaluatedKey: pg.lek, ConsumedCapacity: readCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
-}
-
-// PrecheckScan runs the checks DynamoDB makes before it rejects an invalid
-// attribute value (protocol.TypedPrecheck): TableName, the table,
-// IndexName, ConsistentRead on a GSI and Limit.
-func (e *Engine) PrecheckScan(ctx context.Context, in *api.ScanInput) error {
-	t, err := e.TableForRequest(ctx, in.TableName)
-	if err != nil {
-		return err
-	}
-	_, _, _, err = scanHead(t, true, in)
-	return err
-}
-
-// checkSegments validates Segment and TotalSegments.
-func checkSegments(seg, total *int32) error {
-	switch {
-	case seg == nil && total == nil:
-		return nil
-	case total == nil:
-		return validation(MsgSegmentWithoutTotal)
-	case seg == nil:
-		return validation(MsgTotalWithoutSegment)
-	}
-	if *seg < 0 || *seg >= *total {
-		return validation(fmt.Sprintf(msgSegmentRange, *seg, int64(*total)-1))
-	}
-	if *total > keys.MaxTotalSegments {
-		return validation(fmt.Sprintf(msgTotalSegmentsRange, *total, keys.MaxTotalSegments))
-	}
-	return nil
+		LastEvaluatedKey: pg.lek, ConsumedCapacity: ConsumedCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
 }
 
 // scanSpace returns the hashed key space a Scan reads.
@@ -82,96 +49,23 @@ func scanSpace(t *catalog.Table, ix *catalog.Index) []byte {
 	return keys.LSISpace(t.Prefix, ix.Num)
 }
 
-// prepareScan validates a Scan in DynamoDB's order (testdata/oracle_read.json).
-// scanHead runs the checks of a Scan up to the placeholder maps: they come
-// before attribute values are validated (PrecheckScan) and start
-// prepareScan.
-func scanHead(t *catalog.Table, pre bool, in *api.ScanInput) (*readParams, *catalog.Index, *expr.Env, error) {
+// bindScan checks a parsed Scan against its table: index, ConsistentRead on a
+// GSI, start key, Select on the index, key paths, attributes the index does
+// not project.
+func bindScan(t *catalog.Table, in *api.ScanInput, r *readRequest) (*readSpec, error) {
 	ix, err := lookupIndex(t, in.IndexName)
 	if err != nil {
-		return nil, nil, nil, err
-	}
-	p := &readParams{t: t, ix: ix, sel: in.Select, attrs: in.AttributesToGet, projection: in.ProjectionExpression,
-		consistent: in.ConsistentRead != nil && *in.ConsistentRead}
-	if ix != nil && ix.Global && p.consistent {
-		return nil, nil, nil, validation(MsgConsistentGSI)
-	}
-	if in.ProjectionExpression == nil && in.FilterExpression == nil && len(in.ExpressionAttributeNames) > 0 {
-		return nil, nil, nil, validation(MsgNamesWithoutExpr)
-	}
-	if in.FilterExpression == nil && len(in.ExpressionAttributeValues) > 0 {
-		return nil, nil, nil, validation(MsgValuesWithoutScan)
-	}
-	if in.Limit != nil && *in.Limit < 1 {
-		return nil, nil, nil, validation(MsgLimit)
-	}
-	if len(in.AttributesToGet) > 0 {
-		p.legacyNames = append(p.legacyNames, "AttributesToGet")
-	}
-	if in.ScanFilter != nil {
-		p.legacyNames = append(p.legacyNames, "ScanFilter")
-	}
-	if in.ConditionalOperator != nil {
-		p.legacyNames = append(p.legacyNames, "ConditionalOperator")
-	}
-	if in.ProjectionExpression != nil {
-		p.exprNames = append(p.exprNames, "ProjectionExpression")
-	}
-	if in.FilterExpression != nil {
-		p.exprNames = append(p.exprNames, "FilterExpression")
-	}
-	if err := p.mixing(); err != nil {
-		return nil, nil, nil, err
-	}
-	env := newEnv(in.ExpressionAttributeNames, in.ExpressionAttributeValues)
-	if len(p.exprNames) > 0 {
-		validate := env.Validate
-		if pre {
-			validate = env.ValidateKeys // names are checked after the values
-		}
-		if err := validate(); err != nil {
-			return nil, nil, nil, clientError(err)
-		}
-		if env.ValuesSize() > expr.MaxValuesSize {
-			return nil, nil, nil, validation(MsgValuesTooLarge)
-		}
-	}
-	return p, ix, env, nil
-}
-
-func (e *Engine) prepareScan(t *catalog.Table, in *api.ScanInput) (*readSpec, error) {
-	p, ix, env, err := scanHead(t, false, in)
-	if err != nil {
 		return nil, err
 	}
-	var filter expr.Condition
-	if in.FilterExpression != nil {
-		if filter, err = expr.ParseFilter(*in.FilterExpression, env); err != nil {
-			return nil, clientError(err)
-		}
-		if env.ResolvedSize(*in.FilterExpression) > expr.MaxResolvedSize {
-			return nil, validation(MsgFilterTooLarge)
-		}
-	} else if filter, err = legacyFilter(in.ScanFilter, in.ConditionalOperator); err != nil {
-		return nil, err
-	}
-	proj, projPaths, err := parseReadProjection(in.ProjectionExpression, in.AttributesToGet, env)
-	if err != nil {
-		return nil, err
-	}
-	if err := env.CheckUnused(); err != nil {
-		return nil, clientError(err)
+	if ix != nil && ix.Global && r.consistent {
+		return nil, validation(MsgConsistentGSI)
 	}
 	if in.ExclusiveStartKey != nil {
 		if err := startKey(in.ExclusiveStartKey, t, ix); err != nil {
 			return nil, err
 		}
 	}
-	sel, err := p.checkSelect()
-	if err != nil {
-		return nil, err
-	}
-	if err := checkSegments(in.Segment, in.TotalSegments); err != nil {
+	if err := r.checkSelectIndex(ix); err != nil {
 		return nil, err
 	}
 	seg, total := 0, 1
@@ -202,21 +96,21 @@ func (e *Engine) prepareScan(t *catalog.Table, in *api.ScanInput) (*readSpec, er
 		ixKS = indexKeySchemas(ix)
 	}
 	if in.FilterExpression != nil {
-		if err := checkKeyPaths(filter, t, ixKS); err != nil {
+		if err := checkKeyPaths(r.filterCond, t, ixKS); err != nil {
 			return nil, clientError(err)
 		}
 	}
 	if in.ProjectionExpression != nil {
-		if err := checkKeyPaths(&expr.Projection{Paths: projPaths}, t, ixKS); err != nil {
+		if err := checkKeyPaths(&expr.Projection{Paths: r.projPaths}, t, ixKS); err != nil {
 			return nil, clientError(err)
 		}
 	}
-	projNames := projectionNames(projPaths)
+	projNames := projectionNames(r.projPaths)
 	if err := checkProjected(t, ix, projNames); err != nil {
 		return nil, err
 	}
-	s := &readSpec{t: t, ix: ix, consistent: p.consistent, filter: filter, proj: proj, count: sel == selectCount,
-		ixPaths: indexPaths(t, ix), fetch: lsiFetch(t, ix, sel, projNames)}
+	s := &readSpec{t: t, ix: ix, consistent: r.consistent, filter: r.filterCond, proj: r.proj, count: r.selected == selectCount,
+		ixPaths: indexPaths(t, ix), fetch: lsiFetch(t, ix, r.selected, projNames)}
 	if in.Limit != nil {
 		s.limit = int(*in.Limit)
 	}

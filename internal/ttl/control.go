@@ -41,12 +41,21 @@ func checkTableName(name *string) error {
 	return catalog.CheckTableName(name)
 }
 
+// table is Catalog.Get with the control plane's wording for a missing table.
+func (s *Service) table(ctx context.Context, name string) (*catalog.Table, error) {
+	t, err := s.Catalog.Get(ctx, name)
+	if protocol.IsError(err, "ResourceNotFoundException") {
+		return nil, catalog.TableNotFound(name)
+	}
+	return t, err
+}
+
 // DescribeTimeToLive implements the operation.
 func (s *Service) DescribeTimeToLive(ctx context.Context, in *api.DescribeTimeToLiveInput) (*api.DescribeTimeToLiveOutput, error) {
 	if err := checkTableName(in.TableName); err != nil {
 		return nil, err
 	}
-	t, err := s.Catalog.Get(ctx, *in.TableName)
+	t, err := s.table(ctx, *in.TableName)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +121,7 @@ func (s *Service) UpdateTimeToLive(ctx context.Context, in *api.UpdateTimeToLive
 		return nil, err
 	}
 	name := *in.TableName
-	t0, err := s.Catalog.Get(ctx, name)
+	t0, err := s.table(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +143,7 @@ func (s *Service) UpdateTimeToLive(ctx context.Context, in *api.UpdateTimeToLive
 			return struct{}{}, err
 		}
 		if cur == nil || !cur.Active() || cur.ID != t0.ID {
-			return struct{}{}, catalog.NotFound()
+			return struct{}{}, catalog.TableNotFound(name)
 		}
 		if err := validate(cur, spec); err != nil {
 			return struct{}{}, err

@@ -129,7 +129,7 @@ func (s *Service) tableFor(ctx context.Context, c *cell, name string) (*catalog.
 		return nil, err
 	}
 	if t == nil || t.Status == catalog.StatusDeleting || (c.role == Strong && !Get(t).VisibleTo(s.cfg.Region)) {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(name)
 	}
 	return t, nil
 }

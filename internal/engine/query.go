@@ -31,17 +31,13 @@ const PageBytes = 1 << 20
 // LastEvaluatedKey.
 const indexFetchBytes = 8 << 20
 
-// Messages of Query and Scan, word for word from DynamoDB Local
-// (testdata/oracle_read.json).
+// Messages of Query and Scan: the service's where the ExtendDB suite measured
+// it, else DynamoDB Local's (testdata/oracle_read.json).
 const (
-	MsgLimit               = "Limit must be greater than or equal to 1"
 	MsgNoKeyCondition      = "Either the KeyConditions or KeyConditionExpression parameter must be specified in the request."
-	MsgSelectEnum          = "Select must be ALL_ATTRIBUTES, ALL_PROJECTED_ATTRIBUTES, COUNT, or SPECIFIC_ATTRIBUTES"
 	MsgSelectSpecific      = "Must specify the AttributesToGet or ProjectionExpression when choosing to get SPECIFIC_ATTRIBUTES"
 	MsgAllProjectedNoIndex = "ALL_PROJECTED_ATTRIBUTES can be used only when Querying using an IndexName"
 	MsgConsistentGSI       = "Consistent reads are not supported on global secondary indexes"
-	MsgValuesWithoutQuery  = "ExpressionAttributeValues can only be specified when using expressions: FilterExpression and KeyConditionExpression are null"
-	MsgValuesWithoutScan   = "ExpressionAttributeValues can only be specified when using expressions: FilterExpression is null"
 	MsgCondOpTwoElements   = "ConditionalOperator can only be used when Filter or Expected has two or more elements"
 	MsgConditionsEmpty     = "Conditions must be at least length 1"
 	MsgValuesTooLarge      = "ExpressionAttributeValues exceeds max size"
@@ -304,67 +300,6 @@ const (
 	selectSpecific
 	selectCount
 )
-
-// readParams are the members Query and Scan share.
-type readParams struct {
-	t           *catalog.Table
-	ix          *catalog.Index
-	sel         *api.Select
-	attrs       []string
-	projection  *string
-	consistent  bool
-	legacyNames []string // legacy members present, in DynamoDB's order
-	exprNames   []string // expression members present, in DynamoDB's order
-}
-
-// checkSelect validates Select against the projection and the index.
-func (p *readParams) checkSelect() (selectMode, error) {
-	what := ""
-	switch {
-	case p.projection != nil:
-		what = "ProjectionExpression"
-	case len(p.attrs) > 0:
-		what = "AttributesToGet"
-	}
-	if p.sel == nil {
-		switch {
-		case what != "":
-			return selectSpecific, nil
-		case p.ix != nil:
-			return selectProjected, nil
-		}
-		return selectAll, nil
-	}
-	switch *p.sel {
-	case api.SelectAllAttributes:
-		if what != "" {
-			return 0, validation(fmt.Sprintf(msgSelectWith, what, "ALL_ATTRIBUTES"))
-		}
-		if p.ix != nil && p.ix.Global && p.ix.Projection.Type != catalog.ProjectAll {
-			return 0, validation(fmt.Sprintf(msgSelectAllGSI, p.ix.Name))
-		}
-		return selectAll, nil
-	case api.SelectAllProjectedAttributes:
-		if what != "" {
-			return 0, validation(fmt.Sprintf(msgSelectWith, what, "ALL_PROJECTED_ATTRIBUTES"))
-		}
-		if p.ix == nil {
-			return 0, validation(MsgAllProjectedNoIndex)
-		}
-		return selectProjected, nil
-	case api.SelectCount:
-		if what != "" {
-			return 0, validation(fmt.Sprintf(msgSelectWith, what, "only the Count"))
-		}
-		return selectCount, nil
-	case api.SelectSpecificAttributes:
-		if what == "" {
-			return 0, validation(MsgSelectSpecific)
-		}
-		return selectSpecific, nil
-	}
-	return 0, validation(MsgSelectEnum)
-}
 
 // conditionNames returns the top-level attribute names a condition reads,
 // in textual order, without duplicates.
@@ -717,16 +652,7 @@ func applyStart(s *readSpec, esk types.Item) error {
 	return nil
 }
 
-// mixing returns DynamoDB's error for legacy and expression members used
-// together.
-func (p *readParams) mixing() error {
-	if len(p.legacyNames) > 0 && len(p.exprNames) > 0 {
-		return mixingError(p.legacyNames, p.exprNames)
-	}
-	return nil
-}
-
-// projection parses ProjectionExpression or AttributesToGet (env already
+// parseReadProjection parses ProjectionExpression or AttributesToGet (env already
 // validated). It returns the projector and the paths.
 func parseReadProjection(pe *string, attrs []string, env *expr.Env) (*Projector, []expr.Path, error) {
 	if pe != nil {
@@ -751,27 +677,27 @@ func parseReadProjection(pe *string, attrs []string, env *expr.Env) (*Projector,
 	return p, p.paths, nil
 }
 
-// legacyFilter translates QueryFilter or ScanFilter with ConditionalOperator.
+// legacyFilter translates QueryFilter or ScanFilter with ConditionalOperator
+// (checkConditionalOperator passed); an empty filter is no filter.
 func legacyFilter(filter map[string]api.Condition, condOp *api.ConditionalOperator) (expr.Condition, error) {
-	if len(filter) == 0 {
-		// An empty filter is no filter (DynamoDB Local).
-		if condOp != nil {
-			return nil, validation(MsgCondOpWithoutExpected)
-		}
-		return nil, nil
-	}
-	if condOp != nil && len(filter) < 2 {
-		return nil, validation(MsgCondOpTwoElements)
-	}
-	exp := make(map[string]api.ExpectedAttributeValue, len(filter))
-	for _, name := range sortedNames(filter) {
-		c := filter[name]
-		if c.ComparisonOperator == nil {
-			return nil, validation("Comparison type does not exist in DynamoDB")
-		}
-		exp[name] = legacyExpected(c)
+	exp, err := legacyConditions(filter)
+	if err != nil {
+		return nil, err
 	}
 	return legacyCondition(exp, condOp)
+}
+
+// legacyConditions turns the conditions of QueryFilter, ScanFilter or
+// KeyConditions into Expected entries and checks their fields.
+func legacyConditions(conds map[string]api.Condition) (map[string]api.ExpectedAttributeValue, error) {
+	out := make(map[string]api.ExpectedAttributeValue, len(conds))
+	for _, name := range sortedNames(conds) {
+		if conds[name].ComparisonOperator == nil {
+			return nil, validation(msgNoComparison)
+		}
+		out[name] = legacyExpected(conds[name])
+	}
+	return out, checkExpectedFields(out)
 }
 
 // legacyExpected turns a Condition into the ExpectedAttributeValue the
@@ -803,65 +729,27 @@ func filterKeyAttr(member string, filter expr.Condition, keyNames []string) erro
 	return nil
 }
 
-// PrecheckQuery runs the checks DynamoDB makes before it rejects an
-// invalid attribute value (protocol.TypedPrecheck): TableName, the table,
-// Limit, IndexName, mixed legacy and expression parameters and the
-// placeholder maps (keys, names; the values are checked next).
-func (e *Engine) PrecheckQuery(ctx context.Context, in *api.QueryInput) error {
-	t, err := e.TableForRequest(ctx, in.TableName)
+// readTable is requestTable for Query and Scan.
+func (e *Engine) readTable(ctx context.Context, name *string, m *readMembers) (*catalog.Table, *readRequest, error) {
+	n, err := requestTableName(name)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	if _, _, _, err = queryHead(t, true, in); err != nil {
-		return err
+	r, err := parseRead(m, invalidValues{})
+	if err != nil {
+		return nil, nil, err
 	}
-	// The invalid value may be in KeyConditions (the
-	// ExpressionAttributeValues all decoded): a FilterExpression beside
-	// KeyConditions is parsed first ("The expression can not be empty",
-	// an undefined value: DynamoDB Local; ExtendDB suite,
-	// tests/test_empty_expression.py).
-	if in.FilterExpression != nil && in.KeyConditionExpression == nil && in.KeyConditions != nil && valuesDecoded(in.ExpressionAttributeValues) {
-		env := newEnv(in.ExpressionAttributeNames, in.ExpressionAttributeValues)
-		if err := env.Validate(); err != nil {
-			return clientError(err)
-		}
-		if _, err := expr.ParseFilter(*in.FilterExpression, env); err != nil {
-			return clientError(err)
-		}
-	}
-	return nil
-}
-
-// valuesDecoded reports whether every ExpressionAttributeValues entry
-// decoded (an invalid entry leaves the names with zero values,
-// types.Values.UnmarshalJSON).
-func valuesDecoded(vs types.Values) bool {
-	for _, v := range vs {
-		if v.Kind == types.KindInvalid {
-			return false
-		}
-	}
-	return true
-}
-
-// readCapacity is ConsumedCapacity for Query and Scan: DynamoDB Local
-// answers an unknown ReturnConsumedCapacity as INDEXES there.
-func readCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity) *api.ConsumedCapacity {
-	if mode != nil {
-		if _, ok := capacity.ParseMode(string(*mode)); !ok {
-			mode = api.Ptr(api.ReturnConsumedCapacityIndexes)
-		}
-	}
-	return ConsumedCapacity(c, mode)
+	t, err := e.Catalog.Get(ctx, n)
+	return t, r, err
 }
 
 // Query implements the Query operation.
 func (e *Engine) Query(ctx context.Context, in *api.QueryInput) (*api.QueryOutput, error) {
-	t, err := e.TableForRequest(ctx, in.TableName)
+	t, r, err := e.readTable(ctx, in.TableName, queryMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	s, err := e.prepareQuery(t, in)
+	s, err := bindQuery(t, in, r)
 	if err != nil {
 		return nil, err
 	}
@@ -871,113 +759,21 @@ func (e *Engine) Query(ctx context.Context, in *api.QueryInput) (*api.QueryOutpu
 	}
 	capacity.Record(ctx, capacity.Read, pg.consumed)
 	return &api.QueryOutput{Items: pg.items, Count: int32(pg.count), ScannedCount: int32(pg.scanned),
-		LastEvaluatedKey: pg.lek, ConsumedCapacity: readCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
+		LastEvaluatedKey: pg.lek, ConsumedCapacity: ConsumedCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
 }
 
-// prepareQuery validates a Query in DynamoDB's order (testdata/oracle_read.json).
-// queryHead runs the checks of a Query up to the placeholder maps: they
-// come before attribute values are validated (PrecheckQuery) and start
-// prepareQuery.
-func queryHead(t *catalog.Table, pre bool, in *api.QueryInput) (*readParams, *catalog.Index, *expr.Env, error) {
-	if in.Limit != nil && *in.Limit < 1 {
-		return nil, nil, nil, validation(MsgLimit)
-	}
+// bindQuery checks a parsed Query against its table: index, key paths,
+// ConsistentRead on a GSI, the key condition and its values, the start key,
+// the filter, Select on the index, attributes the index does not project.
+func bindQuery(t *catalog.Table, in *api.QueryInput, r *readRequest) (*readSpec, error) {
 	ix, err := lookupIndex(t, in.IndexName)
 	if err != nil {
-		return nil, nil, nil, err
-	}
-	p := &readParams{t: t, ix: ix, sel: in.Select, attrs: in.AttributesToGet, projection: in.ProjectionExpression,
-		consistent: in.ConsistentRead != nil && *in.ConsistentRead}
-	// KeyConditions only counts as a legacy member next to a
-	// KeyConditionExpression (it may be used with FilterExpression and
-	// ProjectionExpression); an empty AttributesToGet is absent.
-	if len(in.AttributesToGet) > 0 {
-		p.legacyNames = append(p.legacyNames, "AttributesToGet")
-	}
-	if in.QueryFilter != nil {
-		p.legacyNames = append(p.legacyNames, "QueryFilter")
-	}
-	if in.ConditionalOperator != nil {
-		p.legacyNames = append(p.legacyNames, "ConditionalOperator")
-	}
-	if in.KeyConditions != nil && in.KeyConditionExpression != nil {
-		p.legacyNames = append(p.legacyNames, "KeyConditions")
-	}
-	if in.ProjectionExpression != nil {
-		p.exprNames = append(p.exprNames, "ProjectionExpression")
-	}
-	if in.FilterExpression != nil {
-		p.exprNames = append(p.exprNames, "FilterExpression")
-	}
-	if in.KeyConditionExpression != nil {
-		p.exprNames = append(p.exprNames, "KeyConditionExpression")
-	}
-	if err := p.mixing(); err != nil {
-		return nil, nil, nil, err
-	}
-	if len(p.exprNames) == 0 && len(in.ExpressionAttributeNames) > 0 {
-		return nil, nil, nil, validation(MsgNamesWithoutExpr)
-	}
-	if in.FilterExpression == nil && in.KeyConditionExpression == nil && len(in.ExpressionAttributeValues) > 0 {
-		return nil, nil, nil, validation(MsgValuesWithoutQuery)
-	}
-	env := newEnv(in.ExpressionAttributeNames, in.ExpressionAttributeValues)
-	if len(p.exprNames) > 0 {
-		validate := env.Validate
-		if pre {
-			validate = env.ValidateKeys // names are checked after the values
-		}
-		if err := validate(); err != nil {
-			return nil, nil, nil, clientError(err)
-		}
-		if env.ValuesSize() > expr.MaxValuesSize {
-			return nil, nil, nil, validation(MsgValuesTooLarge)
-		}
-	}
-	return p, ix, env, nil
-}
-
-func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, error) {
-	p, ix, env, err := queryHead(t, false, in)
-	if err != nil {
 		return nil, err
 	}
-	var filter expr.Condition
+	filter, kcCond := r.filterCond, r.keyCond
 	filterMember := "Filter Expression"
-	if in.FilterExpression != nil {
-		if filter, err = expr.ParseFilter(*in.FilterExpression, env); err != nil {
-			return nil, clientError(err)
-		}
-		if env.ResolvedSize(*in.FilterExpression) > expr.MaxResolvedSize {
-			return nil, validation(MsgFilterTooLarge)
-		}
-	} else {
+	if in.FilterExpression == nil {
 		filterMember = "QueryFilter"
-		if filter, err = legacyFilter(in.QueryFilter, in.ConditionalOperator); err != nil {
-			return nil, err
-		}
-	}
-	proj, projPaths, err := parseReadProjection(in.ProjectionExpression, in.AttributesToGet, env)
-	if err != nil {
-		return nil, err
-	}
-	var kcCond expr.Condition
-	if in.KeyConditionExpression != nil {
-		if kcCond, err = expr.ParseKeyCondition(*in.KeyConditionExpression, env); err != nil {
-			return nil, clientError(err)
-		}
-	}
-	var legacyKC map[string]expr.Condition
-	if in.KeyConditions != nil {
-		if legacyKC, err = legacyKeyConditions(in.KeyConditions); err != nil {
-			return nil, err
-		}
-	}
-	if err := env.CheckUnused(); err != nil {
-		return nil, clientError(err)
-	}
-	if in.KeyConditionExpression == nil && in.KeyConditions == nil {
-		return nil, validation(MsgNoKeyCondition)
 	}
 	var ixKS []types.KeySchema
 	if ix != nil {
@@ -989,7 +785,7 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 		}
 	}
 	if in.ProjectionExpression != nil {
-		if err := checkKeyPaths(&expr.Projection{Paths: projPaths}, t, ixKS); err != nil {
+		if err := checkKeyPaths(&expr.Projection{Paths: r.projPaths}, t, ixKS); err != nil {
 			return nil, clientError(err)
 		}
 	}
@@ -1002,7 +798,7 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 			return nil, clientError(err)
 		}
 	}
-	if ix != nil && ix.Global && p.consistent {
+	if ix != nil && ix.Global && r.consistent {
 		return nil, validation(MsgConsistentGSI)
 	}
 	ks := readSchema(t, ix)
@@ -1016,7 +812,7 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 			mkc, err = expr.CheckMultiKeyCondition(kcCond, ix.HashAttrs(), ix.RangeAttrs())
 			err = clientError(err)
 		} else {
-			mkc, err = legacyMultiKeyCondition(legacyKC, in.KeyConditions, ix)
+			mkc, err = legacyMultiKeyCondition(r.legacyKey, in.KeyConditions, ix)
 		}
 		if err == nil {
 			err = checkMultiKeyConditionValues(mkc, ix)
@@ -1026,7 +822,7 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 			err = clientError(err)
 		}
 	default:
-		kc, err = legacyKeyCondition(legacyKC, in.KeyConditions, ks)
+		kc, err = legacyKeyCondition(r.legacyKey, in.KeyConditions, ks)
 	}
 	if err != nil {
 		return nil, err
@@ -1064,17 +860,16 @@ func (e *Engine) prepareQuery(t *catalog.Table, in *api.QueryInput) (*readSpec, 
 	if err := checkFilterProjected(t, ix, filter); err != nil {
 		return nil, err
 	}
-	sel, err := p.checkSelect()
-	if err != nil {
+	if err := r.checkSelectIndex(ix); err != nil {
 		return nil, err
 	}
-	projNames := projectionNames(projPaths)
+	projNames := projectionNames(r.projPaths)
 	if err := checkProjected(t, ix, projNames); err != nil {
 		return nil, err
 	}
-	s := &readSpec{t: t, ix: ix, consistent: p.consistent, filter: filter, proj: proj, count: sel == selectCount,
+	s := &readSpec{t: t, ix: ix, consistent: r.consistent, filter: filter, proj: r.proj, count: r.selected == selectCount,
 		reverse: in.ScanIndexForward != nil && !*in.ScanIndexForward, ixPaths: indexPaths(t, ix),
-		fetch: lsiFetch(t, ix, sel, projNames)}
+		fetch: lsiFetch(t, ix, r.selected, projNames)}
 	if in.Limit != nil {
 		s.limit = int(*in.Limit)
 	}
@@ -1209,13 +1004,13 @@ func legacyKeyConditions(kc map[string]api.Condition) (map[string]expr.Condition
 	if len(kc) == 0 {
 		return nil, validation(MsgConditionsEmpty)
 	}
+	exp, err := legacyConditions(kc)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]expr.Condition, len(kc))
-	for _, name := range sortedNames(kc) {
-		c := kc[name]
-		if c.ComparisonOperator == nil {
-			return nil, validation("Comparison type does not exist in DynamoDB")
-		}
-		cond, err := expectedCondition(name, legacyExpected(c))
+	for _, name := range sortedNames(exp) {
+		cond, err := expectedCondition(name, exp[name])
 		if err != nil {
 			return nil, err
 		}

@@ -297,7 +297,7 @@ func decompress(r io.Reader, compression string) (io.Reader, func(), error) {
 func classify(err error) error {
 	var te *types.Error
 	if errors.As(err, &te) {
-		fatal := te.Reason == types.ReasonSyntax || te.Reason == types.ReasonNumber && strings.Contains(te.Message, number.MsgNotANumber)
+		fatal := te.Reason == types.ReasonSyntax || te.NotANumber || te.Message == types.MsgNullNSMember
 		return &rowError{msg: te.Message, fatal: fatal}
 	}
 	return &rowError{msg: err.Error(), fatal: true}
@@ -356,7 +356,7 @@ func (j *jsonReader) Next() (types.Item, error) {
 // there (measured by ExtendDB on DynamoDB, 2026-11-11), while the item
 // operations read it as an overflow.
 func importNumberOK(s string) bool {
-	if _, err := number.Parse(s); err != nil && err.Error() == number.MsgNotANumber {
+	if _, err := number.Parse(s); number.IsNotANumber(err) {
 		return false
 	}
 	if i := strings.IndexAny(s, "eE"); i >= 0 {

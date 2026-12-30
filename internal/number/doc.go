@@ -2,8 +2,9 @@
 //
 // A DynamoDB number has at most 38 significant digits and is either zero or
 // has a magnitude between 1E-130 and 9.9999999999999999999999999999999999999E+125.
-// Every behaviour below was checked against DynamoDB Local; the observed
-// answers are frozen in testdata/*.json and replayed by the tests
+// Every behaviour below was checked against DynamoDB Local, but for the texts of
+// MsgNotANumber and MsgPrecision, which are the service's; the observed answers are frozen in
+// testdata/*.json and replayed by the tests
 // (testdata/adv_*.json adds every BMP character with a digit value, 38-digit
 // forms at both ends of the range, arithmetic whose carry or cancellation
 // crosses the limits, and N order over every exponent).

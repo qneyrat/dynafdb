@@ -27,22 +27,21 @@ func OriginFromContext(ctx context.Context, op string) Origin {
 
 // TableForRequest checks TableName (a table name or a table ARN,
 // catalog.ResolveTableName) and returns the active table (or the
-// ValidationException / ResourceNotFoundException DynamoDB sends). It reads
-// the catalog through its cache in a short read transaction.
+// ValidationException / ResourceNotFoundException the service sends). It
+// reads the catalog through its cache in a short read transaction. The
+// single-table operations check the rest of the request between the two
+// (request.go).
 func (e *Engine) TableForRequest(ctx context.Context, name *string) (*catalog.Table, error) {
-	name, err := catalog.ResolveTableName(name)
+	n, err := requestTableName(name)
 	if err != nil {
 		return nil, err
 	}
-	if err := catalog.CheckTableName(name); err != nil {
-		return nil, err
-	}
-	return e.Catalog.Get(ctx, *name)
+	return e.Catalog.Get(ctx, n)
 }
 
 // ConsumedCapacity converts accumulated units to the response member for
-// the requested mode (nil for NONE, absent or unknown: DynamoDB Local
-// ignores an unknown ReturnConsumedCapacity).
+// the requested mode (nil for NONE or absent; an unknown one is refused
+// before, checkReturnConsumedCapacity).
 func ConsumedCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity) *api.ConsumedCapacity {
 	if mode == nil {
 		return nil
@@ -75,60 +74,48 @@ func ConsumedCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity) *ap
 }
 
 func checkOnFailure(v *api.ReturnValuesOnConditionCheckFailure) (bool, error) {
-	if v == nil {
-		return false, nil
+	if err := checkEnum("returnValuesOnConditionCheckFailure", v, "ALL_OLD", "NONE"); err != nil {
+		return false, err
 	}
-	switch *v {
-	case api.ReturnValuesOnConditionCheckFailureAllOld:
-		return true, nil
-	case api.ReturnValuesOnConditionCheckFailureNone:
-		return false, nil
-	}
-	return false, validation("1 validation error detected: Value '" + string(*v) + "' at 'returnValuesOnConditionCheckFailure' failed to satisfy constraint: Member must satisfy enum value set: [ALL_OLD, NONE]")
+	return v != nil && *v == api.ReturnValuesOnConditionCheckFailureAllOld, nil
 }
 
-func checkReturnValues(v *api.ReturnValue, allowed ...api.ReturnValue) (api.ReturnValue, error) {
+// checkReturnValues validates ReturnValues: a value outside the enum, whose
+// message names neither the member nor the value and lists UPDATE_NEW (sic),
+// then, but for UpdateItem, a value other than ALL_OLD and NONE.
+func checkReturnValues(v *api.ReturnValue, isUpdate bool) (api.ReturnValue, error) {
 	if v == nil {
 		return api.ReturnValueNone, nil
 	}
-	if *v == api.ReturnValueNone {
+	switch *v {
+	case api.ReturnValueNone, api.ReturnValueAllOld:
 		return *v, nil
-	}
-	for _, a := range allowed {
-		if *v == a {
+	case api.ReturnValueUpdatedOld, api.ReturnValueAllNew, api.ReturnValueUpdatedNew:
+		if isUpdate {
 			return *v, nil
 		}
+		return "", validation(MsgReturnValuesPut)
 	}
-	return "", validation(MsgInvalidReturnValues)
-}
-
-// CheckReturnValues validates ReturnValues for an operation ("PutItem",
-// "DeleteItem", "UpdateItem"); the server's pre-check uses it.
-func CheckReturnValues(op string, v *api.ReturnValue) error {
-	var err error
-	switch op {
-	case "UpdateItem":
-		_, err = checkReturnValues(v, api.ReturnValueAllOld, api.ReturnValueUpdatedOld, api.ReturnValueAllNew, api.ReturnValueUpdatedNew)
-	default:
-		_, err = checkReturnValues(v, api.ReturnValueAllOld)
-	}
-	return err
+	return "", validation(MsgReturnValuesEnum)
 }
 
 func newEnv(names map[string]string, values types.Values) *expr.Env {
 	return &expr.Env{Names: names, Values: values}
 }
 
-// PreparePut validates a PutItem request against t (phase 1).
+// PreparePut validates an entry of a batch or a transaction against t: the
+// request stage and the table's checks of a PutItem (phase 1).
 func (e *Engine) PreparePut(t *catalog.Table, in *api.PutItemInput) (*WriteOp, error) {
-	rv, err := checkReturnValues(in.ReturnValues, api.ReturnValueAllOld)
+	r, err := parseWriteEntry(putMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	onFail, err := checkOnFailure(in.ReturnValuesOnConditionCheckFailure)
-	if err != nil {
-		return nil, err
-	}
+	return e.bindPut(t, in, r)
+}
+
+// bindPut checks a parsed PutItem against its table: item size, key, index
+// keys, then nested paths into keys.
+func (e *Engine) bindPut(t *catalog.Table, in *api.PutItemInput, r *writeRequest) (*WriteOp, error) {
 	if in.Item == nil {
 		return nil, validation(MsgPutItemNull)
 	}
@@ -141,64 +128,14 @@ func (e *Engine) PreparePut(t *catalog.Table, in *api.PutItemInput) (*WriteOp, e
 	if err := e.validateItem(t, WritePut, in.Item); err != nil { // again in Check if t changes
 		return nil, err
 	}
-	cond, err := e.condition(t, in.ConditionExpression, in.Expected, in.ConditionalOperator, in.ExpressionAttributeNames, in.ExpressionAttributeValues, MsgValuesWithoutCond)
-	if err != nil {
+	if err := r.checkSizes(); err != nil {
 		return nil, err
 	}
-	return &WriteOp{Kind: WritePut, Table: t, Key: types.KeyOf(in.Item, t.KeySchema), Item: in.Item, Cond: cond,
-		ReturnValues: rv, ReturnOldOnFailure: onFail}, nil
-}
-
-// condition parses the ConditionExpression (or translates Expected) of a
-// PutItem or DeleteItem, with DynamoDB's checks in order.
-func (e *Engine) condition(t *catalog.Table, ce *string, expected map[string]api.ExpectedAttributeValue, condOp *api.ConditionalOperator,
-	names map[string]string, values types.Values, valuesMsg string) (expr.Condition, error) {
-	if ce != nil {
-		var legacy []string
-		if expected != nil {
-			legacy = append(legacy, "Expected")
-		}
-		if condOp != nil {
-			legacy = append(legacy, "ConditionalOperator")
-		}
-		if len(legacy) > 0 {
-			return nil, mixingError(legacy, []string{"ConditionExpression"})
-		}
-	}
-	if ce == nil {
-		if len(names) > 0 {
-			return nil, validation(MsgNamesWithoutExpr)
-		}
-		if len(values) > 0 {
-			return nil, validation(valuesMsg)
-		}
-		if err := checkExpectedSize(expected); err != nil {
-			return nil, err
-		}
-		return legacyCondition(expected, condOp)
-	}
-	env := newEnv(names, values)
-	if err := env.Validate(); err != nil {
-		return nil, clientError(err)
-	}
-	if err := CheckValuesSize(env); err != nil {
+	if err := r.checkConditionPaths(t); err != nil {
 		return nil, err
 	}
-	cond, err := expr.ParseCondition(*ce, env)
-	if err != nil {
-		return nil, clientError(err)
-	}
-	if err := CheckResolvedSize(env, *ce, MsgConditionTooLarge); err != nil {
-		return nil, err
-	}
-	if err := env.CheckUnused(); err != nil {
-		return nil, clientError(err)
-	}
-	// Table keys, then index keys (DynamoDB Local).
-	if err := checkKeyPaths(cond, t, allIndexKeySchemas(t)); err != nil {
-		return nil, clientError(err)
-	}
-	return cond, nil
+	return &WriteOp{Kind: WritePut, Table: t, Key: types.KeyOf(in.Item, t.KeySchema), Item: in.Item, Cond: r.cond,
+		ReturnValues: r.rv, ReturnOldOnFailure: r.onFail}, nil
 }
 
 func checkKey(key types.Item, t *catalog.Table) error {
@@ -208,126 +145,61 @@ func checkKey(key types.Item, t *catalog.Table) error {
 	return clientError(types.ValidateKey(key, t.KeySchema))
 }
 
-// PrepareDelete validates a DeleteItem request against t (phase 1).
+// PrepareDelete is PreparePut for a DeleteItem.
 func (e *Engine) PrepareDelete(t *catalog.Table, in *api.DeleteItemInput) (*WriteOp, error) {
-	rv, err := checkReturnValues(in.ReturnValues, api.ReturnValueAllOld)
+	r, err := parseWriteEntry(deleteMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	onFail, err := checkOnFailure(in.ReturnValuesOnConditionCheckFailure)
-	if err != nil {
-		return nil, err
-	}
+	return bindDelete(t, in, r)
+}
+
+func bindDelete(t *catalog.Table, in *api.DeleteItemInput, r *writeRequest) (*WriteOp, error) {
 	if err := checkKey(in.Key, t); err != nil {
 		return nil, err
 	}
-	cond, err := e.condition(t, in.ConditionExpression, in.Expected, in.ConditionalOperator, in.ExpressionAttributeNames, in.ExpressionAttributeValues, MsgValuesWithoutCond)
+	if err := r.checkSizes(); err != nil {
+		return nil, err
+	}
+	if err := r.checkConditionPaths(t); err != nil {
+		return nil, err
+	}
+	return &WriteOp{Kind: WriteDelete, Table: t, Key: types.KeyOf(in.Key, t.KeySchema), Cond: r.cond, ReturnValues: r.rv, ReturnOldOnFailure: r.onFail}, nil
+}
+
+// PrepareUpdate is PreparePut for an UpdateItem.
+func (e *Engine) PrepareUpdate(t *catalog.Table, in *api.UpdateItemInput) (*WriteOp, error) {
+	r, err := parseWriteEntry(updateMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	return &WriteOp{Kind: WriteDelete, Table: t, Key: types.KeyOf(in.Key, t.KeySchema), Cond: cond, ReturnValues: rv, ReturnOldOnFailure: onFail}, nil
+	return bindUpdate(t, in, r, false)
 }
 
-// PrepareUpdate validates an UpdateItem request against t (phase 1).
-func (e *Engine) PrepareUpdate(t *catalog.Table, in *api.UpdateItemInput) (*WriteOp, error) {
-	return e.prepareUpdate(t, in, false)
-}
-
-// prepareUpdate is PrepareUpdate; with deferKey, an update of a key
-// attribute does not fail here but in Check, after the condition
-// (WriteOp.KeyUpdateErr), as DynamoDB Local does for UpdateItem.
+// bindUpdate checks a parsed UpdateItem against its table; with deferKey, an
+// update of a key attribute does not fail here but in Check, after the
+// condition (WriteOp.KeyUpdateErr), as DynamoDB Local does for UpdateItem.
 // TransactWriteItems keeps the error (package txn makes it a cancellation
 // reason, also after the item's condition).
-func (e *Engine) prepareUpdate(t *catalog.Table, in *api.UpdateItemInput, deferKey bool) (*WriteOp, error) {
-	rv, err := checkReturnValues(in.ReturnValues, api.ReturnValueAllOld, api.ReturnValueUpdatedOld, api.ReturnValueAllNew, api.ReturnValueUpdatedNew)
-	if err != nil {
-		return nil, err
-	}
-	onFail, err := checkOnFailure(in.ReturnValuesOnConditionCheckFailure)
-	if err != nil {
-		return nil, err
-	}
+func bindUpdate(t *catalog.Table, in *api.UpdateItemInput, r *writeRequest, deferKey bool) (*WriteOp, error) {
 	if err := checkKey(in.Key, t); err != nil {
 		return nil, err
 	}
-	op := &WriteOp{Kind: WriteUpdate, Table: t, Key: types.KeyOf(in.Key, t.KeySchema), ReturnValues: rv, ReturnOldOnFailure: onFail}
-
-	var legacy, exprs []string
-	if in.AttributeUpdates != nil {
-		legacy = append(legacy, "AttributeUpdates")
-	}
-	if in.Expected != nil {
-		legacy = append(legacy, "Expected")
-	}
-	if in.ConditionalOperator != nil {
-		legacy = append(legacy, "ConditionalOperator")
-	}
-	if in.UpdateExpression != nil {
-		exprs = append(exprs, "UpdateExpression")
-	}
-	if in.ConditionExpression != nil {
-		exprs = append(exprs, "ConditionExpression")
-	}
-	if len(legacy) > 0 && len(exprs) > 0 {
-		return nil, mixingError(legacy, exprs)
-	}
-	if len(exprs) == 0 {
-		if len(in.ExpressionAttributeNames) > 0 {
-			return nil, validation(MsgNamesWithoutExpr)
-		}
-		if len(in.ExpressionAttributeValues) > 0 {
-			return nil, validation(MsgValuesWithoutUpdate)
-		}
-		if op.Update, op.KeyUpdateErr, err = legacyUpdate(in.AttributeUpdates, t.KeySchema, deferKey); err != nil {
+	op := &WriteOp{Kind: WriteUpdate, Table: t, Key: types.KeyOf(in.Key, t.KeySchema), Cond: r.cond, Update: r.update,
+		Legacy: r.legacy && r.update != nil, ReturnValues: r.rv, ReturnOldOnFailure: r.onFail}
+	if r.legacy {
+		err := legacyKeyUpdate(in.AttributeUpdates, op.Update, t.KeySchema)
+		if err != nil && !deferKey {
 			return nil, err
 		}
-		if legacyStatementSize(in.AttributeUpdates) > types.MaxItemSize {
-			return nil, validation(types.MsgUpdateItemTooLarge)
-		}
-		op.Legacy = op.Update != nil
-		if err := checkExpectedSize(in.Expected); err != nil {
-			return nil, err
-		}
-		if op.Cond, err = legacyCondition(in.Expected, in.ConditionalOperator); err != nil {
-			return nil, err
-		}
-		return op, nil
+		op.KeyUpdateErr = err
+		return op, r.checkSizes()
 	}
-	env := newEnv(in.ExpressionAttributeNames, in.ExpressionAttributeValues)
-	if err := env.Validate(); err != nil {
-		return nil, clientError(err)
-	}
-	if err := CheckValuesSize(env); err != nil {
+	if err := r.checkSizes(); err != nil {
 		return nil, err
 	}
-	if in.UpdateExpression != nil {
-		if op.Update, err = expr.ParseUpdate(*in.UpdateExpression, env); err != nil {
-			return nil, clientError(err)
-		}
-		if err := CheckResolvedSize(env, *in.UpdateExpression, MsgUpdateTooLarge); err != nil {
-			return nil, err
-		}
-		// The statement limit comes before the condition is parsed.
-		if op.Update.StatementSize() > types.MaxItemSize {
-			return nil, validation(types.MsgUpdateItemTooLarge)
-		}
-	}
-	if in.ConditionExpression != nil {
-		if op.Cond, err = expr.ParseCondition(*in.ConditionExpression, env); err != nil {
-			return nil, clientError(err)
-		}
-		if err := CheckResolvedSize(env, *in.ConditionExpression, MsgConditionTooLarge); err != nil {
-			return nil, err
-		}
-	}
-	if err := env.CheckUnused(); err != nil {
-		return nil, clientError(err)
-	}
-	if op.Cond != nil {
-		// Table keys, then index keys (DynamoDB Local).
-		if err := checkKeyPaths(op.Cond, t, allIndexKeySchemas(t)); err != nil {
-			return nil, clientError(err)
-		}
+	if err := r.checkConditionPaths(t); err != nil {
+		return nil, err
 	}
 	if op.Update != nil {
 		if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
@@ -349,13 +221,28 @@ func (e *Engine) prepareUpdate(t *catalog.Table, in *api.UpdateItemInput, deferK
 	return op, nil
 }
 
+// requestTable is the table lookup between the two stages of a write:
+// TableName, the request stage, then the table.
+func (e *Engine) requestTable(ctx context.Context, name *string, m *writeMembers) (*catalog.Table, *writeRequest, error) {
+	n, err := requestTableName(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	r, err := parseWrite(m, invalidValues{})
+	if err != nil {
+		return nil, nil, err
+	}
+	t, err := e.Catalog.Get(ctx, n)
+	return t, r, err
+}
+
 // PutItem implements the PutItem operation.
 func (e *Engine) PutItem(ctx context.Context, in *api.PutItemInput) (*api.PutItemOutput, error) {
-	t, err := e.TableForRequest(ctx, in.TableName)
+	t, r, err := e.requestTable(ctx, in.TableName, putMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	op, err := e.PreparePut(t, in)
+	op, err := e.bindPut(t, in, r)
 	if err != nil {
 		return nil, err
 	}
@@ -368,11 +255,11 @@ func (e *Engine) PutItem(ctx context.Context, in *api.PutItemInput) (*api.PutIte
 
 // DeleteItem implements the DeleteItem operation.
 func (e *Engine) DeleteItem(ctx context.Context, in *api.DeleteItemInput) (*api.DeleteItemOutput, error) {
-	t, err := e.TableForRequest(ctx, in.TableName)
+	t, r, err := e.requestTable(ctx, in.TableName, deleteMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	op, err := e.PrepareDelete(t, in)
+	op, err := bindDelete(t, in, r)
 	if err != nil {
 		return nil, err
 	}
@@ -385,11 +272,11 @@ func (e *Engine) DeleteItem(ctx context.Context, in *api.DeleteItemInput) (*api.
 
 // UpdateItem implements the UpdateItem operation.
 func (e *Engine) UpdateItem(ctx context.Context, in *api.UpdateItemInput) (*api.UpdateItemOutput, error) {
-	t, err := e.TableForRequest(ctx, in.TableName)
+	t, r, err := e.requestTable(ctx, in.TableName, updateMembers(in))
 	if err != nil {
 		return nil, err
 	}
-	op, err := e.prepareUpdate(t, in, true)
+	op, err := bindUpdate(t, in, r, true)
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +291,8 @@ func (e *Engine) UpdateItem(ctx context.Context, in *api.UpdateItemInput) (*api.
 // AttributesToGet, or everything (nil Projector).
 type Projector struct {
 	paths []expr.Path
+	// parsed is set for a ProjectionExpression (CheckKeyPaths).
+	parsed bool
 }
 
 // Apply returns the projected item (item itself for a nil Projector).
@@ -414,58 +303,23 @@ func (p *Projector) Apply(item types.Item) types.Item {
 	return expr.Project(item, p.paths)
 }
 
-// PrepareProjection validates ProjectionExpression or AttributesToGet with
-// their placeholders, in DynamoDB's order for GetItem (also usable by
-// BatchGetItem and TransactGetItems).
-func PrepareProjection(t *catalog.Table, pe *string, attrs []string, names map[string]string) (*Projector, error) {
-	if pe != nil && attrs != nil {
-		return nil, mixingError([]string{"AttributesToGet"}, []string{"ProjectionExpression"})
-	}
-	if pe == nil {
-		if len(names) > 0 {
-			return nil, validation(MsgNamesWithoutExpr)
-		}
-		if len(attrs) == 0 {
-			return nil, nil
-		}
-		seen := map[string]bool{}
-		p := &Projector{}
-		for _, a := range attrs {
-			if seen[a] {
-				return nil, validation(MsgDuplicateAttr)
-			}
-			seen[a] = true
-			p.paths = append(p.paths, expr.Path{{Name: a}})
-		}
-		return p, nil
-	}
-	env := newEnv(names, nil)
-	if err := env.Validate(); err != nil {
-		return nil, clientError(err)
-	}
-	proj, err := expr.ParseProjection(*pe, env)
-	if err != nil {
-		return nil, clientError(err)
-	}
-	if err := env.CheckUnused(); err != nil {
-		return nil, clientError(err)
-	}
-	if err := expr.CheckKeyPaths(proj, t.KeySchema); err != nil {
-		return nil, clientError(err)
-	}
-	return &Projector{paths: proj.Paths}, nil
-}
-
 // GetItem implements the GetItem operation. Strongly and eventually
 // consistent reads both read the latest committed version; only the
 // capacity differs.
 func (e *Engine) GetItem(ctx context.Context, in *api.GetItemInput) (*api.GetItemOutput, error) {
-	t, err := e.TableForRequest(ctx, in.TableName)
+	name, err := requestTableName(in.TableName)
 	if err != nil {
 		return nil, err
 	}
-	proj, err := PrepareProjection(t, in.ProjectionExpression, in.AttributesToGet, in.ExpressionAttributeNames)
+	proj, err := parseGetItem(in, invalidValues{})
 	if err != nil {
+		return nil, err
+	}
+	t, err := e.Catalog.Get(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := proj.CheckKeyPaths(t); err != nil {
 		return nil, err
 	}
 	if err := checkKey(in.Key, t); err != nil {
@@ -490,104 +344,4 @@ func (e *Engine) GetItem(ctx context.Context, in *api.GetItemInput) (*api.GetIte
 	c.AddTable(capacity.ReadUnits(s.Size, consistent))
 	capacity.Record(ctx, capacity.Read, c)
 	return &api.GetItemOutput{Item: proj.Apply(s.Item), ConsumedCapacity: ConsumedCapacity(c, in.ReturnConsumedCapacity)}, nil
-}
-
-// PrecheckItem runs the checks of an item operation (PutItem, GetItem,
-// UpdateItem, DeleteItem input) that DynamoDB makes before it rejects an
-// invalid attribute value, after the table and ReturnValues (server
-// precheck, protocol.TypedPrecheck): legacy and expression parameters
-// mixed, placeholder maps without an expression, then, for GetItem or when
-// the Item or Key decoded (the invalid value is elsewhere), the keys of the
-// placeholder maps (expr.Env.ValidateKeys; empty names come after values). Observed on DynamoDB Local.
-func PrecheckItem(in any) error {
-	var (
-		legacy, exprs []string
-		names         map[string]string
-		values        types.Values
-		valuesMsg     = MsgValuesWithoutCond
-		validate      bool
-		expected      map[string]api.ExpectedAttributeValue
-	)
-	switch in := in.(type) {
-	case *api.PutItemInput:
-		if in.Expected != nil {
-			legacy = append(legacy, "Expected")
-		}
-		if in.ConditionalOperator != nil {
-			legacy = append(legacy, "ConditionalOperator")
-		}
-		if in.ConditionExpression != nil {
-			exprs = append(exprs, "ConditionExpression")
-		}
-		names, values, validate, expected = in.ExpressionAttributeNames, in.ExpressionAttributeValues, in.Item != nil, in.Expected
-	case *api.DeleteItemInput:
-		if in.Expected != nil {
-			legacy = append(legacy, "Expected")
-		}
-		if in.ConditionalOperator != nil {
-			legacy = append(legacy, "ConditionalOperator")
-		}
-		if in.ConditionExpression != nil {
-			exprs = append(exprs, "ConditionExpression")
-		}
-		names, values, validate, expected = in.ExpressionAttributeNames, in.ExpressionAttributeValues, in.Key != nil, in.Expected
-	case *api.UpdateItemInput:
-		if in.AttributeUpdates != nil {
-			legacy = append(legacy, "AttributeUpdates")
-		}
-		if in.Expected != nil {
-			legacy = append(legacy, "Expected")
-		}
-		if in.ConditionalOperator != nil {
-			legacy = append(legacy, "ConditionalOperator")
-		}
-		if in.UpdateExpression != nil {
-			exprs = append(exprs, "UpdateExpression")
-		}
-		if in.ConditionExpression != nil {
-			exprs = append(exprs, "ConditionExpression")
-		}
-		names, values, validate, expected = in.ExpressionAttributeNames, in.ExpressionAttributeValues, in.Key != nil, in.Expected
-		valuesMsg = MsgValuesWithoutUpdate
-	case *api.GetItemInput:
-		if in.ProjectionExpression != nil && in.AttributesToGet != nil {
-			return mixingError([]string{"AttributesToGet"}, []string{"ProjectionExpression"})
-		}
-		if in.ProjectionExpression == nil {
-			if len(in.ExpressionAttributeNames) > 0 {
-				return validation(MsgNamesWithoutExpr)
-			}
-			return nil
-		}
-		return clientError(newEnv(in.ExpressionAttributeNames, nil).ValidateKeys())
-	default:
-		return nil
-	}
-	if len(legacy) > 0 && len(exprs) > 0 {
-		return mixingError(legacy, exprs)
-	}
-	if len(exprs) == 0 {
-		if len(names) > 0 {
-			return validation(MsgNamesWithoutExpr)
-		}
-		if len(values) > 0 {
-			return validation(valuesMsg)
-		}
-		// An AttributeValueList beside a Value or without a
-		// ComparisonOperator, even in a value nested too deep.
-		for _, name := range sortedNames(expected) {
-			e := expected[name]
-			switch {
-			case e.Value != nil && e.AttributeValueList != nil:
-				return validation(msgInvalidParams + "Value and AttributeValueList cannot be used together for Attribute: " + name)
-			case e.AttributeValueList != nil && e.ComparisonOperator == nil:
-				return validation(msgInvalidParams + "AttributeValueList can only be used with a ComparisonOperator for Attribute: " + name)
-			}
-		}
-		return nil
-	}
-	if validate {
-		return clientError(newEnv(names, values).ValidateKeys())
-	}
-	return nil
 }

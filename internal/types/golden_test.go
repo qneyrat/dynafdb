@@ -78,7 +78,7 @@ func check(t *testing.T, table, field, data string) (Item, Values, error, string
 			// Serialization errors are found while reading, before entries
 			// are told apart, and are not wrapped by DynamoDB: no key.
 			if !errors.As(err2, &e2) || e2.Code != e.Code ||
-				(e.Code == CodeValidation && (e2.InExpressionValues(":v") != e.ClientMessage() || e.Key != ":v")) {
+				(e.Code == CodeValidation && (e2.Message != e.Message || e.Key != ":v")) {
 				t.Errorf("Values %v (key %q) vs map[string]AV %v", err, e.Key, err2)
 			}
 			return nil, vals, err, e.ClientMessage()
@@ -114,7 +114,7 @@ func check(t *testing.T, table, field, data string) (Item, Values, error, string
 	return it, nil, nil, ""
 }
 
-func expectOracle(t *testing.T, label string, err error, msg string, status int, code, oracleMsg *string, deviation string) {
+func expectOracle(t *testing.T, label, input string, err error, msg string, status int, code, oracleMsg *string, deviation string) {
 	t.Helper()
 	var e *Error
 	if err != nil && !errors.As(err, &e) {
@@ -135,10 +135,42 @@ func expectOracle(t *testing.T, label string, err error, msg string, status int,
 			t.Errorf("%s: want %s %q, got success", label, deref(code), deref(oracleMsg))
 			return
 		}
-		if e.Code != deref(code) || msg != deref(oracleMsg) {
+		if e.Code != deref(code) || !sameText(deref(oracleMsg), msg, input) {
 			t.Errorf("%s:\n got %s %q\nwant %s %q", label, e.Code, msg, deref(code), deref(oracleMsg))
 		}
 	}
+}
+
+// sameText compares our message with the one recorded on DynamoDB Local,
+// but for what the service was measured to word otherwise (ExtendDB suite,
+// tests/test_scan_number_values.py): a string that is not a number is quoted
+// back, too many digits has its own sentence, and neither a number nor a set
+// of ExpressionAttributeValues is named by its entry; a null in a number set
+// has its own message (tests/test_partiql_write.py).
+func sameText(local, got, input string) bool {
+	const wrapper = "ExpressionAttributeValues contains invalid value: "
+	if in, ok := strings.CutPrefix(local, wrapper); ok {
+		core, entry := in[:strings.LastIndex(in, " for key ")], in[strings.LastIndex(in, " for key "):]
+		if g, ok := strings.CutPrefix(got, wrapper); ok {
+			// Named by its entry: beside a value of several types, or
+			// because it is one (Error.Untyped).
+			g, ok = strings.CutSuffix(g, entry)
+			return ok && sameText(core, g, input)
+		}
+		if !strings.Contains(core, "number") && !strings.Contains(core, "digits") && !strings.Contains(core, "string set") &&
+			!strings.Contains(core, "Binary sets") && !strings.Contains(core, "duplicates") {
+			return false
+		}
+		local = core
+	}
+	switch local {
+	case "A value provided cannot be converted into a number":
+		value, ok := strings.CutPrefix(got, "The parameter cannot be converted to a numeric value: ")
+		return ok && strings.Contains(input, `"`+value+`"`) || got == MsgNullNSMember && strings.Contains(input, "null")
+	case "DynamoDB only supports precision up to 38 digits":
+		return got == "Attempting to store more than 38 significant digits in a Number"
+	}
+	return got == local
 }
 
 func deref(s *string) string {
@@ -164,7 +196,7 @@ func TestGoldenValidate(t *testing.T) {
 			}
 			continue
 		}
-		expectOracle(t, label, err, msg, c.Status, c.Code, c.Msg, dev)
+		expectOracle(t, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, dev)
 		if err != nil || c.Stored == nil || dev != "" {
 			continue
 		}
@@ -213,7 +245,7 @@ func TestGoldenKeys(t *testing.T) {
 	for _, c := range append(cases, more...) {
 		label := c.Table + " " + c.Field + " " + c.JSON[:min(len(c.JSON), 120)]
 		_, _, err, msg := check(t, c.Table, c.Field, c.JSON)
-		expectOracle(t, label, err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, "")
 	}
 }
 
@@ -226,7 +258,7 @@ func TestGoldenKeySize(t *testing.T) {
 	for _, c := range cases {
 		label := c.Table + " " + c.Field + " " + c.JSON[:min(len(c.JSON), 60)]
 		_, _, err, msg := check(t, c.Table, c.Field, c.JSON)
-		expectOracle(t, label, err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, "")
 	}
 }
 
@@ -283,7 +315,7 @@ func TestGoldenEAVNesting(t *testing.T) {
 				t.Errorf("%s: oracle %q", label, deref(c.Msg))
 			}
 		default:
-			expectOracle(t, label, err, msg, c.Status, c.Code, c.Msg, "")
+			expectOracle(t, label, "", err, msg, c.Status, c.Code, c.Msg, "")
 		}
 	}
 }
@@ -462,7 +494,7 @@ func TestGoldenSizeOrder(t *testing.T) {
 		if err != nil {
 			msg = err.Error()
 		}
-		expectOracle(t, label, err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, label, "", err, msg, c.Status, c.Code, c.Msg, "")
 	}
 	for _, c := range g.Other {
 		want := MsgItemTooLarge

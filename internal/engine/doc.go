@@ -279,8 +279,8 @@
 //
 //   - UpdateItem has a statement limit besides the finished item
 //     (expr.Update.StatementSize, legacyStatementSize): MsgUpdateItemTooLarge
-//     right after the UpdateExpression is parsed. An Expected map larger
-//     than an item is MsgItemTooLarge (checkExpectedSize).
+//     after the expressions, with the table (bindUpdate). An Expected map larger
+//     than an item is MsgItemTooLarge (expectedSize).
 //   - Query key conditions: an empty S or B key value, then a sort key
 //     value over 1024 bytes (a BETWEEN counts its larger bound), after the
 //     key schema checks (checkKeyConditionValues).
@@ -296,10 +296,12 @@
 //     mixing message.
 //   - BatchGetItem: ExpressionAttributeNames without ProjectionExpression,
 //     then projections mixed across tables, come before every other check.
-//   - Before an invalid attribute value is reported (PrecheckItem,
-//     PrecheckQuery, PrecheckScan): mixed parameters, placeholder maps
-//     without an expression, the placeholder keys (expr.Env.ValidateKeys);
-//     empty attribute names come after the values.
+//   - Every check that does not need the table comes before its lookup, in
+//     the service's order; an attribute value that does not decode is
+//     reported at its place among them (PrecheckItem, PrecheckQuery,
+//     PrecheckScan). request.go has the order, the "1 validation error
+//     detected: " prefix of the three writes, and the older checks that a
+//     body without readable values goes through.
 //
 // # Tests
 //
@@ -315,12 +317,12 @@
 //   - Expression sizes of PutItem, UpdateItem and DeleteItem (exprsize.go,
 //     also used by package txn): ExpressionAttributeValues at most 2 MiB
 //     sized as an item, each expression at most 1 MiB with its
-//     placeholders resolved, in DynamoDB Local's order.
+//     placeholders resolved.
 //   - TableForRequest accepts a table ARN (catalog.ResolveTableName), and
 //     so do BatchGetItem and BatchWriteItem as RequestItems keys
 //     (answered under the bare name, as Local does).
 //   - Query: a FilterExpression beside KeyConditions is parsed before the
-//     KeyConditions values are validated (PrecheckQuery).
+//     KeyConditions values are validated (parseRead).
 //
 // # Differences with DynamoDB Local
 //
@@ -340,9 +342,11 @@
 //     ValidationExceptions.
 //   - An ExclusiveStartKey of the wrong type is "Type mismatch for attribute
 //     to update", DynamoDB Local's wording (kept).
-//   - A missing table is "Cannot do operations on a non-existent table"
-//     (DynamoDB Local); the real service says "Requested resource not
-//     found" (catalog.MsgTableNotFound is the single place to change).
+//   - The order of the checks before and after the table lookup, their
+//     prefix, the message of a missing table and that of an invalid number
+//     are the service's (request.go). The recordings of DynamoDB Local keep
+//     its answers; ours, with the reason, are in testdata/service
+//     (package servicetest).
 //
 // # Several cells (package placement)
 //

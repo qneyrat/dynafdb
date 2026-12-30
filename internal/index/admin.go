@@ -38,7 +38,7 @@ func Abort(ctx context.Context, c *catalog.Catalog, q *jobs.Queue, table, name s
 		return nil, err
 	}
 	if t0 == nil {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(table)
 	}
 	ix := t0.Index(name)
 	if ix == nil || !ix.Global {
@@ -167,7 +167,7 @@ func Check(ctx context.Context, c *catalog.Catalog, table, name string, o CheckO
 		return nil, err
 	}
 	if t0 == nil || !t0.Active() {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(table)
 	}
 	ix0 := t0.Index(name)
 	if ix0 == nil {

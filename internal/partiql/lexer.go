@@ -155,7 +155,7 @@ func lex(src string) ([]token, error) {
 			// A number whose exponent or scale does not fit 32 bits does
 			// not lex (the service's lexer reads it as an Ion decimal;
 			// ExtendDB suite, measured on Amazon DynamoDB).
-			if _, err := number.Parse(src[i : i+n]); err != nil && err.Error() == number.MsgNotANumber {
+			if _, err := number.Parse(src[i : i+n]); number.IsNotANumber(err) {
 				return nil, &lexError{"number out of range"}
 			}
 			emit(tNumber, src[i:i+n], n)

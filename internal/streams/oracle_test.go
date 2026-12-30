@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 	"github.com/qneyrat/dynafdb/internal/streams"
 )
 
@@ -198,6 +199,7 @@ func TestOracle(t *testing.T) {
 	c := rawClient{t, e.url}
 	env := map[string]any{}
 	nLocal, nOurs := newNormalizer(), newNormalizer()
+	service := servicetest.Load(t, "oracle")
 	checked := 0
 	for i, st := range steps {
 		status, resp := c.call(st.Svc, st.Op, subst(st.Req, env))
@@ -210,6 +212,12 @@ func TestOracle(t *testing.T) {
 		}
 		checked++
 		want, got := nLocal.value(st.Response), nOurs.value(resp)
+		if diff, done := service.Check(fmt.Sprintf("step %d %s", i, st.Op), stepAnswer(st.Status, want), stepAnswer(status, got)); done {
+			if diff != "" {
+				t.Errorf("step %d %s %s:\n%s", i, st.Op, trunc(fmt.Sprint(st.Req)), diff)
+			}
+			continue
+		}
 		if status != st.Status || !reflect.DeepEqual(want, got) {
 			wj, _ := json.Marshal(want)
 			gj, _ := json.Marshal(got)
@@ -219,6 +227,20 @@ func TestOracle(t *testing.T) {
 	if checked < 90 {
 		t.Fatalf("only %d steps checked", checked)
 	}
+}
+
+// stepAnswer is a normalized response as the overrides of package servicetest record it.
+func stepAnswer(status int, resp any) servicetest.Answer {
+	if status == 200 {
+		return servicetest.Answer{}
+	}
+	m, _ := resp.(map[string]any)
+	typ, _ := m["__type"].(string)
+	msg, ok := m["message"].(string)
+	if !ok {
+		msg, _ = m["Message"].(string)
+	}
+	return servicetest.Answer{Type: typ[strings.LastIndexByte(typ, '#')+1:], Message: msg}
 }
 
 // checkSeqOrder checks that the records of a GetRecords page have

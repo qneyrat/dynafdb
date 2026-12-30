@@ -58,6 +58,9 @@ type batchGetTable struct {
 // one snapshot transaction (parallel reads); items beyond BatchGetBytes of
 // response are returned in UnprocessedKeys.
 func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*api.BatchGetItemOutput, error) {
+	if err := checkReturnConsumedCapacity(in.ReturnConsumedCapacity); err != nil {
+		return nil, err
+	}
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchGetEmpty)
 	}
@@ -66,9 +69,9 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 		return nil, err
 	}
 	in = &api.BatchGetItemInput{RequestItems: items, ReturnConsumedCapacity: in.ReturnConsumedCapacity}
-	// DynamoDB Local checks every table's name, key list and duplicate keys
-	// (as given) first, then the number of keys, the tables' existence, and
-	// each table's keys against its schema and its projection.
+	// Every table's name, key list and duplicate keys (as given) first, then
+	// the number of keys and every projection, then the tables' existence,
+	// and each table's keys against its schema.
 	names := sortedNames(in.RequestItems)
 	// Before anything else: ExpressionAttributeNames without a
 	// ProjectionExpression in a table, then expression and legacy
@@ -109,14 +112,21 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 	if n > MaxBatchGetKeys {
 		return nil, validation(MsgBatchGetTooMany)
 	}
+	projs := make([]*Projector, len(names))
+	for i, name := range names {
+		ka := in.RequestItems[name]
+		if projs[i], err = ParseReadProjection(ka.ProjectionExpression, ka.AttributesToGet, ka.ExpressionAttributeNames); err != nil {
+			return nil, err
+		}
+	}
 	tables := make([]*batchGetTable, 0, len(names))
-	for _, name := range names {
+	for i, name := range names {
 		ka := in.RequestItems[name]
 		t, err := e.TableForRequest(ctx, &name)
 		if err != nil {
 			return nil, err
 		}
-		tables = append(tables, &batchGetTable{name: name, t: t, req: ka, consistent: ka.ConsistentRead != nil && *ka.ConsistentRead})
+		tables = append(tables, &batchGetTable{name: name, t: t, req: ka, proj: projs[i], consistent: ka.ConsistentRead != nil && *ka.ConsistentRead})
 	}
 	for _, bt := range tables {
 		seen := map[string]bool{}
@@ -134,11 +144,9 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 			seen[string(p)] = true
 			bt.keys = append(bt.keys, types.KeyOf(k, bt.t.KeySchema))
 		}
-		proj, err := PrepareProjection(bt.t, bt.req.ProjectionExpression, bt.req.AttributesToGet, bt.req.ExpressionAttributeNames)
-		if err != nil {
+		if err := bt.proj.CheckKeyPaths(bt.t); err != nil {
 			return nil, err
 		}
-		bt.proj = proj
 	}
 	if ValidateOnly(ctx) { // placement.go
 		return &api.BatchGetItemOutput{}, nil
@@ -264,6 +272,12 @@ type batchWrite struct {
 // processed. A group whose outcome stays unknown fails the request: its
 // requests may have been applied, so they are never reported unprocessed.
 func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput) (*api.BatchWriteItemOutput, error) {
+	if err := checkReturnConsumedCapacity(in.ReturnConsumedCapacity); err != nil {
+		return nil, err
+	}
+	if err := checkReturnItemCollectionMetrics(in.ReturnItemCollectionMetrics); err != nil {
+		return nil, err
+	}
 	if len(in.RequestItems) == 0 {
 		return nil, validation(MsgBatchWriteEmpty)
 	}

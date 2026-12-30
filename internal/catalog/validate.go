@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -29,12 +30,15 @@ func ValidTableName(s string) bool {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.') {
+		if !tableNameChar(s[i]) {
 			return false
 		}
 	}
 	return true
+}
+
+func tableNameChar(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.'
 }
 
 // CheckTableName validates a TableName member (nil means absent).
@@ -43,6 +47,41 @@ func CheckTableName(name *string) error {
 		return validation(MsgInvalidName)
 	}
 	return nil
+}
+
+// MsgTableNameRequired is the service's text for a TableName left out.
+const MsgTableNameRequired = "The parameter 'TableName' is required but was not present in the request"
+
+// tableNamePattern is the pattern the service prints for a table name.
+const tableNamePattern = "[a-zA-Z0-9_.-]+"
+
+// CheckRequestTableName validates the TableName of a data plane operation
+// (once resolved, ResolveTableName) with the service's member constraints:
+// the length and the characters are reported together.
+func CheckRequestTableName(name *string) error {
+	if name == nil {
+		return validation(MsgTableNameRequired)
+	}
+	var c protocol.Constraints
+	switch n := len(*name); {
+	case n == 0:
+		c.At("TableName", protocol.MinLength(1))
+		return c.Err()
+	case n > 1024:
+		c.At("TableName", protocol.MaxLength(1024))
+		return c.Err()
+	case n < 3:
+		c.Value(*name, "tableName", protocol.MinLength(3))
+	case n > 255:
+		c.Value(*name, "tableName", protocol.MaxLength(255))
+	}
+	for i := 0; i < len(*name); i++ {
+		if !tableNameChar((*name)[i]) {
+			c.Value(*name, "tableName", protocol.Pattern(tableNamePattern))
+			break
+		}
+	}
+	return c.Err()
 }
 
 func str(p *string) string {

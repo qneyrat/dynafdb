@@ -25,9 +25,9 @@ type getAction struct {
 	proj *engine.Projector
 }
 
-// prepareGet validates a TransactGetItems request in DynamoDB Local's
-// order: the list, then each Get in turn (members, table, projection, key,
-// duplicates).
+// prepareGet validates a TransactGetItems request: the list, the members and
+// the projection of every Get, then each Get in turn against its table
+// (nested key paths, key, duplicates).
 func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput) ([]getAction, error) {
 	switch {
 	case len(in.TransactItems) == 0:
@@ -47,12 +47,18 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 		case g.Key == nil:
 			return nil, validation(MsgGetKeyNull)
 		}
+		var err error
+		if acts[i].proj, err = engine.ParseReadProjection(g.ProjectionExpression, nil, g.ExpressionAttributeNames); err != nil {
+			return nil, err
+		}
+	}
+	for i, it := range in.TransactItems {
+		g := it.Get
 		t, err := x.Engine.Catalog.Get(ctx, *g.TableName)
 		if err != nil {
 			return nil, err
 		}
-		proj, err := engine.PrepareProjection(t, g.ProjectionExpression, nil, g.ExpressionAttributeNames)
-		if err != nil {
+		if err := acts[i].proj.CheckKeyPaths(t); err != nil {
 			return nil, err
 		}
 		if err := types.ValidateKey(g.Key, t.KeySchema); err != nil {
@@ -81,7 +87,7 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 			return nil, validation(MsgDuplicateItem)
 		}
 		seen[id] = true
-		acts[i] = getAction{t: t, key: key, proj: proj}
+		acts[i].t, acts[i].key = t, key
 	}
 	return acts, nil
 }

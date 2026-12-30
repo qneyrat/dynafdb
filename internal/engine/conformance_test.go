@@ -96,8 +96,8 @@ func js(v any) string {
 	return string(b)
 }
 
-// UpdateItem's statement limit (expr.Update.StatementSize): checked before
-// the condition is parsed, whatever the item holds.
+// UpdateItem's statement limit (expr.Update.StatementSize): checked after the
+// expressions, with the table, whatever the item holds.
 func TestConfUpdateStatementSize(t *testing.T) {
 	const tooLarge = "Item size to update has exceeded the maximum allowed size"
 	put := func(item map[string]any) string {
@@ -117,7 +117,8 @@ func TestConfUpdateStatementSize(t *testing.T) {
 		{"held, one more", "UpdateItem", upd("SET c = if_not_exists(c, :v)", map[string]any{":v": sv(409600)}, nil), tooLarge},
 		{"value used twice", "UpdateItem", upd("SET c = if_not_exists(c, :v), d = if_not_exists(d, :v)", map[string]any{":v": sv(204800)}, nil), tooLarge},
 		{"value used twice, at limit", "UpdateItem", upd("SET c = if_not_exists(c, :v), d = if_not_exists(d, :v)", map[string]any{":v": sv(204799)}, nil), ""},
-		{"before the condition", "UpdateItem", upd("SET c = if_not_exists(c, :v)", map[string]any{":v": sv(409600)}, map[string]any{"ConditionExpression": "c <>"}), tooLarge},
+		{"after the condition", "UpdateItem", upd("SET c = if_not_exists(c, :v)", map[string]any{":v": sv(409600)}, map[string]any{"ConditionExpression": "c <>"}),
+			`1 validation error detected: Invalid ConditionExpression: Syntax error; token: "<EOF>", near: "<>"`},
 		{"before a missing operand", "UpdateItem", upd("SET c = if_not_exists(c, :v), e = f + :one", map[string]any{":v": sv(409600), ":one": map[string]any{"N": "1"}}, nil), tooLarge},
 		{"DELETE counts nothing", "UpdateItem", upd("DELETE s :v", map[string]any{":v": map[string]any{"SS": []string{s(409600)}}}, nil), ""},
 		{"legacy PUT", "UpdateItem", js(map[string]any{"TableName": "conf", "Key": map[string]any{"pk": map[string]any{"S": "a"}},
@@ -299,6 +300,7 @@ func TestConfLegacyConditions(t *testing.T) {
 		withoutE = "ConditionalOperator cannot be used without Filter or Expected"
 		tooLarge = "Item size has exceeded the maximum allowed size"
 		mixPrefx = "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: "
+		prefix   = "1 validation error detected: "
 	)
 	str := func(v string) map[string]any { return map[string]any{"S": v} }
 	num := map[string]any{"N": "1"}
@@ -335,12 +337,12 @@ func TestConfLegacyConditions(t *testing.T) {
 			"Expected": map[string]any{"x": map[string]any{"Exists": false}}, "AttributeUpdates": map[string]any{"x": map[string]any{"Action": "PUT", "Value": str("q")}},
 			"UpdateExpression": "SET x = :v", "ConditionExpression": "attribute_exists(x)", "ExpressionAttributeValues": map[string]any{":v": str("q")}}),
 			mixPrefx + "{AttributeUpdates, Expected, ConditionalOperator} Expression parameters: {UpdateExpression, ConditionExpression}"},
-		{"empty Expected with operator", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{}, "ConditionalOperator": "AND"}), withoutE},
+		{"empty Expected with operator", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{}, "ConditionalOperator": "AND"}), prefix + withoutE},
 		{"empty Expected", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{}}), ""},
 		{"AttributeValueList without an operator", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{"a": map[string]any{"Exists": true, "AttributeValueList": []any{str("x")}}}}),
-			"One or more parameter values were invalid: AttributeValueList can only be used with a ComparisonOperator for Attribute: a"},
+			prefix + "One or more parameter values were invalid: AttributeValueList can only be used with a ComparisonOperator for Attribute: a"},
 		{"AttributeValueList and Value", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{"a": map[string]any{"Value": str("x"), "AttributeValueList": []any{str("x")}}}}),
-			"One or more parameter values were invalid: Value and AttributeValueList cannot be used together for Attribute: a"},
+			prefix + "One or more parameter values were invalid: Value and AttributeValueList cannot be used together for Attribute: a"},
 		{"Expected at the limit", "DeleteItem", js(map[string]any{"TableName": "conf", "Key": key, "Expected": big}), "The conditional request failed"},
 		{"Expected over the limit", "DeleteItem", js(map[string]any{"TableName": "conf", "Key": key,
 			"Expected": map[string]any{"vv": big["v"]}}), tooLarge},
@@ -423,7 +425,7 @@ func TestConfUpdateKeyAfterCondition(t *testing.T) {
 		{"legacy, Expected holds", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"1"}}}}`, keyPK},
 		{"both keys, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET sk = :v, pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
 		{"run-time error first", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = x + :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`,
-			"Invalid UpdateExpression: Incorrect operand type for operator or function; operator or function: +, operand type: S"},
+			"1 validation error detected: Invalid UpdateExpression: Incorrect operand type for operator or function; operator or function: +, operand type: S"},
 		{"nested key path", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk.leaf = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
 		{"DELETE of the wrong type", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"DELETE pk :s","ExpressionAttributeValues":{":s":{"SS":["a"]}}}`, keyPK},
 		{"ADD of the wrong type, missing item", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"ADD sk :n","ExpressionAttributeValues":{":n":{"N":"4"}}}`, keySK},

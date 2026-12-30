@@ -11,8 +11,12 @@
 //     request ID; also available through RequestFromContext) and returns the
 //     response value or an error. Typed wraps a func(ctx, *In) (Out, error)
 //     and decodes the body with Unmarshal; TypedPrecheck adds the checks
-//     DynamoDB runs before rejecting an invalid attribute value (table name
-//     and existence for single-table operations).
+//     DynamoDB runs before rejecting an invalid attribute value (InvalidMember
+//     finds the member at fault, OlderChecks the bodies the service answers
+//     with its older checks).
+//   - Constraints builds the API model's messages ("1 validation error
+//     detected: Value at 'Limit' failed to satisfy constraint: ...");
+//     WithValidationPrefix adds the prefix to another ValidationException.
 //   - Unmarshal decodes a body into a typed struct: member names are case
 //     sensitive, unknown members ignored, types strict. CheckSyntax is the
 //     pre-authentication well-formedness check.

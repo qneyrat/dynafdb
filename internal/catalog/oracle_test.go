@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/fdbx/fdbtest"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // oracleCase is one request recorded on DynamoDB Local by
@@ -26,6 +29,8 @@ type oracleCase struct {
 	Message  string          `json:"message"`
 	Response json.RawMessage `json:"response"`
 	Setup    json.RawMessage `json:"setup"`
+
+	service *servicetest.Overrides
 }
 
 func loadCases(t *testing.T, file string) []oracleCase {
@@ -37,6 +42,10 @@ func loadCases(t *testing.T, file string) []oracleCase {
 	var cs []oracleCase
 	if err := json.Unmarshal(b, &cs); err != nil {
 		t.Fatal(err)
+	}
+	service := servicetest.Load(t, strings.TrimSuffix(filepath.Base(file), ".json"))
+	for i := range cs {
+		cs[i].service = service
 	}
 	return cs
 }
@@ -141,18 +150,18 @@ func check(t *testing.T, c oracleCase, got any, err error, compareBody bool) {
 			}
 			return
 		}
-		e, ok := protocol.AsError(err)
-		if !ok {
-			t.Errorf("%s: want %s %q, got %v", c.Name, c.Type, c.Message, err)
-			return
-		}
-		if e.Name() != c.Type || e.Message != c.Message {
-			t.Errorf("%s:\n got %s %q\nwant %s %q", c.Name, e.Name(), e.Message, c.Type, c.Message)
-		}
-		return
 	}
+	var ours servicetest.Answer
 	if err != nil {
-		t.Errorf("%s: want success, got %v", c.Name, err)
+		ours = servicetest.Answer{Type: "InternalServerError", Message: err.Error()}
+		if e, ok := protocol.AsError(err); ok {
+			ours = servicetest.Answer{Type: e.Name(), Message: e.Message}
+		}
+	}
+	if diff, done := c.service.Check(c.Name, servicetest.Answer{Type: c.Type, Message: c.Message}, ours); done || c.Status != 200 {
+		if diff != "" {
+			t.Errorf("%s:\n%s", c.Name, diff)
+		}
 		return
 	}
 	if !compareBody {

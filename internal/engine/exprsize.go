@@ -2,17 +2,12 @@ package engine
 
 import "github.com/qneyrat/dynafdb/internal/expr"
 
-// Size limits of the expressions of PutItem, UpdateItem, DeleteItem and the
-// members of TransactWriteItems, observed on DynamoDB Local (Query and Scan
-// have theirs in query.go and scan.go). Order: ExpressionAttributeValues
-// sized as an item (expr.MaxValuesSize) right after the placeholder maps are
-// validated, before any expression is parsed; then each expression, once
-// parsed, with its placeholders resolved (expr.MaxResolvedSize): the
-// UpdateExpression (before its 400 KB statement limit), then the
-// ConditionExpression; unused placeholders come after. The ExtendDB suite
-// measured the same limits on Amazon DynamoDB, which wraps the standalone
-// messages in "1 validation error detected: " (not verified; we send
-// Local's text).
+// Size limits of the expressions (request.go, package txn), measured on the
+// service by the ExtendDB suite. Order: ExpressionAttributeValues sized as an
+// item (expr.MaxValuesSize) right after the placeholder maps are validated,
+// before any expression is parsed; then each expression, once parsed, with
+// its placeholders resolved (expr.MaxResolvedSize); unused placeholders come
+// after, and the 400 KB of an update statement after the table lookup.
 const (
 	MsgConditionTooLarge = "Invalid ConditionExpression: Expression size has exceeded the maximum allowed size;"
 	MsgUpdateTooLarge    = "Invalid UpdateExpression: Expression size has exceeded the maximum allowed size;"

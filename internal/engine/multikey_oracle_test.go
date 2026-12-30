@@ -10,6 +10,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/index"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // TestMultiKeyOracle replays testdata/oracle_mgsi.json
@@ -45,6 +46,7 @@ func TestMultiKeyOracle(t *testing.T) {
 			}
 		}
 	}
+	service := servicetest.Load(t, "oracle_mgsi")
 	failures, diffs := 0, 0
 	for _, c := range o.Cases {
 		b := body(t, c.Request)
@@ -58,7 +60,7 @@ func TestMultiKeyOracle(t *testing.T) {
 			t.Logf("known difference (%s) %s: Local %d %s, dynafdb %v %v", c.Diff, label, c.Status, c.Message, jsonString(got), err)
 			continue
 		}
-		if msg := checkReadCase(t, ctx, e, c, b); msg != "" {
+		if msg := checkReadCase(t, ctx, e, service, c, b); msg != "" {
 			failures++
 			if failures <= 60 {
 				t.Errorf("%s:\n%s", label, msg)

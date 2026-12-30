@@ -5,8 +5,10 @@ import "github.com/qneyrat/dynafdb/internal/protocol"
 // Messages of the control plane, word for word from DynamoDB Local
 // (testdata/oracle_*.json) unless marked otherwise.
 const (
-	MsgInvalidName     = "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
-	MsgTableNotFound   = "Cannot do operations on a non-existent table"
+	MsgInvalidName = "Invalid table/index name.  Table/index names must be between 3 and 255 characters long, and may contain only the characters a-z, A-Z, 0-9, '_', '-', and '.'"
+	// MsgTableNotFound is the service's text (DynamoDB Local: "Cannot do
+	// operations on a non-existent table"); see NotFound and TableNotFound.
+	MsgTableNotFound   = "Requested resource not found"
 	MsgTableExists     = "Cannot create preexisting table"
 	MsgNoKeySchema     = "No defined key schema.  A key schema containing at least a hash key must be defined for all tables"
 	MsgNoAttributes    = "No Attribute Schema Defined"
@@ -73,8 +75,15 @@ const (
 
 func validation(msg string) error { return protocol.NewValidationException(msg) }
 
-// NotFound is the ResourceNotFoundException for a missing table.
+// NotFound is the ResourceNotFoundException of the data plane (items,
+// batches, transactions, PartiQL) for a missing table: it does not name it.
 func NotFound() error { return protocol.NewResourceNotFoundException(MsgTableNotFound) }
+
+// TableNotFound is the ResourceNotFoundException of the control plane for a
+// missing table.
+func TableNotFound(name string) error {
+	return protocol.NewResourceNotFoundException(MsgTableNotFound + ": Table: " + name + " not found")
+}
 
 // enumErr is the real service's message for a value outside an enum (not
 // observable on DynamoDB Local, which answers 500 or accepts the value).

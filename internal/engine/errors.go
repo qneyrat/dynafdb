@@ -8,15 +8,15 @@ import (
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
-// Messages of the item operations, word for word from DynamoDB Local
-// (testdata/oracle_items.json).
+// Messages of the item operations: the service's where the ExtendDB suite
+// measured it, DynamoDB Local's (testdata/oracle_items.json) otherwise.
 const (
-	MsgInvalidReturnValues   = "Return values set to invalid value"
+	MsgReturnValuesPut       = "ReturnValues can only be ALL_OLD or NONE"
+	MsgReturnValuesEnum      = protocol.ValidationErrorPrefix + "Failed to satisfy constraint: Member must satisfy enum value set: [ALL_OLD, UPDATED_OLD, ALL_NEW, UPDATE_NEW, NONE]"
 	MsgPutItemNull           = "Item to put in PutItem cannot be null"
 	MsgNullKey               = "Cannot have null key for GetItem, DeleteItem, or UpdateItem"
 	MsgNamesWithoutExpr      = "ExpressionAttributeNames can only be specified when using expressions"
-	MsgValuesWithoutCond     = "ExpressionAttributeValues can only be specified when using expressions: ConditionExpression is null"
-	MsgValuesWithoutUpdate   = "ExpressionAttributeValues can only be specified when using expressions: UpdateExpression and ConditionExpression are null"
+	MsgValuesWithoutExpr     = "ExpressionAttributeValues can only be specified when using expressions"
 	MsgDuplicateAttr         = "Cannot have two attributes with the same name"
 	MsgCondOpWithoutExpected = "ConditionalOperator cannot be used without Filter or Expected"
 	MsgLegacyTypeMismatch    = "Type mismatch for attribute to update"
@@ -27,6 +27,9 @@ const (
 func clientError(err error) error {
 	if err == nil {
 		return nil
+	}
+	if _, ok := protocol.AsError(err); ok {
+		return err
 	}
 	var te *types.Error
 	if errors.As(err, &te) {

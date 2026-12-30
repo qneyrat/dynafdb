@@ -10,6 +10,8 @@ case "$root" in */.worktrees/*) root=${root%/.worktrees/*} ;; esac
 rel=${PWD#"$root"}
 # GOTOOLCHAIN=auto: go downloads the version go.mod asks for when the image
 # has an older one (set through env: the image sets it to local).
+# DYNAFDB_SERVICE_*: record golden overrides (internal/servicetest).
 exec container exec -i -w "/src$rel" \
   -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e GOFLAGS=-buildvcs=false \
+  -e DYNAFDB_SERVICE_RECORD="${DYNAFDB_SERVICE_RECORD:-}" -e DYNAFDB_SERVICE_WHY="${DYNAFDB_SERVICE_WHY:-}" \
   dynafdb-dev env GOTOOLCHAIN=auto go "$@"

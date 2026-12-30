@@ -166,7 +166,7 @@ func TestE2ECrud(t *testing.T) {
 	}
 	// Validation error, exact message.
 	_, err = c.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String("e2e-items"), Item: item, ReturnValues: ddb.ReturnValueAllNew})
-	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "ValidationException" || ae.ErrorMessage() != "Return values set to invalid value" {
+	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "ValidationException" || ae.ErrorMessage() != "ReturnValues can only be ALL_OLD or NONE" {
 		t.Fatalf("validation: %v", err)
 	}
 

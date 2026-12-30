@@ -10,6 +10,8 @@ package types
 
 import (
 	"encoding/base64"
+	"errors"
+	"slices"
 	"strconv"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -72,7 +74,11 @@ func ParseAV(data []byte) (AV, error) {
 	if err := p.end(); err != nil {
 		return AV{}, err
 	}
-	return build(n, 0, standaloneNesting)
+	av, err := build(n, 0, standaloneNesting)
+	if err != nil {
+		return AV{}, markUntyped(err, []wentry{{node: n}})
+	}
+	return av, nil
 }
 
 // ParseItem is Item.UnmarshalJSON as a function. Errors are *Error.
@@ -91,7 +97,7 @@ func ParseItem(data []byte) (Item, error) {
 	}
 	it := make(Item, len(ents))
 	if err := buildEntries(ents, it, 0, MaxNesting); err != nil {
-		return nil, err
+		return nil, markUntyped(err, ents)
 	}
 	return it, nil
 }
@@ -155,19 +161,31 @@ func ParseValues(data []byte) (Values, error) {
 	if err := p.end(); err != nil {
 		return nil, err
 	}
+	// An entry that is not of one type is reported before the faults of the
+	// others (the service, measured by the ExtendDB suite,
+	// tests/test_query_value_shapes.py).
+	for _, e := range ents {
+		if e.node == nil || !untyped(e.node) {
+			continue
+		}
+		if _, err := build(e.node, 0, standaloneNesting); err != nil {
+			err.(*Error).Key = e.name // always: build only returns fresh *Error values
+			return nil, markUntyped(err, ents)
+		}
+	}
 	vals := make(Values, len(ents))
 	for _, e := range ents {
 		if e.node == nil {
 			err := nullValueErr("", false)
 			err.Key = e.name
-			return nil, err
+			return nil, markUntyped(err, ents)
 		}
 		av, err := build(e.node, 0, standaloneNesting)
 		if err != nil {
 			if e2, ok := err.(*Error); ok { // always: build only returns fresh *Error values
 				e2.Key = e.name
 			}
-			return nil, err
+			return nil, markUntyped(err, ents)
 		}
 		vals[e.name] = av
 	}
@@ -190,6 +208,7 @@ type wentry struct {
 // wnode is one attribute value as read from JSON, before validation.
 type wnode struct {
 	present uint16 // bit k set when member Kind(k) was given a non-null value
+	unknown bool   // a member that names no Kind
 	deepL   bool   // L beyond the nesting limit: contents skipped
 	deepM   bool   // M beyond the nesting limit: contents skipped
 	s, n    string
@@ -395,6 +414,7 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 	err := p.object(func(member string) error {
 		k := KindFromString(member)
 		if k == KindInvalid {
+			n.unknown = true
 			return p.skip(0)
 		}
 		if p.isNull() {
@@ -858,6 +878,23 @@ func buildEntries[M ~map[string]AV](ents []wentry, dst M, depth, max int) error 
 	return nil
 }
 
+// markUntyped sets Untyped on the *Error found in ents when one of them is
+// not of one type, whichever value the error is about.
+func markUntyped(err error, ents []wentry) error {
+	if te, ok := err.(*Error); ok && te.Code == CodeValidation {
+		te.Untyped = slices.ContainsFunc(ents, func(e wentry) bool { return e.node == nil || untyped(e.node) })
+	}
+	return err
+}
+
+// untyped reports whether n, or a value inside it, does not have exactly one
+// data type: null, none, several, or an unknown member.
+func untyped(n *wnode) bool {
+	return n.unknown || popcount(n.present) != 1 ||
+		slices.ContainsFunc(n.l, func(c *wnode) bool { return c == nil || untyped(c) }) ||
+		slices.ContainsFunc(n.m, func(e wentry) bool { return e.node == nil || untyped(e.node) })
+}
+
 func popcount(x uint16) int {
 	c := 0
 	for ; x != 0; x &= x - 1 {
@@ -867,7 +904,18 @@ func popcount(x uint16) int {
 }
 
 func numberErr(err error) *Error {
-	return validationErr(ReasonNumber, err.Error())
+	e := validationErr(ReasonNumber, err.Error())
+	var ne *number.Error
+	if errors.As(err, &ne) && ne.NotANumber {
+		e.NotANumber = true
+		// In the ExpressionAttributeValues wording the value is echoed as
+		// sent, and an empty one leaves nothing after the sentence.
+		e.inValues = number.MsgNotANumber
+		if ne.Value != "" {
+			e.inValues += ": " + ne.Value
+		}
+	}
+	return e
 }
 
 // buildSS checks emptiness, then duplicates (nulls included, the list is
@@ -903,7 +951,7 @@ func buildNS(elems []wstr) ([]string, error) {
 	seen := make(map[string]struct{}, len(elems))
 	for i, e := range elems {
 		if e.null {
-			return nil, validationErr(ReasonNumber, number.MsgNotANumber)
+			return nil, validationErr(ReasonNullSetMember, MsgNullNSMember)
 		}
 		d, err := number.Parse(e.s)
 		if err != nil {

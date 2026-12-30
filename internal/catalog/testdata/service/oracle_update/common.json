@@ -1,0 +1,5 @@
+[
+  {"case":"delete_missing","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nonexist1 not found","why":"wording of a missing table"},
+  {"case":"describe_missing","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nonexist1 not found","why":"wording of a missing table"},
+  {"case":"update_missing","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nonexist1 not found","why":"wording of a missing table"}
+]

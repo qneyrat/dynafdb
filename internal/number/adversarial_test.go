@@ -42,7 +42,7 @@ func TestAdversarialParseGolden(t *testing.T) {
 			t.Errorf("Parse(%q): oracle answered %s: %s", r.In, *r.Code, *r.Msg)
 		default:
 			var ne *Error
-			if !errors.As(err, &ne) || ne.Message != *r.Msg {
+			if !errors.As(err, &ne) || ne.Message != serviceText(*r.Msg, r.In) {
 				t.Errorf("Parse(%q) = %v, %v; oracle error %q", r.In, d, err, *r.Msg)
 			}
 		}
@@ -58,7 +58,7 @@ func TestAdversarialArithGolden(t *testing.T) {
 	for _, r := range rows {
 		a := MustParse(r.A)
 		if r.Msg != nil && strings.HasPrefix(*r.Msg, eavPrefix) {
-			want := strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v")
+			want := serviceText(strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v"), r.B)
 			if _, err := Parse(r.B); err == nil || err.Error() != want {
 				t.Errorf("Parse(%q) = %v, oracle %q", r.B, err, want)
 			}
@@ -82,7 +82,7 @@ func TestAdversarialArithGolden(t *testing.T) {
 			}
 			continue
 		}
-		if err == nil || err.Error() != *r.Msg {
+		if err == nil || err.Error() != serviceText(*r.Msg, "") {
 			t.Errorf("%s %s %s = %v, %v; oracle %s: %q", r.A, r.Op, r.B, got, err, *r.Code, *r.Msg)
 		}
 	}

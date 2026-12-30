@@ -222,7 +222,8 @@ func scanPreauthString(b []byte, i int) (int, bool) {
 // SerializationException with that message. A ValidationException does not
 // stop decoding: it is returned at the end unless a SerializationException
 // comes later in the body (DynamoDB Local answers a type error even when an
-// invalid attribute value precedes it). interface{} targets use
+// invalid attribute value precedes it); InvalidMember then gives the first
+// one of each member. interface{} targets use
 // encoding/json with UseNumber.
 //
 // Errors are *Error values of type SerializationException.
@@ -239,20 +240,62 @@ func Unmarshal(body []byte, v any) error {
 	if err := d.value(rv.Elem()); err != nil {
 		return err
 	}
-	if d.invalid != nil {
-		return d.invalid
+	if len(d.invalid) == 0 {
+		return nil
 	}
-	return nil
+	older := d.nullName || jsonDepth(body) >= olderDepth
+	for _, f := range d.invalid {
+		older = older || f.untyped()
+	}
+	if older {
+		for _, f := range d.invalid {
+			f.nameEntry()
+		}
+	}
+	e := *d.invalid[0].err
+	e.members, e.older = d.invalid, older
+	return &e
+}
+
+// olderDepth is the number of JSON levels from which the service runs its
+// older checks (OlderChecks): 127 have the newer ones (ExtendDB suite,
+// tests/test_item_operations.py).
+const olderDepth = 128
+
+// jsonDepth is the deepest nesting of objects and arrays in a body that
+// decoded.
+func jsonDepth(body []byte) int {
+	depth, deepest := 0, 0
+	for i := 0; i < len(body); i++ {
+		switch body[i] {
+		case '{', '[':
+			depth++
+			deepest = max(deepest, depth)
+		case '}', ']':
+			depth--
+		case '"':
+			for i++; i < len(body) && body[i] != '"'; i++ {
+				if body[i] == '\\' {
+					i++
+				}
+			}
+		}
+	}
+	return deepest
 }
 
 type decoder struct {
 	dec   *json.Decoder
 	depth int
-	// invalid is the first ValidationException returned by a member's
-	// UnmarshalJSON. Decoding goes on, so that a SerializationException
-	// further in the body wins, as in DynamoDB where the whole body is
-	// deserialized before attribute values are validated.
-	invalid *Error
+	// invalid holds the first ValidationException that UnmarshalJSON
+	// returned in each member of the request, in the body's order. Decoding
+	// goes on, so that a SerializationException further in the body wins, as
+	// in DynamoDB where the whole body is deserialized before attribute
+	// values are validated.
+	invalid []memberFault
+	member  string // member of the request being decoded
+	// nullName is set by a null in the request's ExpressionAttributeNames.
+	nullName bool
 }
 
 const maxDecodeDepth = 512
@@ -337,8 +380,8 @@ func (d *decoder) rawInto(raw json.RawMessage, v reflect.Value) error {
 		if e.Name() != "ValidationException" {
 			return e
 		}
-		if d.invalid == nil {
-			d.invalid = e
+		if n := len(d.invalid); n == 0 || d.invalid[n-1].member != d.member {
+			d.invalid = append(d.invalid, memberFault{d.member, e})
 		}
 	}
 	return nil
@@ -355,10 +398,12 @@ func unmarshalerError(err error) *Error {
 	}
 	var te *types.Error
 	if errors.As(err, &te) {
+		e := NewSerializationException(te.ClientMessage())
 		if te.Code == types.CodeValidation {
-			return NewValidationException(te.ClientMessage())
+			e = NewValidationException(te.ClientMessage())
 		}
-		return NewSerializationException(te.ClientMessage())
+		e.cause = te
+		return e
 	}
 	return NewSerializationException(err.Error())
 }
@@ -412,6 +457,9 @@ func (d *decoder) object(v reflect.Value) error {
 			if err != nil {
 				return err
 			}
+			if d.depth == 1 {
+				d.member = key
+			}
 			idx, ok := fields[key]
 			if !ok {
 				var skip json.RawMessage
@@ -444,7 +492,12 @@ func (d *decoder) object(v reflect.Value) error {
 				return err
 			}
 			ev := reflect.New(et).Elem()
-			if err := d.value(ev); err != nil {
+			if d.depth == 2 && d.member == "ExpressionAttributeNames" && et.Kind() == reflect.String {
+				err = d.name(key, ev)
+			} else {
+				err = d.value(ev)
+			}
+			if err != nil {
 				return err
 			}
 			v.SetMapIndex(reflect.ValueOf(key).Convert(v.Type().Key()), ev)
@@ -456,6 +509,23 @@ func (d *decoder) object(v reflect.Value) error {
 		return syntaxErr(err)
 	}
 	return nil
+}
+
+// name decodes an entry of the request's ExpressionAttributeNames. A null
+// reads as an empty name, which is a fault of its own, and makes the service
+// run its older checks: the request goes through them even when it holds no
+// other invalid value (TypedPrecheck).
+func (d *decoder) name(key string, v reflect.Value) error {
+	tok, err := d.dec.Token()
+	if err != nil {
+		return syntaxErr(err)
+	}
+	if tok == nil && !d.nullName {
+		d.nullName = true
+		d.invalid = append(d.invalid, memberFault{d.member,
+			NewValidationException("ExpressionAttributeNames contains invalid value: Empty attribute name for key " + key)})
+	}
+	return d.token(tok, v)
 }
 
 func (d *decoder) key() (string, error) {

@@ -3,12 +3,14 @@ package ttl
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 type oracleCase struct {
@@ -19,6 +21,17 @@ type oracleCase struct {
 	Type     string          `json:"type"`
 	Message  string          `json:"message"`
 	Response json.RawMessage `json:"response"`
+}
+
+// answerOf is err as the overrides of package servicetest record it.
+func answerOf(err error) servicetest.Answer {
+	if err == nil {
+		return servicetest.Answer{}
+	}
+	if e, ok := protocol.AsError(err); ok {
+		return servicetest.Answer{Type: e.Name(), Message: e.Message}
+	}
+	return servicetest.Answer{Type: "InternalServerError", Message: err.Error()}
 }
 
 // TestOracleTTL replays testdata/oracle_ttl.json (gen_oracle.py, DynamoDB
@@ -35,6 +48,7 @@ func TestOracleTTL(t *testing.T) {
 	if err := json.Unmarshal(b, &cases); err != nil {
 		t.Fatal(err)
 	}
+	service := servicetest.Load(t, "oracle_ttl")
 	for _, c := range cases {
 		var got any
 		switch c.Op {
@@ -55,15 +69,10 @@ func TestOracleTTL(t *testing.T) {
 		if len(label) > 160 {
 			label = label[:160] + "..."
 		}
-		if c.Status != 200 {
-			pe, ok := protocol.AsError(err)
-			if !ok || pe.Name() != c.Type || pe.Message != c.Message {
-				t.Errorf("#%d %s:\n got %v\nwant %s %q", c.N, label, err, c.Type, c.Message)
+		if diff, done := service.Check(fmt.Sprintf("#%d %s", c.N, c.Op), servicetest.Answer{Type: c.Type, Message: c.Message}, answerOf(err)); done || c.Status != 200 {
+			if diff != "" {
+				t.Errorf("#%d %s:\n%s", c.N, label, diff)
 			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("#%d %s: %v", c.N, label, err)
 			continue
 		}
 		gb, _ := json.Marshal(got)

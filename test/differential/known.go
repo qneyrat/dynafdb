@@ -5,6 +5,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/engine"
+	"github.com/qneyrat/dynafdb/internal/protocol"
 )
 
 // Known returns the reason when a difference is one of the deliberate
@@ -280,6 +284,42 @@ var knownRules = []knownRule{
 		}
 		return a > 0 && (actions > 1 || deletes > 0)
 	}},
+	{"a missing table is worded as the real service does (docs/dev.md)", func(r Result, d Diff) bool {
+		return d.Path == "message" && d.Oracle == "Cannot do operations on a non-existent table" && d.Ours == catalog.MsgTableNotFound
+	}},
+	{"a ReturnValues that PutItem and DeleteItem do not take is worded as the real service does (package engine doc.go)", func(r Result, d Diff) bool {
+		return (r.Op.Target == "PutItem" || r.Op.Target == "DeleteItem") && d.Path == "message" &&
+			d.Oracle == "Return values set to invalid value" && d.Ours == engine.MsgReturnValuesPut
+	}},
+	{"PutItem, UpdateItem and DeleteItem prefix what they check before the table lookup, as the real service does (package engine, request.go)", func(r Result, d Diff) bool {
+		oracle, ours, ok := prefixedWrite(r, d)
+		return ok && ours == oracle
+	}},
+	{"PutItem, UpdateItem and DeleteItem check the expressions before the key, as the real service does; DynamoDB Local the key first (package engine, request.go)", func(r Result, d Diff) bool {
+		oracle, ours, ok := prefixedWrite(r, d)
+		if !ok || !strings.HasPrefix(ours, "Invalid ConditionExpression: ") && !strings.HasPrefix(ours, "Invalid UpdateExpression: ") {
+			return false
+		}
+		return oracle == "The number of conditions on the keys is invalid" || oracle == "The provided key element does not match the schema"
+	}},
+}
+
+// prefixedWrite returns the two messages of a ValidationException of
+// PutItem, UpdateItem or DeleteItem that ours prefixes, ours without the
+// prefix.
+func prefixedWrite(r Result, d Diff) (oracle, ours string, ok bool) {
+	switch r.Op.Target {
+	case "PutItem", "UpdateItem", "DeleteItem":
+	default:
+		return "", "", false
+	}
+	if d.Path != "message" || errType(r.Oracle) != "ValidationException" || errType(r.Ours) != "ValidationException" {
+		return "", "", false
+	}
+	oracle, _ = d.Oracle.(string)
+	ours, _ = d.Ours.(string)
+	ours, ok = strings.CutPrefix(ours, protocol.ValidationErrorPrefix)
+	return oracle, ours, ok
 }
 
 func partialKey(item any, g [2]string) bool {

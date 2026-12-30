@@ -115,7 +115,7 @@ func (c *Catalog) DescribeTable(ctx context.Context, in *api.DescribeTableInput)
 		return nil, err
 	}
 	if r.t == nil {
-		return nil, NotFound()
+		return nil, TableNotFound(*name)
 	}
 	return &api.DescribeTableOutput{Table: c.Describe(r.t, r.items, r.size)}, nil
 }
@@ -179,7 +179,7 @@ func (c *Catalog) DeleteTable(ctx context.Context, in *api.DeleteTableInput) (*a
 			if mine != nil { // dropped meanwhile, after our marking
 				return mine, nil
 			}
-			return nil, NotFound()
+			return nil, TableNotFound(name)
 		}
 		if cur.Status == StatusDeleting {
 			if mine != nil && mine.ID == cur.ID {

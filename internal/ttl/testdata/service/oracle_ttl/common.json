@@ -1,0 +1,7 @@
+[
+  {"case":"#10 UpdateTimeToLive","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nope_missing not found","why":"wording of a missing table"},
+  {"case":"#11 UpdateTimeToLive","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nope_missing not found","why":"wording of a missing table"},
+  {"case":"#12 UpdateTimeToLive","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nope_missing not found","why":"wording of a missing table"},
+  {"case":"#13 UpdateTimeToLive","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nope_missing not found","why":"wording of a missing table"},
+  {"case":"#4 DescribeTimeToLive","type":"ResourceNotFoundException","message":"Requested resource not found: Table: nope_missing not found","why":"wording of a missing table"}
+]

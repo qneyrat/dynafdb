@@ -7,7 +7,8 @@
   - `scripts/dev-up` construit et démarre le conteneur `dynafdb-dev` avec Apple container (`container`, pas Docker) : FDB 7.4.8, 3 processus, base `single ssd` ;
   - `scripts/dgo test ./internal/engine/...` lance `go` dans le conteneur, dépôt monté sur `/src` ;
   - `container exec dynafdb-dev fdbcli --exec status` pour l'état du cluster. Le port 8000 du conteneur est publié sur l'hôte.
-- Oracle de référence : DynamoDB Local tourne sur l'hôte, `http://localhost:8001` (hors dépôt, dans `~/Dev/perso/dynafdb-tools/ddblocal`). Le vrai DynamoDB tranche en cas de doute, mais on n'a pas d'identifiants AWS pour l'instant.
+- Arbitre : le vrai DynamoDB (D13). On n'a pas d'identifiants AWS ; ses réponses se lisent dans la suite ExtendDB, dont les attentes ont été mesurées sur le service (`test/conformance`).
+- Contrôle rapide : DynamoDB Local tourne sur l'hôte, `http://localhost:8001` (hors dépôt, dans `~/Dev/perso/dynafdb-tools/ddblocal`). Il s'écarte du service sur l'ordre des contrôles et sur beaucoup de messages : il ne tranche pas.
 - Python pour les tests boîte noire : `~/Dev/perso/dynafdb-tools/.venv/bin/python` (boto3, pytest, requests). Identifiants factices : `AWS_ACCESS_KEY_ID=x AWS_SECRET_ACCESS_KEY=x`, région `us-east-1`.
   Attention : DynamoDB Local exige des noms de table de 3 caractères minimum.
 
@@ -15,8 +16,10 @@
 
 - Les paquets purs n'importent jamais `github.com/apple/foundationdb/...`.
 - `internal/types.AV` et `internal/number` sont le contrat partagé. Ne pas changer leurs signatures exportées sans mettre à jour tous les appelants.
-- Les messages d'erreur renvoyés aux clients reprennent ceux de DynamoDB mot pour mot. En cas de doute, interroger DynamoDB Local et copier son message.
-- Tout comportement observable se vérifie contre l'oracle avant d'être considéré fini.
+- Les messages d'erreur renvoyés aux clients reprennent ceux du vrai service mot pour mot. En cas de doute, chercher l'opération et le contrôle dans la suite ExtendDB (`tmp/extenddb/tests`) et suivre la réponse mesurée. Si elle ne dit rien, reprendre celle de DynamoDB Local et le noter dans le code. Certains tests portent deux attentes, celle du service et celle d'ExtendDB (`_is_real_dynamodb()`) : c'est celle du service qui compte, même si le test échoue contre nous.
+- Tout comportement observable se vérifie avant d'être considéré fini : la suite de conformité pour trancher, DynamoDB Local pour aller vite.
+- Les goldens gardent la réponse enregistrée de Local. Là où le service répond autrement, notre réponse et sa raison vont dans `testdata/service/<golden>/<domaine>.json` (`internal/servicetest`) ; PartiQL a son propre format (`gen_oracle.py`, champ `ours`).
+- L'ordre des contrôles d'une requête d'item, Query ou Scan, avant et après la recherche de la table, est décrit et appliqué dans `internal/engine/request.go`.
 - `gofmt` et `go vet` propres. Pas de dépendance externe sans raison écrite dans le commit.
 
 ## Lancer le serveur
@@ -26,7 +29,7 @@
 - Clés d'accès pour `-auth sigv4` : `container exec dynafdb-dev /tmp/dynafdbctl -cell dev keys create -name moi -admin -plaintext` après `scripts/dgo build -o /tmp/dynafdbctl ./cmd/dynafdbctl`. `dynafdbctl status` résume le cluster et les tables, `dynafdbctl jobs list` les jobs de fond.
 - `test/smoke.py` rejoue le même scénario boto3 contre dynafdb (`:8000`) et DynamoDB Local (`:8001`) et compare les réponses hors champs volatils : `~/Dev/perso/dynafdb-tools/.venv/bin/python test/smoke.py` (`--dynafdb URL --oracle URL`, `--table-prefix` pour le nom de la table, `smoke-` par défaut).
 - `test/differential` : séquences aléatoires d'opérations (tables avec LSI, GSI, streams, TTL ; écritures conditionnelles, Query et Scan paginés, batchs, transactions, GetRecords) envoyées à DynamoDB Local et à un dynafdb lancé dans le test, réponses normalisées et comparées, divergences minimisées (ddmin). Dans le conteneur ; `scripts/dgo` ne transmet pas l'environnement, d'où `container exec -e` : `container exec -i -w /src -e DIFF_OPS=20000 -e DIFF_REPORT=/src/tmp/diff.json -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod dynafdb-dev go test -run TestDifferential -v -timeout 60m ./test/differential/`. Les écarts voulus sont listés dans `known.go`, le reste fait échouer le test. `TestLoadGSI` : 16 clients concurrents, puis exactitude des index au niveau des clés, du stream, d'ItemCount, et absence de fuite. Détails dans `test/differential/doc.go`. Sans DynamoDB Local joignable, les tests qui en ont besoin sont sautés avec la raison (« SKIPPED, nothing compared ») ; `DYNAFDB_REQUIRE_ORACLE=1` en fait un échec, pour une passe dont la comparaison est le but.
-- `test/conformance/run.sh` fait tourner les suites boto3 d'ExtendDB (Apache-2.0) et d'Alternator 6.2.3 (AGPL, exécutée depuis `tmp/` sans copie) contre Local puis dynafdb ; la référence est ce qui passe sur Local. Tableau par fichier dans `tmp/conformance/report.md`. Détails : `test/conformance/README.md`.
+- `test/conformance/run.sh` fait tourner les suites boto3 d'ExtendDB (Apache-2.0) et d'Alternator 6.2.3 (AGPL, exécutée depuis `tmp/` sans copie) contre Local puis dynafdb ; la référence est ce qui passe sur Local. Tableau par fichier dans `tmp/conformance/report.md` ; `service.md`, à côté, note tous les tests moins ceux de `test/conformance/excluded/*.tsv`. Détails : `test/conformance/README.md`.
 
 Options de `dynafdb` : `-listen`, `-cluster-file`, `-cell` (répertoire racine `["dynafdb", cell]`), `-region` et `-account` (ARN), `-endpoint` (DescribeEndpoints), `-auth sigv4|signed|none` (`sigv4` par défaut, les deux autres demandent `-insecure` hors boucle locale), sécurité (`-master-key-file`, `-tls-cert`, `-tls-key`, `-s3-buckets`, `-audit-log`, `-max-*` : [ops.md](ops.md)), `-roles api,worker`, `-worker-concurrency`, `-ttl-sweep-every` (période du balayage TTL, 1 min par défaut), `-fdb-retry-budget` (durée pendant laquelle une requête réessaie ses transactions FDB, 10 s par défaut, puis 503), `-throttle on|off` (throttling RCU/WCU, `on` par défaut ; `scripts/dev-serve` passe `off`), `-stream-*` (shards, rétention, seuil de split : section « Trous comblés »), `-throttle-burst` (300 s), `-throttle-heartbeat` (1 s), `-log-level` ; backups et PITR (`-backup-*`) et S3 (`-s3-*`, `-export-min-incremental`) : sections « Backups et PITR » et « Export et import S3 » plus bas ; observabilité : « Exploitation » ; cellules (`-cells`, `-placement-*`, `-migrate-*`) et régions (`-peer-regions`, `-region-secret-file`, `-mrsc-*`, `-fdb-datacenter-id`, `-mrec*`) : sections P6 plus bas. `dynafdb -h` les liste toutes. SIGINT ou SIGTERM : le serveur HTTP se vide (10 s au plus) et les workers finissent leur pas en cours.
 
@@ -247,7 +250,8 @@ Les tests FDB tournent dans le conteneur (`scripts/dgo test -race ./internal/eng
 
 ### Écarts connus avec DynamoDB Local
 
-- Table absente : « Cannot do operations on a non-existent table » (DynamoDB Local) ; le vrai service dit « Requested resource not found ». Une seule constante : `catalog.MsgTableNotFound`.
+- Table absente : « Requested resource not found » (vrai service), suivi de « : Table: <nom> not found » pour le plan de contrôle (`catalog.NotFound`, `catalog.TableNotFound`) ; DynamoDB Local dit « Cannot do operations on a non-existent table ».
+- Contrôles avant la recherche de la table et préfixe « 1 validation error detected: » des trois écritures : vrai service, voir `internal/engine/request.go`.
 - DeleteTable répond `DELETING` (vrai service), DynamoDB Local `ACTIVE`.
 - DeleteItem d'un item absent : DynamoDB Local renvoie toujours ConsumedCapacity, même non demandé ; pas nous.
 - Tags et DescribeEndpoints : absents de DynamoDB Local, implémentés d'après le modèle d'API (messages non vérifiés).

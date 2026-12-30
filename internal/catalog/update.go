@@ -71,7 +71,7 @@ func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id 
 		return nil, err
 	}
 	if t0 == nil || t0.Status == StatusDeleting || (id != "" && t0.ID != id) {
-		return nil, NotFound()
+		return nil, TableNotFound(*in.TableName)
 	}
 	if check != nil {
 		if err := check(t0); err != nil {
@@ -88,7 +88,7 @@ func (c *Catalog) updateTable(ctx context.Context, in *api.UpdateTableInput, id 
 			return res{}, err
 		}
 		if cur == nil || cur.Status == StatusDeleting || cur.ID != t0.ID {
-			return res{}, NotFound()
+			return res{}, TableNotFound(*in.TableName)
 		}
 		if check != nil {
 			if err := check(cur); err != nil {

@@ -1,0 +1,3 @@
+[
+  {"case":"put_eav_badnum","type":"ValidationException","message":"The parameter cannot be converted to a numeric value: abc","why":"a string that is not a number is quoted back, without the entry"}
+]

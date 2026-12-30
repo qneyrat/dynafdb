@@ -300,7 +300,10 @@ def cancelled(*reasons):
 
 OVERFLOW = "Number overflow. Attempting to store a number with magnitude larger than supported range"
 DUPS = "One or more parameter values were invalid: Input collection [1, 1] contains duplicates! under root"
+NO_TABLE = [("Cannot do operations on a non-existent table", "Requested resource not found")]
 OURS = [
+    ("ExecuteStatement", ["SELECT * FROM partiql_o_missing"], NO_TABLE, "missing table"),
+    ("BatchExecuteStatement", ["SELECT * FROM partiql_o_missing WHERE pk = 'p' AND sk = 'r0'"], NO_TABLE, "missing table"),
     ("ExecuteStatement", [f"SELEC * FROM {TC}"], [(SYNTAX + f"SELEC * FROM {TC}", SYNTAX + "Expected data manipulation")], "syntax error reason"),
     ("ExecuteStatement", [f"SELECT * FROM {TC} WHERE"], [(SYNTAX + f"SELECT * FROM {TC} WHERE", SYNTAX + "Unexpected term")], "syntax error reason"),
     ("ExecuteStatement", [f"SELECT * FROM {TC} WHERE pk = "], [(SYNTAX + f"SELECT * FROM {TC} WHERE pk = ", SYNTAX + "Missing right-hand side expression of infix operator")], "syntax error reason"),

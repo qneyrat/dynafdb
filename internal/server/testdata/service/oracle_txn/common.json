@@ -1,0 +1,10 @@
+[
+  {"case":"bad table name","type":"ValidationException","message":"1 validation error detected: Value 't' at 'tableName' failed to satisfy constraint: Member must have length greater than or equal to 3","why":"wording of a table name"},
+  {"case":"get bad table name","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"get missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"get missing table then bad projection","type":"ValidationException","message":"Invalid ProjectionExpression: Syntax error; token: \",\", near: \",,\"","why":"checked before the lookup of the table, and before everything that needs it"},
+  {"case":"key type mismatch + missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"missing table then duplicate","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"overflow","type":"ValidationException","message":"Attempting to store more than 38 significant digits in a Number","why":"wording of the precision limit"}
+]

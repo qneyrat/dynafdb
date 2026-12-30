@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // TestSeamWithLocal replays testdata/local_seam.json: each body went to
@@ -41,6 +42,7 @@ func TestSeamWithLocal(t *testing.T) {
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
 	}
+	service := servicetest.Load(t, "local_seam")
 	handlerLevel := map[string]bool{
 		"put_null_item":             true, // "Item to put in PutItem cannot be null"
 		"put_case_key":              true, // "tablename" is not TableName: TableName missing
@@ -80,8 +82,8 @@ func TestSeamWithLocal(t *testing.T) {
 					t.Errorf("got %q %q, want SerializationException", gotType, gotMsg)
 				}
 			case c.Local.Type == "ValidationException":
-				if gotType != c.Local.Type || gotMsg != c.Local.Message {
-					t.Errorf("got  %s %q\nwant %s %q", gotType, gotMsg, c.Local.Type, c.Local.Message)
+				if diff, _ := service.Check(c.Name, servicetest.Answer{Type: c.Local.Type, Message: c.Local.Message}, servicetest.Answer{Type: gotType, Message: gotMsg}); diff != "" {
+					t.Error(diff)
 				}
 			default:
 				t.Fatalf("unclassified case: Local %d %s", c.Local.Status, c.Local.Type)

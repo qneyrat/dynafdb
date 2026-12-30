@@ -131,7 +131,7 @@ func ionItem(v *ionValue) (types.Item, error) {
 func ionNum(s string) (string, error) {
 	d, err := number.Parse(s)
 	if err != nil {
-		return "", &rowError{msg: err.Error(), fatal: err.Error() == number.MsgNotANumber}
+		return "", &rowError{msg: err.Error(), fatal: number.IsNotANumber(err)}
 	}
 	return d.Canonical(), nil
 }

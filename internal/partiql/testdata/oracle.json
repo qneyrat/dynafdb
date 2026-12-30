@@ -1832,6 +1832,11 @@
    },
    "cmp": "error",
    "op": "ExecuteStatement",
+   "ours": {
+    "Message": "Requested resource not found",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException"
+   },
+   "ours_why": "missing table",
    "quirk": null,
    "response": {
     "Message": "Cannot do operations on a non-existent table",
@@ -3148,6 +3153,17 @@
    },
    "cmp": "exact",
    "op": "BatchExecuteStatement",
+   "ours": {
+    "Responses": [
+     {
+      "Error": {
+       "Code": "ResourceNotFound",
+       "Message": "Requested resource not found"
+      }
+     }
+    ]
+   },
+   "ours_why": "missing table",
    "quirk": null,
    "response": {
     "Responses": [
