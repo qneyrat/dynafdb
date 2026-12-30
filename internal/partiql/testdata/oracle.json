@@ -2982,6 +2982,11 @@
    },
    "cmp": "error",
    "op": "ExecuteStatement",
+   "ours": {
+    "Message": "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours_why": "an update of a key attribute is refused before the item is read",
    "quirk": null,
    "response": {
     "Message": "The conditional request failed",
@@ -3302,6 +3307,11 @@
    },
    "cmp": "error",
    "op": "BatchExecuteStatement",
+   "ours": {
+    "Message": "1 validation error detected: Value '[]' at 'statements' failed to satisfy constraint: Member must have length greater than or equal to 1",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours_why": "request constraints",
    "quirk": null,
    "response": {
     "Message": "The statement was empty.",

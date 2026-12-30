@@ -343,6 +343,10 @@ OURS = [
     ("ExecuteStatement", [f"SELECT * FROM \"{TI}\".\"gix\" WHERE g = 'red' AND note = 'n1'"],
      refused("One or more parameter values were invalid: Secondary index gix does not project one or more filter attributes: [note]"),
      "a filter on an attribute the index does not project"),
+    ("ExecuteStatement", [f"UPDATE {TS} SET pk = 'z' WHERE pk = 'w9' AND sk = '1'"],
+     refused("One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key"),
+     "an update of a key attribute is refused before the item is read"),
+    ("BatchExecuteStatement", [], lambda c: constraint("[]", "statements", "Member must have length greater than or equal to 1"), "request constraints"),
     # The request model's constraints, reported as "N validation error(s)
     # detected: Value '...' at '<path>' failed to satisfy constraint: ...".
     ("ExecuteStatement", lambda ss: len(ss) == 1 and len(ss[0]) > 8192,

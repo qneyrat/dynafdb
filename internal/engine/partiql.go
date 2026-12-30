@@ -130,26 +130,35 @@ func (e *Engine) PointReads(ctx context.Context, t *catalog.Table, keyList []typ
 }
 
 // CheckTrees runs on a WriteOp whose Cond and Update trees were built
-// directly (PartiQL) the checks PrepareUpdate makes after parsing: the
-// statement size limit (statementSize, computed by the caller), nested paths into table and index keys, and an
-// update of a key attribute (WriteOp.KeyUpdateErr, reported after the
-// condition as for UpdateItem).
+// directly (PartiQL) the checks PrepareUpdate makes after parsing, in its
+// order: the statement size limit (statementSize, computed by the caller), an
+// update of a key attribute, an index key given a value of the wrong type,
+// then paths into table and index keys, in the condition (the sort key's
+// first: ExtendDB suite) and in the update.
 func CheckTrees(t *catalog.Table, op *WriteOp, statementSize int) error {
 	if statementSize > types.MaxItemSize {
 		return validation(types.MsgUpdateItemTooLarge)
 	}
+	if op.Update != nil {
+		if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
+			return clientError(err)
+		}
+		if err := checkIndexKeyTypes(op.Update, t); err != nil {
+			return err
+		}
+	}
 	if op.Cond != nil {
+		if ks := t.KeySchema; ks.HasSortKey() {
+			if err := keyPathError(expr.NestedKey(op.Cond, func(n string) bool { return n == ks.SortKey })); err != nil {
+				return err
+			}
+		}
 		if err := checkWritePaths(op.Cond, t); err != nil {
 			return clientError(err)
 		}
 	}
 	if op.Update != nil {
-		if err := expr.CheckUpdateKeys(op.Update, t.KeySchema); err != nil {
-			op.KeyUpdateErr = clientError(err)
-		}
-		if err := checkUpdatePaths(op.Update, t); err != nil {
-			return err
-		}
+		return checkUpdatePaths(op.Update, t)
 	}
 	return nil
 }

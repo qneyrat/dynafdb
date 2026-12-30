@@ -45,12 +45,6 @@ type WriteOp struct {
 	// Legacy is true when Update comes from AttributeUpdates (run-time
 	// type errors then use the legacy message).
 	Legacy bool
-	// KeyUpdateErr is the ValidationException of a PartiQL UPDATE that
-	// writes or removes a key attribute ("Cannot update attribute pk. This
-	// attribute is part of the key"). DynamoDB Local evaluates the
-	// condition first: Check answers a failed condition as such, and this
-	// error only when the condition holds. UpdateItem refuses it before.
-	KeyUpdateErr error
 }
 
 // Idempotent reports whether replaying the write after an unknown commit
@@ -92,7 +86,9 @@ type WriteResult struct {
 // evaluate the condition and compute the new item. A false condition is
 // not an error: Checked.Failed is set (TransactWriteItems turns it into a
 // cancellation reason, single-item operations into
-// ConditionalCheckFailedException).
+// ConditionalCheckFailedException). An error met once the item is read (an
+// operand's type, a path the item does not have) comes with a Checked that
+// only holds the old item.
 func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, error) {
 	t, err := e.Catalog.Table(tx.Tr, op.Table.Name)
 	if err != nil {
@@ -127,13 +123,6 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 		if base == nil {
 			base = op.Key
 		}
-		if op.KeyUpdateErr != nil {
-			// After the condition, before anything that depends on the
-			// item (an operand's type or absence, an invalid path, ADD or
-			// DELETE of the wrong type): DynamoDB Local's order. Errors
-			// that depend on the request only came from PrepareUpdate.
-			return nil, op.KeyUpdateErr
-		}
 		switch {
 		case op.Update == nil:
 			ch.New = types.CloneItem(base)
@@ -145,14 +134,14 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 			if err != nil {
 				var ee *expr.Error
 				if op.Legacy && errors.As(err, &ee) && ee.Message == expr.MsgUpdateBadType {
-					return nil, validation(MsgLegacyTypeMismatch)
+					return ch, validation(MsgLegacyTypeMismatch)
 				}
-				return nil, clientError(err)
+				return ch, clientError(err)
 			}
 			ch.New = n
 		}
 		if err := e.validateItem(t, WriteUpdate, ch.New); err != nil {
-			return nil, err
+			return ch, err
 		}
 	}
 	if ch.New != nil {
@@ -290,7 +279,9 @@ func decodeMarker(b []byte) (*WriteResult, error) {
 }
 
 // Write runs one item write in its own transaction (Check then Apply),
-// with an idempotency marker when the write is not idempotent.
+// with an idempotency marker when the write is not idempotent. An error of a
+// write that failed on its item comes with a result that only holds its
+// consumed capacity.
 func (e *Engine) Write(ctx context.Context, origin Origin, op *WriteOp) (*WriteResult, error) {
 	if origin.RequestID == "" {
 		origin.RequestID = protocol.NewUUID()
@@ -300,12 +291,15 @@ func (e *Engine) Write(ctx context.Context, origin Origin, op *WriteOp) (*WriteR
 	// a marker.
 	now := e.Now()
 	markerID := MarkerID(time.Now()) // the GC's clock, not e.Now (tests)
-	failedSize := -1                 // size of the item that failed the condition
+	failedSize := -1                 // size of the item of a write that failed on it
 	fn := func(tr fdb.Transaction) (*WriteResult, error) {
 		failedSize = -1
 		tx := NewTx(tr, origin, now)
 		ch, err := e.Check(ctx, tx, op)
 		if err != nil {
+			if _, refused := protocol.AsError(err); refused && ch != nil {
+				failedSize = ch.Old.Size
+			}
 			return nil, err
 		}
 		if ch.Failed {
@@ -327,13 +321,16 @@ func (e *Engine) Write(ctx context.Context, origin Origin, op *WriteOp) (*WriteR
 	case err == nil:
 		capacity.Record(ctx, capacity.Write, res.Consumed)
 	case failedSize >= 0:
-		// A failed condition still consumes write units, on the size of
-		// the existing item, at least one (AWS documentation, unverified:
-		// DynamoDB Local returns no ConsumedCapacity then). Only the
-		// recorder sees it (throttling, metrics), not the response.
+		// A write that fails on its item, by its condition or its update,
+		// consumes write units on the table, for the size of the existing
+		// item, at least one (ExtendDB suite, measured on Amazon DynamoDB).
+		// The recorder sees them (throttling, metrics) and
+		// BatchExecuteStatement answers them; the operations on one item
+		// do not.
 		c := capacity.Consumed{TableName: op.Table.Name}
 		c.AddTable(capacity.WriteUnits(failedSize))
 		capacity.Record(ctx, capacity.Write, c)
+		return &WriteResult{Consumed: c}, err
 	}
 	return res, err
 }

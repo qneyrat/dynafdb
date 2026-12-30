@@ -2,7 +2,6 @@ package exec
 
 import (
 	"context"
-	"strings"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/capacity"
@@ -67,6 +66,9 @@ func pointKey(c *compiled) (types.Item, *partiql.Disjunct, bool, error) {
 		return nil, nil, false, nil
 	}
 	d := rp.Disjuncts[0]
+	if err := keySizeError(d.Key); err != nil {
+		return nil, nil, false, err
+	}
 	if d.FilterKey != "" {
 		return nil, nil, false, clientError(partiql.FilterKeyError(d.FilterKey))
 	}
@@ -116,9 +118,6 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 	if err := batchConstraints(in); err != nil {
 		return nil, err
 	}
-	if len(in.Statements) == 0 {
-		return nil, validation(MsgStatementEmpty)
-	}
 	ents := make([]*batchEntry, len(in.Statements))
 	for i, s := range in.Statements {
 		en := &batchEntry{}
@@ -156,6 +155,7 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 			key, d, ok, err := pointKey(en.c)
 			if err != nil {
 				en.err = err
+				en.named = isKeySizeError(err)
 				continue
 			}
 			en.counted = true
@@ -168,10 +168,8 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 			en.counted = writeKeyFound(en.c)
 			op, dup, err := x.writeOp(en.c, in.Statements[i].ReturnValuesOnConditionCheckFailure)
 			if err != nil {
-				en.err = err
-				if pe, ok := protocol.AsError(err); ok && strings.HasPrefix(pe.Message, "Key attributes must be scalars") && strings.Contains(pe.Message, "Key: ") {
-					en.named = true
-				}
+				// Once the key is found, an error names the table.
+				en.err, en.named = err, en.counted
 				continue
 			}
 			en.op, en.dup, en.key = op, dup, op.Key
@@ -205,6 +203,10 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 	out := &api.BatchExecuteStatementOutput{Responses: make([]api.BatchStatementResponse, len(ents))}
 	var consumed []capacity.Consumed
 	pos := map[string]int{}
+	// The units of the writes that failed on their item count in the total
+	// of a table another statement of the batch succeeds on, not in its
+	// Table member (ExtendDB suite, measured on Amazon DynamoDB).
+	failed := map[string]float64{}
 	add := func(c capacity.Consumed) {
 		j, ok := pos[c.TableName]
 		if !ok {
@@ -264,6 +266,9 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 			if _, ok := protocol.AsError(err); !ok {
 				return nil, err
 			}
+			if res != nil {
+				failed[en.c.t.Name] += res.Consumed.Table
+			}
 			if en.dup && protocol.IsError(err, "ConditionalCheckFailedException") {
 				err = duplicateItem()
 			}
@@ -277,6 +282,7 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 	}
 	for _, c := range consumed {
 		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+			*cc.CapacityUnits += api.Double(failed[c.TableName])
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}
 	}

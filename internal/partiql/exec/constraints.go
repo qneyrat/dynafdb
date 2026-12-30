@@ -117,6 +117,8 @@ func batchConstraints(in *api.BatchExecuteStatementInput) error {
 	switch {
 	case in.Statements == nil:
 		c.null("statements")
+	case len(in.Statements) == 0:
+		c.add("[]", "statements", consTooShort)
 	case len(in.Statements) > MaxBatch:
 		members := make([]string, len(in.Statements))
 		for i, s := range in.Statements {

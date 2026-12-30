@@ -15,6 +15,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/partiql"
+	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -240,20 +241,33 @@ func (x *Executor) planReads(c *compiled, rp *partiql.ReadPlan, consistent bool)
 // value past its size limit, the partition key's first, then a key
 // attribute in its filter.
 func readRefusal(d *partiql.Disjunct) error {
-	if keySize(d.Key.PartitionValue) > types.MaxPartitionKeySize {
-		return validation(engine.MsgHashKeyTooLarge)
-	}
-	if d.Key.Sort != nil {
-		for _, v := range d.Key.Sort.Values {
-			if keySize(v) > types.MaxSortKeySize {
-				return validation(engine.MsgRangeKeysTooLarge)
-			}
-		}
+	if err := keySizeError(d.Key); err != nil {
+		return err
 	}
 	if d.FilterKey != "" {
 		return clientError(partiql.FilterKeyError(d.FilterKey))
 	}
 	return nil
+}
+
+// keySizeError refuses a key condition with a value past its size limit.
+func keySizeError(kc *expr.KeyCondition) error {
+	if keySize(kc.PartitionValue) > types.MaxPartitionKeySize {
+		return validation(engine.MsgHashKeyTooLarge)
+	}
+	if kc.Sort != nil {
+		for _, v := range kc.Sort.Values {
+			if keySize(v) > types.MaxSortKeySize {
+				return validation(engine.MsgRangeKeysTooLarge)
+			}
+		}
+	}
+	return nil
+}
+
+func isKeySizeError(err error) bool {
+	pe, ok := protocol.AsError(err)
+	return ok && (pe.Message == engine.MsgHashKeyTooLarge || pe.Message == engine.MsgRangeKeysTooLarge)
 }
 
 func keySize(v types.AV) int {
