@@ -169,6 +169,8 @@ Les tests FDB tournent dans le conteneur (`scripts/dgo test -race ./internal/eng
 - Streams : SequenceNumber avec `+`, zéros et chiffres Unicode ; itérateur avec `|` en fin et version `001` ; StreamArn mal formé de 37 à 1024 caractères = « Invalid StreamArn » (vrai service ; Local : ResourceNotFound).
 - CreateTable et UpdateTable : ordre des contrôles, statuts, membres refusés ou ignorés dans `internal/catalog/doc.go` ; tableau des membres sans effet dans [06-reste-a-faire.md](06-reste-a-faire.md).
 - Corps d'erreur : `__type`, membres en plus, puis le message (vrai service, ExtendDB) ; un booléen est lu aussi depuis certaines chaînes (`types.ParseBool`).
+- Lecture du corps (`protocol.Unmarshal`, « Two readers ») : comme le service, un premier lecteur typé, puis un lecteur plus ancien pour ce que le premier refuse (base64 mal formé, booléen en chaîne, `null` dans une map, 128 niveaux JSON) ; les contrôles des écritures changent alors d'ordre et de forme (`internal/engine/older.go`). Un import de fichier garde une lecture stricte (`types.ParseFileItem`).
+- `NS` : ordre numérique partout, sauf dans les réponses PartiQL et les images des streams, triées comme du texte (`types.TextOrder`).
 - Les comptes de conformité dépendent de `-auth signed` pour les lignes non signées de `test_syntax_fault_message`.
 
 ### Export et import S3 (P5)
