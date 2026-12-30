@@ -181,3 +181,18 @@ func TestNumberSize(t *testing.T) {
 		}
 	}
 }
+
+// TooDeep: more than MaxNesting wrappers around a scalar.
+func TestTooDeep(t *testing.T) {
+	v := AV{Kind: KindS, S: "x"}
+	for n := 1; n <= MaxNesting+1; n++ {
+		if n%2 == 0 {
+			v = AV{Kind: KindL, L: []AV{v}}
+		} else {
+			v = AV{Kind: KindM, M: map[string]AV{"a": v}}
+		}
+		if got := TooDeep(v); got != (n > MaxNesting) {
+			t.Errorf("%d wrappers: %v", n, got)
+		}
+	}
+}
