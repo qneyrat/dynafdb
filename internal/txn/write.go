@@ -52,6 +52,9 @@ type action struct {
 	// dup makes a failed condition a DuplicateItem reason (a PartiQL
 	// INSERT of ExecuteTransaction, partiql.go).
 	dup bool
+	// partiql is true for a member of ExecuteTransaction: a failed EXISTS
+	// has the message of a write, without ConditionCheck's period.
+	partiql bool
 }
 
 func newAction(i int, it api.TransactWriteItem) (*action, error) {
@@ -522,7 +525,7 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	for _, c := range out.Consumed {
 		capacity.Record(ctx, kind, c)
 	}
-	res := x.writeOutput(in, acts, out)
+	res := x.writeOutput(in, acts, out, kind)
 	if rp.out != nil && len(res.ItemCollectionMetrics) == 0 {
 		res.ItemCollectionMetrics = nil // a replay leaves the empty map out
 	}
@@ -821,7 +824,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 		}
 		if ch.Failed {
 			r := protocol.CancellationReason{Code: CodeConditionalCheckFailed, Message: MsgConditionFailed}
-			if a.kind == engine.WriteCheck {
+			if a.kind == engine.WriteCheck && !a.partiql {
 				r.Message = MsgCheckFailed
 			}
 			if a.dup {
@@ -850,7 +853,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 			return nil, true, err
 		}
 		c := res.Consumed
-		c.Scale(capacity.TransactionMultiplier)
+		c.ScaleTable(capacity.TransactionMultiplier)
 		j, ok := pos[c.TableName]
 		if !ok {
 			j = len(out)
@@ -923,7 +926,7 @@ func readSizes(tr fdb.ReadTransaction, acts []*action) ([]int, error) {
 // writeOutput builds the response: ConsumedCapacity per table in the
 // requested mode, oldest table first, ItemCollectionMetrics for tables with local secondary
 // indexes when SIZE is requested.
-func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, o *outcome) *api.TransactWriteItemsOutput {
+func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, o *outcome, kind capacity.Kind) *api.TransactWriteItemsOutput {
 	out := &api.TransactWriteItemsOutput{}
 	created := make(map[string]time.Time, len(acts))
 	for _, a := range acts {
@@ -932,7 +935,7 @@ func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, 
 	cs := append([]capacity.Consumed(nil), o.Consumed...)
 	oldestFirst(cs, created)
 	for _, c := range cs {
-		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+		if cc := engine.TransactionCapacity(c, in.ReturnConsumedCapacity, kind); cc != nil {
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}
 	}

@@ -197,7 +197,7 @@ func (x *Executor) ReadPartiQL(ctx context.Context, in *api.TransactGetItemsInpu
 	oldestFirst(consumed, created)
 	for _, c := range consumed {
 		capacity.Record(ctx, capacity.Read, c)
-		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+		if cc := engine.TransactionCapacity(c, in.ReturnConsumedCapacity, capacity.Read); cc != nil {
 			resp.ConsumedCapacity = append(resp.ConsumedCapacity, *cc)
 		}
 	}

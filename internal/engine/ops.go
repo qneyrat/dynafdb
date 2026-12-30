@@ -73,6 +73,36 @@ func ConsumedCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity) *ap
 	return out
 }
 
+// TransactionCapacity is ConsumedCapacity for a transaction, whose answers
+// also name the units: read units for a transaction of reads and for the
+// replay of a ClientRequestToken, write units otherwise (ExtendDB suite).
+func TransactionCapacity(c capacity.Consumed, mode *api.ReturnConsumedCapacity, kind capacity.Kind) *api.ConsumedCapacity {
+	out := ConsumedCapacity(c, mode)
+	if out == nil {
+		return nil
+	}
+	name := func(u *api.Capacity) {
+		if kind == capacity.Read {
+			u.ReadCapacityUnits = u.CapacityUnits
+		} else {
+			u.WriteCapacityUnits = u.CapacityUnits
+		}
+	}
+	total := api.Capacity{CapacityUnits: out.CapacityUnits}
+	name(&total)
+	out.ReadCapacityUnits, out.WriteCapacityUnits = total.ReadCapacityUnits, total.WriteCapacityUnits
+	if out.Table != nil {
+		name(out.Table)
+	}
+	for _, m := range []map[string]api.Capacity{out.GlobalSecondaryIndexes, out.LocalSecondaryIndexes} {
+		for k, u := range m {
+			name(&u)
+			m[k] = u
+		}
+	}
+	return out
+}
+
 func checkOnFailure(v *api.ReturnValuesOnConditionCheckFailure) (bool, error) {
 	if err := checkEnum("returnValuesOnConditionCheckFailure", v, "ALL_OLD", "NONE"); err != nil {
 		return false, err

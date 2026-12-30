@@ -213,6 +213,10 @@ func (x *Executor) writeOp(c *compiled, onFail *api.ReturnValuesOnConditionCheck
 			return nil, false, err
 		}
 		op.Cond = notExists
+		// A parameter holds one level more than an attribute.
+		for _, v := range p.Item {
+			op.TooDeep = op.TooDeep || types.TooDeep(v)
+		}
 		return op, true, nil
 	case partiql.StmtUpdate:
 		key, rest, err := partiql.WriteKey(p.Cond, ks, false, p.Folded)
@@ -254,12 +258,14 @@ func (x *Executor) writeOp(c *compiled, onFail *api.ReturnValuesOnConditionCheck
 		if err != nil {
 			return nil, false, clientError(err)
 		}
-		op, err := e.PrepareDelete(t, &api.DeleteItemInput{TableName: &t.Name, Key: key, ReturnValuesOnConditionCheckFailure: onFail})
+		op, err := e.PrepareDelete(t, &api.DeleteItemInput{TableName: &t.Name, Key: key})
 		if err != nil {
 			return nil, false, err
 		}
+		// The condition alone decides: it can hold on a missing item, and a
+		// failed one never returns the item (ExtendDB suite).
 		op.Kind = engine.WriteCheck
-		op.Cond = andCond(exists, rest)
+		op.Cond = rest
 		if err := engine.CheckTrees(t, op, partiql.UpdateSize(op.Update)); err != nil {
 			return nil, false, err
 		}

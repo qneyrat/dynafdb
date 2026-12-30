@@ -45,6 +45,9 @@ type WriteOp struct {
 	// Legacy is true when Update comes from AttributeUpdates (run-time
 	// type errors then use the legacy message).
 	Legacy bool
+	// TooDeep is true when Item nests past types.MaxNesting: only a PartiQL
+	// INSERT gets here with one, refused once its condition holds.
+	TooDeep bool
 }
 
 // Idempotent reports whether replaying the write after an unknown commit
@@ -117,6 +120,9 @@ func (e *Engine) Check(ctx context.Context, tx *Tx, op *WriteOp) (*Checked, erro
 	}
 	switch op.Kind {
 	case WritePut:
+		if op.TooDeep {
+			return ch, validation(types.MsgNestingShort)
+		}
 		ch.New = op.Item
 	case WriteUpdate:
 		base := old.Item

@@ -29,9 +29,13 @@ func memberError(i int, err error) error {
 }
 
 // RequestHash identifies an ExecuteTransaction for ClientRequestToken: the
-// statements and their parameters, in order.
+// statements and their parameters, in order, and ReturnConsumedCapacity,
+// absent being NONE (ExtendDB suite; DynamoDB Local ignores it).
 func RequestHash(in *api.ExecuteTransactionInput) []byte {
 	b, _ := json.Marshal(in.TransactStatements)
+	if r := in.ReturnConsumedCapacity; r != nil && *r != api.ReturnConsumedCapacityNone {
+		b = append(b, *r...)
+	}
 	h := sha256.Sum256(b)
 	return h[:]
 }
@@ -101,6 +105,9 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 			return nil, memberError(i, clientError(plan.ListErr))
 		}
 		if !missing {
+			if plan.ReturningErr != nil {
+				return nil, memberError(i, clientError(plan.ReturningErr))
+			}
 			if plan.Returning != "" {
 				return nil, memberError(i, validation(MsgTxnReturning))
 			}
@@ -166,7 +173,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 			if !ok {
 				return nil, err
 			}
-			if pe.Name() != "ValidationException" || plan.Kind == partiql.StmtExists {
+			if pe.Name() != "ValidationException" {
 				return nil, memberError(i, err)
 			}
 			stage(i, protocol.CancellationReason{Code: txn.CodeValidationError, Message: pe.Message})
@@ -189,7 +196,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	if in.ClientRequestToken != nil {
 		token = *in.ClientRequestToken
 	}
-	consumed, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in))
+	consumed, units, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in))
 	if err != nil {
 		if protocol.IsError(err, "IdempotentParameterMismatchException") {
 			return nil, protocol.NewIdempotentParameterMismatchException(MsgTokenMismatch)
@@ -198,7 +205,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	}
 	out := &api.ExecuteTransactionOutput{Responses: []api.ItemResponse{}}
 	for _, c := range consumed {
-		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+		if cc := engine.TransactionCapacity(c, in.ReturnConsumedCapacity, units); cc != nil {
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}
 	}

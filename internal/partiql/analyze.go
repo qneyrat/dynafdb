@@ -78,6 +78,9 @@ type Plan struct {
 	Update *expr.Update
 	// Returning is the RETURNING mode ("" when absent).
 	Returning string
+	// ReturningErr is the refusal of the RETURNING clause of a DELETE in a
+	// transaction, which finds the table first (ExtendDB suite).
+	ReturningErr error
 	// ListErr refuses a call in the SELECT list, which comes after the
 	// refusal of an index of several HASH or RANGE attributes.
 	ListErr error
@@ -205,7 +208,10 @@ func Analyze(st *Statement, params []types.AV, o Options) (*Plan, error) {
 		return nil, errf(MsgNotOnIndex)
 	}
 	if st.Kind == StmtDelete && st.Returning != "" && st.Returning != "ALL OLD" {
-		return nil, errf("Invalid returning clause: RETURNING %s *. Only RETURNING ALL OLD * is allowed in DELETE statements.", st.Returning)
+		p.ReturningErr = errf("Invalid returning clause: RETURNING %s *. Only RETURNING ALL OLD * is allowed in DELETE statements.", st.Returning)
+		if !o.Transaction {
+			return nil, p.ReturningErr
+		}
 	}
 	where := st.Where
 	if st.Select != nil {

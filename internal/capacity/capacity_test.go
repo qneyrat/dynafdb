@@ -166,7 +166,9 @@ func TestGoldenShapes(t *testing.T) {
 
 // TestTransactWriteScenario recomputes DynamoDB Local's TransactWriteItems
 // answer from item sizes: a small item written to a table with two GSIs and
-// one LSI, plus a 2 KB item touching no index, doubled.
+// one LSI, plus a 2 KB item touching no index, doubled. The service doubles
+// the units of the table only (ScaleTable), DynamoDB Local those of the
+// indexes too.
 func TestTransactWriteScenario(t *testing.T) {
 	var g map[string]shape
 	readGolden(t, "shapes.json", &g)
@@ -178,8 +180,16 @@ func TestTransactWriteScenario(t *testing.T) {
 	item.AddGSI("gsi2", WriteUnits(20))
 	item.AddLSI("lsi1", WriteUnits(40))
 	item.AddTable(WriteUnits(2035))
-	item.Scale(TransactionMultiplier)
+	item.ScaleTable(TransactionMultiplier)
+	if item.Table != 6 || item.GSI["gsi1"] != 1 || item.GSI["gsi2"] != 1 || item.LSI["lsi1"] != 1 {
+		t.Errorf("ScaleTable: %+v", item)
+	}
 	c.Merge(item)
+	for _, m := range []map[string]float64{c.GSI, c.LSI} {
+		for k := range m {
+			m[k] *= TransactionMultiplier
+		}
+	}
 	got, _ := json.Marshal(tally.Reports(ModeIndexes))
 	if !reflect.DeepEqual(normalize(t, got), normalize(t, g["twrite_indexes"].CC)) {
 		t.Errorf("got %s\nwant %s", got, g["twrite_indexes"].CC)

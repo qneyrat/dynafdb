@@ -34,20 +34,21 @@ type Prepared struct {
 // FoundationDB transaction, with the token, marker and cancellation logic
 // of TransactWriteItems. hash identifies the request for token (the
 // statements and parameters). It returns the consumed capacity per table,
-// doubled per item, in the order tables are first written.
-func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string, hash []byte) ([]capacity.Consumed, error) {
+// doubled per item, in the order tables are first written, and its kind:
+// read units for the replay of a token.
+func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string, hash []byte) (_ []capacity.Consumed, kind capacity.Kind, _ error) {
 	acts := make([]*action, len(ps))
 	seen := map[string]bool{}
 	for i, p := range ps {
-		a := &action{i: i, op: p.Op, reason: p.Reason, dup: p.Duplicate, t: p.Table}
+		a := &action{i: i, op: p.Op, reason: p.Reason, dup: p.Duplicate, t: p.Table, partiql: true}
 		if p.Op != nil {
 			a.kind, a.t, a.key = p.Op.Kind, p.Op.Table, p.Op.Key
 			id, err := itemID(a.t, p.Op.Key)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			if seen[id] {
-				return nil, validation(MsgDuplicateItem)
+				return nil, 0, validation(MsgDuplicateItem)
 			}
 			seen[id] = true
 		}
@@ -55,7 +56,7 @@ func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string,
 	}
 	if token != "" {
 		if err := x.checkToken(ctx, token, hash); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 	origin := engine.OriginFromContext(ctx, "ExecuteTransaction")
@@ -72,21 +73,21 @@ func (x *Executor) RunPrepared(ctx context.Context, ps []Prepared, token string,
 		break
 	}
 	var rp errReplay
-	kind := capacity.Write
+	kind = capacity.Write
 	if errors.As(err, &rp) {
 		out, err, kind = rp.out, nil, capacity.Read
 	}
 	if err != nil {
 		if pe, ok := protocol.AsError(err); ok {
-			return nil, pe
+			return nil, 0, pe
 		}
-		return nil, err
+		return nil, 0, err
 	}
 	if out.Err != nil {
-		return nil, out.Err.protocolError()
+		return nil, 0, out.Err.protocolError()
 	}
 	for _, c := range out.Consumed {
 		capacity.Record(ctx, kind, c)
 	}
-	return out.Consumed, nil
+	return out.Consumed, kind, nil
 }
