@@ -26,6 +26,7 @@ const (
 	MsgDuplicatesNS  = "Input collection contains duplicates"
 	MsgNullSSMember  = "One or more parameter values were invalid: An string set may not have a null string as a member"
 	MsgNullNSMember  = "One or more parameter values were invalid: Numeric sets may not contain null"
+	MsgNullBSMember  = "One or more parameter values were invalid: Binary sets may not contain null or empty values"
 	MsgNesting       = "Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit"
 	MsgNestingShort  = "Nesting Levels have exceeded supported limits"
 	MsgEmptyName     = "Empty attribute name"
@@ -69,7 +70,7 @@ const (
 	ReasonNullNotTrue                       // {"NULL": false}
 	ReasonEmptySet                          // SS, NS or BS with no element
 	ReasonDuplicates                        // SS, NS or BS with equal elements
-	ReasonNullSetMember                     // null element in SS or NS (BS reports ReasonSyntax)
+	ReasonNullSetMember                     // null element in SS, NS or BS
 	ReasonNumber                            // N or NS element rejected by number.Parse
 	ReasonNesting                           // too many nested L and M
 	ReasonEmptyName                         // "" as an item attribute name or map key
@@ -163,22 +164,9 @@ func nullValueErr(name string, named bool) *Error {
 	return &Error{Code: CodeValidation, Reason: ReasonNullValue, Message: MsgNullValue + ": " + name + " is null", Name: name}
 }
 
-// duplicatesSSErr formats the list like Java's List.toString, nulls included.
-func duplicatesSSErr(elems []wstr) *Error {
-	var b strings.Builder
-	b.WriteByte('[')
-	for i, e := range elems {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		if e.null {
-			b.WriteString("null")
-		} else {
-			b.WriteString(e.s)
-		}
-	}
-	b.WriteByte(']')
-	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesSS, "%s", b.String(), 1))
+// duplicatesSSErr formats the list like Java's List.toString.
+func duplicatesSSErr(elems []string) *Error {
+	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesSS, "%s", "["+strings.Join(elems, ", ")+"]", 1))
 }
 
 // duplicatesBSErr lists the elements in base64.

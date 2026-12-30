@@ -34,9 +34,11 @@ const (
 //
 // The message key is "Message" for the three shapes whose model member is
 // capitalised (TransactionCanceledException, TransactionInProgressException,
-// IdempotentParameterMismatchException) and "message" otherwise, following
-// the service model. It is omitted when Message is empty, as the real
-// service does for UnknownOperationException and SerializationException.
+// IdempotentParameterMismatchException), for SerializationException and for
+// AccessDeniedException, and "message" otherwise (Amazon DynamoDB, measured by
+// the ExtendDB suite, tests/test_error_message_key.py). It is omitted when
+// Message is empty, as the real service does for UnknownOperationException and
+// some SerializationExceptions.
 type Error struct {
 	// Type is the full __type, namespace included, e.g.
 	// "com.amazon.coral.validate#ValidationException".
@@ -56,7 +58,8 @@ type Error struct {
 	// members are, on the error Unmarshal returns for invalid attribute
 	// values, the first fault of each member of the request (InvalidMember).
 	members []memberFault
-	older   bool // OlderChecks
+	older   bool   // OlderChecks
+	body    []byte // the body it is about (MemberKeys)
 }
 
 type memberFault struct {
@@ -70,16 +73,12 @@ func (f memberFault) untyped() bool {
 	return errors.As(f.err, &te) && te.Untyped
 }
 
-// nameEntry picks and words the fault of an ExpressionAttributeValues entry
-// as the older checks do: the first in their order, always with the entry's
-// name.
+// nameEntry words the fault of an ExpressionAttributeValues entry as the
+// older checks do: always with the entry's name.
 func (f memberFault) nameEntry() {
 	var te *types.Error
 	if errors.As(f.err, &te) && te.Key != "" && te.Code == types.CodeValidation {
-		if first := types.ValuesFault(f.raw); first != nil {
-			te = first
-		}
-		f.err.Message, f.err.cause = te.InExpressionValues(te.Key), te
+		f.err.Message = te.InExpressionValues(te.Key)
 	}
 }
 
@@ -172,7 +171,8 @@ func (e *Error) With(key string, value any) *Error {
 // MessageKey returns the JSON key used for the message of this error.
 func (e *Error) MessageKey() string {
 	switch e.Name() {
-	case "TransactionCanceledException", "TransactionInProgressException", "IdempotentParameterMismatchException":
+	case "TransactionCanceledException", "TransactionInProgressException", "IdempotentParameterMismatchException",
+		"SerializationException", "AccessDeniedException":
 		return "Message"
 	}
 	return "message"

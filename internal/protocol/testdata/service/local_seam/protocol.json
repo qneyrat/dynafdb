@@ -1,0 +1,4 @@
+[
+  {"case":"put_bad_b64_len","why":"a number is held to the bounds of its member, a binary value may leave its padding out (ExtendDB suite, tests/test_capacity_figure_bounds.py, tests/test_binary_base64.py)"},
+  {"case":"query_limit_big","why":"a number is held to the bounds of its member, a binary value may leave its padding out (ExtendDB suite, tests/test_capacity_figure_bounds.py, tests/test_binary_base64.py)"}
+]

@@ -452,8 +452,9 @@ func TestConfMiscCheckOrders(t *testing.T) {
 			confAnswer{400, "ValidationException", "Invalid FilterExpression: Incorrect operand type for operator or function; operator or function: BETWEEN, operand type: BOOL", nil}},
 		{"between repeated operand", "Scan", `{"TableName":"cmo","FilterExpression":"a BETWEEN a AND :t","ExpressionAttributeValues":{":t":{"N":"1"}}}`,
 			confAnswer{400, "ValidationException", "Invalid FilterExpression: The first operand must be distinct from the remaining operands for this operator or function; operator: BETWEEN, first operand: [a]", nil}},
-		// Booleans as strings: "no" is one, "x" is not (Amazon DynamoDB,
-		// ExtendDB suite; DynamoDB Local accepts any in Enabled).
+		// SSESpecification.Enabled as a string (DynamoDB Local accepts
+		// any); a text that is not a boolean is refused (types.ParseBool,
+		// ExtendDB suite).
 		{"SSE enabled no", "CreateTable", `{"TableName":"cmo_sse","BillingMode":"PAY_PER_REQUEST","AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"}],"KeySchema":[{"AttributeName":"pk","KeyType":"HASH"}],"SSESpecification":{"Enabled":"no"}}`,
 			confAnswer{200, "", "", nil}},
 		{"consistent read string", "GetItem", `{"TableName":"cmo","Key":{"pk":{"S":"a"}},"ConsistentRead":"x"}`,

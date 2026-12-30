@@ -4,6 +4,7 @@ package protocol
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -80,7 +81,7 @@ func TestUnmarshalOK(t *testing.T) {
 }
 
 func TestUnmarshalNullAndEmpty(t *testing.T) {
-	for _, body := range []string{"", "  ", "null", "{}"} {
+	for _, body := range []string{"null", "{}", " null "} {
 		var s sample
 		if err := Unmarshal([]byte(body), &s); err != nil {
 			t.Errorf("%q: %v", body, err)
@@ -108,8 +109,8 @@ func TestUnmarshalStringBool(t *testing.T) {
 }
 
 // A malformed number under too many levels: named in a legacy condition, not
-// reached anywhere else. Then the entry of ExpressionAttributeValues named
-// beside a null name: SizedHashOrder, not the body's order.
+// reached anywhere else. Then the entry of ExpressionAttributeValues named:
+// the order of a Java HashMap, not the body's.
 func TestUnmarshalFaultOrder(t *testing.T) {
 	deep := strings.Repeat(`{"L":[`, 33) + `{"N":"bob"}` + strings.Repeat(`]}`, 33)
 	type cond struct {
@@ -126,7 +127,7 @@ func TestUnmarshalFaultOrder(t *testing.T) {
 	for body, want := range map[string]string{
 		`{"ScanFilter":{"a":{"AttributeValueList":[` + deep + `]}}}`:                                                                 nan,
 		`{"Item":{"a":` + deep + `}}`:                                                                                                types.MsgNesting,
-		`{"ExpressionAttributeValues":{":p":{"S":"a"},":a":{"N":"x"},":b":{"NS":["1","1"]}}}`:                                        nan[:len(nan)-3] + "x",
+		`{"ExpressionAttributeValues":{":p":{"S":"a"},":a":{"N":"x"},":b":{"NS":["1","1"]}}}`:                                        types.MsgDuplicatesNS,
 		`{"ExpressionAttributeNames":{"#a":null},"ExpressionAttributeValues":{":p":{"S":"a"},":a":{"N":"x"},":b":{"NS":["1","1"]}}}`: invalid + types.MsgDuplicatesNS + " for key :b",
 		`{"ExpressionAttributeValues":{":a":{},":b":{"X":"1"}}}`:                                                                     invalid + types.MsgEmptyValue + " for key :b",
 		`{"ExpressionAttributeValues":{":z":{"N":"bob","S":null}}}`:                                                                  invalid + nan + " for key :z",
@@ -151,24 +152,32 @@ func TestUnmarshalErrors(t *testing.T) {
 	}{
 		{`{"TableName":123}`, "NUMBER_VALUE cannot be converted to String"},
 		{`{"TableName":true}`, "TRUE_VALUE cannot be converted to String"},
-		{`{"TableName":{"a":1}}`, "Start of structure or map found where not expected."},
-		{`{"TableName":["a"]}`, "Start of list found where not expected"},
+		{`{"TableName":{"a":1}}`, "Start of structure or map found where not expected"},
+		{`{"TableName":["a"]}`, ""},
 		{`{"Limit":"5"}`, "STRING_VALUE cannot be converted to Integer"},
-		{`{"Big":"5"}`, "STRING_VALUE cannot be converted to Long"},
+		{`{"Big":"5"}`, "STRING_VALUE cannot be converted to Integer"},
 		{`{"Segment":"5"}`, "STRING_VALUE cannot be converted to Integer"},
-		{`{"Segment":99999999999}`, "NUMBER_VALUE cannot be converted to Integer"},
-		{`{"ConsistentRead":"on"}`, "Unexpected token received from parser"},
+		{`{"ConsistentRead":"x"}`, "Unexpected token received from parser"},
 		{`{"ConsistentRead":""}`, "Unexpected token received from parser"},
 		{`{"ConsistentRead":1}`, "NUMBER_VALUE cannot be converted to Boolean"},
-		{`{"Names":"a"}`, "STRING_VALUE cannot be converted to List"},
-		{`{"ExpressionAttributeNames":[]}`, "Start of list found where not expected"},
-		{`{"Nested":"x"}`, "STRING_VALUE cannot be converted to Structure"},
-		{`{"Blob":"abc"}`, "Base64 encoded length is expected a multiple of 4 bytes but found: 3"},
-		{`{"Blob":"!!!!"}`, "Invalid Base64 character"},
+		{`{"Names":"a"}`, "Unexpected field type"},
+		{`{"ExpressionAttributeNames":[]}`, ""},
+		{`{"Names":{"a":1}}`, "Start of structure or map found where not expected"},
+		{`{"Names":["a",5]}`, "NUMBER_VALUE cannot be converted to String"},
+		{`{"Nested":"x"}`, "Unexpected field type"},
+		{`{"Nested":[]}`, ""},
+		{`{"List":["x"]}`, "Unexpected value type in payload"},
+		{`{"List":[[]]}`, ""},
+		{`{"Blob":"abcde"}`, "Base64 encoded length is expected a multiple of 4 bytes but found: 5"},
+		{`{"Blob":"!!!!"}`, ""},
+		{`{"Blob":5}`, "only base-64-encoded strings are convertible to bytes"},
+		{`{"Limit":"0","ConsistentRead":"x"}`, "STRING_VALUE cannot be converted to Integer"},
+		{`{"ConsistentRead":"x","Limit":"0"}`, "Unexpected token received from parser"},
 		{`{"Num":"1"}`, "STRING_VALUE cannot be converted to BigDecimal"},
 		{`{"Item":"bad"}`, "Supplied AttributeValue is empty"},
-		{`[]`, "Start of list found where not expected"},
-		{`"x"`, "STRING_VALUE cannot be converted to Structure"},
+		{`[]`, ""},
+		{`"x"`, "Unexpected value type in payload"},
+		{"", ""},
 		{`{"TableName":"a"`, ""},
 		{`{not json`, ""},
 	}
@@ -190,14 +199,74 @@ func TestUnmarshalErrors(t *testing.T) {
 }
 
 func TestCheckSyntax(t *testing.T) {
-	for _, ok := range []string{"", "{}", "null", "[]", "{} xx", "{}{}", "{\"a\":\"\xff\"}", `"s"`} {
+	for _, ok := range []string{"", "{}", "null", "[]", "{} xx", "{}{}", "{\"a\":\"\xff\"}", `"s"`, `"\u12G4"`, "01"} {
 		if err := CheckSyntax([]byte(ok)); err != nil {
 			t.Errorf("%q rejected: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"{not json", `{"a":1`, "{", "]"} {
+	for _, bad := range []string{"{not json", `{"a":1`, "{", "]", `"\u000/"`, `"\u000h"`, "+1", ".5"} {
 		if err := CheckSyntax([]byte(bad)); !IsError(err, "SerializationException") {
 			t.Errorf("%q accepted: %v", bad, err)
 		}
+	}
+}
+
+// What the first reader leaves to the older one, and the numbers held to the
+// bounds of their member.
+func TestUnmarshalLenient(t *testing.T) {
+	for _, c := range []struct {
+		body string
+		want sample
+	}{
+		{`{"ConsistentRead":"TRUE"}`, sample{ConsistentRead: ptr(true)}},
+		{`{"ConsistentRead":"false"}`, sample{ConsistentRead: ptr(false)}},
+		{`{"Blob":"AAE"}`, sample{Blob: []byte{0, 1}}},
+		{`{"Blob":"Y=Q="}`, sample{Blob: []byte{0xff, 0xf4}}},
+		{`{"Segment":99999999999}`, sample{Segment: math.MaxInt32}},
+		{`{"Segment":-1e300,"Big":1e300}`, sample{Segment: math.MinInt32, Big: math.MaxInt64}},
+		{`{"Big":-9223372036854775809}`, sample{Big: math.MinInt64}},
+		{`{"Big":1e-99999999999999999999}`, sample{}},
+		{`{"Big":007}`, sample{Big: 7}},
+		{`{"Big":-01.9}`, sample{Big: -1}},
+		{`{"Big":2.,"Names":["a" "b"]}`, sample{Big: 2, Names: []string{"a", "b"}}},
+		{"{\"Big\":\x0b-\x00}", sample{}},
+		{`{"TableName":"a\u12G4b"}`, sample{TableName: "a\ufffdb"}},
+	} {
+		var s sample
+		if err := Unmarshal([]byte(c.body), &s); err != nil || !reflect.DeepEqual(s, c.want) {
+			t.Errorf("%s: %+v, %v", c.body, s, err)
+		}
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func TestStrictJSON(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"a":01,"b":[1 2 "x"],"c":{}} xx`:      `{"a":1,"b":[1,2,"x"],"c":{}}`,
+		`[-00.50,1.,1e,1e+,01E5,1.2.3,-]`:       `[-0.50,1,1,1,1e+5,1.2,-0]`,
+		`["\uZZZZ`:                              "",
+		`["\u000/"]`:                            "",
+		`["\u000h"]`:                            "",
+		`["\ugggg\u0041"]`:                      `["\ufffd\u0041"]`,
+		"{ \"a\xa0\" \x00:\ttrue , \"b\":null}": "{\"a\xa0\":true,\"b\":null}",
+	} {
+		got, ok := strictJSON([]byte(in))
+		if ok != (want != "") || ok && string(got) != want {
+			t.Errorf("%s: %s %v", in, got, ok)
+		}
+		if ok && !json.Valid(got) {
+			t.Errorf("%s: %s is not JSON", in, got)
+		}
+	}
+}
+
+func TestBodyKeys(t *testing.T) {
+	body := []byte(`{"x":{"q":1},"E":{"old":1},"E":{"b":{"c":1},"a":[],"b":2},"y":1}`)
+	if got := BodyKeys(body, "E"); !reflect.DeepEqual(got, []string{"b", "a"}) {
+		t.Error(got)
+	}
+	if got := BodyKeys(body, "y"); got != nil {
+		t.Error(got)
 	}
 }

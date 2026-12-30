@@ -20,8 +20,8 @@ import (
 //     ValidationException, message included.
 //   - Local success, or an error raised by the operation itself (handler
 //     level), must decode without error.
-//   - Local's coercions ("true" for a boolean, 1 for a string, ...) are
-//     deliberately not followed: SerializationException.
+//   - Local's coercions (1 for a string or a boolean, "5" for a number) are
+//     not the service's: SerializationException. A string for a boolean is.
 func TestSeamWithLocal(t *testing.T) {
 	raw, err := os.ReadFile("testdata/local_seam.json")
 	if err != nil {
@@ -49,9 +49,10 @@ func TestSeamWithLocal(t *testing.T) {
 		"listtables_limit_neg_frac": true, // -0.5 truncates to 0: "Limit must be greater than or equal to 1"
 	}
 	coercion := map[string]bool{
-		"put_s_number": true, "put_tablename_bool": true, "query_consistent_num": true, "query_ean_num": true, "scan_segment_str": true,
+		"put_s_number": true, "put_tablename_bool": true, "query_consistent_num": true,
+		"query_ean_num": true, "scan_segment_str": true,
 	}
-	emptyBody := map[string]bool{"body_empty": true, "body_ws": true, "body_null": true} // decoded as {}; Local: 500
+	emptyBody := map[string]bool{"body_null": true} // decoded as {}; Local: 500
 	for _, c := range golden.Cases {
 		t.Run(c.Name, func(t *testing.T) {
 			op, ok := api.LookupOperation(c.Target)
@@ -78,7 +79,9 @@ func TestSeamWithLocal(t *testing.T) {
 				}
 			case c.Local.Type == "InternalFailure":
 				if gotType != "SerializationException" {
-					t.Errorf("got %q %q, want SerializationException", gotType, gotMsg)
+					if diff, _ := service.Check(c.Name, servicetest.Answer{Type: c.Local.Type, Message: c.Local.Message}, servicetest.Answer{Type: gotType, Message: gotMsg}); diff != "" {
+						t.Errorf("want SerializationException, %s", diff)
+					}
 				}
 			case c.Local.Type == "ValidationException":
 				if diff, _ := service.Check(c.Name, servicetest.Answer{Type: c.Local.Type, Message: c.Local.Message}, servicetest.Answer{Type: gotType, Message: gotMsg}); diff != "" {

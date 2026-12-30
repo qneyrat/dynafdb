@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/qneyrat/dynafdb/internal/javamap"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -136,9 +137,9 @@ func (e *Env) checkNameMap() error {
 func (e *Env) ValidateNameValues() error { return e.checkNameValues(javaOrder(e.nameKeys())) }
 
 // ValidateNameValuesOlder is ValidateNameValues in the order of the older
-// checks (types.SizedHashOrder), which decides which empty name is reported.
+// checks (package javamap), which decides which empty name is reported.
 func (e *Env) ValidateNameValuesOlder() error {
-	return e.checkNameValues(types.SizedHashOrder(e.nameKeys()))
+	return e.checkNameValues(javamap.Order(e.nameKeys()))
 }
 
 func (e *Env) checkNameValues(keys []string) error {

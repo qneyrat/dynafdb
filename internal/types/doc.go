@@ -27,28 +27,41 @@
 //
 // Decoding first reads the whole JSON, then validates. Reading fails with an
 // *Error of Code CodeSerialization and Reason ReasonSyntax on malformed JSON,
-// on a member of the wrong JSON type ({"S":1}, {"BOOL":"true"}, {"SS":"a"}),
-// on invalid base64, and on a null BS element. Member names other than the ten
-// type names are ignored, and a member whose value is null counts as absent
-// ({"X":"a"} and {"S":null} are therefore empty values). With duplicate
-// members or attribute names the last value wins, at the position of the
-// first.
+// on a member of the wrong JSON type ({"S":1}, {"BOOL":1}, {"SS":"a"}; texts:
+// WrongJSONType) and on invalid base64, whichever comes first in the JSON.
+// Member names other than the ten type names are ignored, and a member whose
+// value is null counts as absent ({"X":"a"} and {"S":null} are therefore empty
+// values). With duplicate members or attribute names the last value wins, at
+// the position of the first.
 //
-// Validation then walks the value depth first, attributes and list elements
-// in document order, and stops at the first error. Within one value the
+// # Two readers
+//
+// The service has two readers of a request (protocol.Unmarshal). The first
+// one takes base64 without its "=" padding (DecodeBase64) and no string for a
+// BOOL or a NULL. The older one, which reads the bodies the first refuses,
+// needs the padding, reads some texts that are not base64 as bytes
+// (DecodeBase64Older) and some strings as a boolean (ParseBool). ReadBody
+// reads with one of them; UnmarshalJSON, ParseAV, ParseItem and ParseValues
+// try both. ParseFileItem reads the rows of an import, strictly.
+//
+// # Validation
+//
+// Validation then walks the value depth first, list elements in order and the
+// entries of a map or an item in the order of a Java HashMap (package
+// javamap), and stops at the first error. Within one value the
 // checks run in this order, whatever the member order in the JSON:
 //
-//  1. SS: not empty (MsgEmptySS), no duplicates, then no null member
-//     (MsgNullSSMember); the duplicate message echoes the list as Java prints
+//  1. SS: not empty (MsgEmptySS), no null member (MsgNullSSMember), then no
+//     duplicates; the duplicate message echoes the list as Java prints
 //     it: "One or more parameter values were invalid: Input collection [a,
-//     b, a] contains duplicates." (null members shown as null);
+//     b, a] contains duplicates.";
 //  2. N parses (number package messages: MsgNotANumber, MsgPrecision, ...);
-//  3. NS: not empty (MsgEmptyNS), then element by element: parses (a null
-//     element is MsgNotANumber), not numerically equal to an earlier one
+//  3. NS: not empty (MsgEmptyNS), then element by element: not null
+//     (MsgNullNSMember), parses, not numerically equal to an earlier one
 //     ("1" and "1.0" are duplicates: MsgDuplicatesNS);
-//  4. BS: not empty (MsgEmptyBS), no duplicate bytes (the message lists
-//     them in base64);
-//  5. M: entries in order: value not null (MsgNullValue + ": <name> is
+//  4. BS: not empty (MsgEmptyBS), no null member (MsgNullBSMember), no
+//     duplicate bytes (the message lists them in base64);
+//  5. M: entry by entry: value not null (MsgNullValue + ": <name> is
 //     null", even for the name ""), value valid (recursively), then name
 //     not empty (MsgEmptyName) and at most MaxAttributeName bytes
 //     (MsgNameTooLarge): {"":{}} is MsgEmptyValue, {"":{"S":"a"}} is
@@ -60,7 +73,7 @@
 // An L or M is rejected with MsgNesting when it would be the 32nd level of
 // nesting of an item attribute (MaxNesting = 31 L/M around each other; a
 // scalar may sit inside the 31st). The check happens when the walk reaches
-// that container, so an earlier error in document order wins.
+// that container, so an error met earlier wins.
 //
 // Empty strings and binaries are allowed everywhere except in keys,
 // including inside sets (DynamoDB Local accepts {"SS":[""]}).
@@ -78,7 +91,7 @@
 // null beside one): the
 // service answers such a body with older checks (protocol.OlderChecks), which
 // wrap every fault, and reports an untyped entry before the others,
-// each group in the order of SizedHashOrder.
+// each group in the order of the map.
 //
 // AV.UnmarshalJSON and Values reject a JSON null value with MsgNullValue and
 // allow one more nesting level than items (32): DynamoDB Local accepts such
@@ -195,15 +208,13 @@
 // # Known deviations from DynamoDB Local
 //
 //   - DynamoDB Local coerces JSON numbers and booleans: {"S":1} stores "1",
-//     {"N":1.50} stores 1.5, {"BOOL":"true"} and {"BOOL":1} store true,
-//     {"SS":[1,2]} stores ["1","2"]. We reject them as SerializationException
-//     (the SDKs never send them).
+//     {"N":1.50} stores 1.5, {"BOOL":1} stores true, {"SS":[1,2]} stores
+//     ["1","2"]. The service, and we, answer a SerializationException.
 //   - DynamoDB Local answers 500 InternalFailure for invalid base64, for a
-//     value that is not a JSON object and for a null BS element; we answer
-//     SerializationException. Base64 must be padded standard base64;
-//     surrounding whitespace is ignored as in DynamoDB Local, but concatenated
-//     padded groups ("AQ==AQ==", accepted by DynamoDB Local) are rejected.
-//     The wording of these serialization messages is ours, not DynamoDB's.
+//     value that is not a JSON object and for a null BS element, ignores
+//     whitespace around base64 and reads concatenated padded groups
+//     ("AQ==AQ=="); we do as the service does (tests/test_binary_base64.py of
+//     the ExtendDB suite).
 //   - A lone UTF-16 surrogate escape ("\ud800") decodes to U+FFFD (3 bytes).
 //     DynamoDB Local counts it as 1 byte ("?" in Java's UTF-8: a key of 2048
 //     lone surrogates is accepted, we reject it as too large) and answers 500

@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 func readGolden(t *testing.T, name string, v any) {
@@ -44,8 +46,7 @@ var validateDeviations = map[string]string{
 	// Local coerces JSON numbers and booleans into strings and back; we reject
 	// the wrong JSON type with a SerializationException.
 	"s_num": "serialization", "s_bool": "serialization", "n_num": "serialization",
-	"n_num_frac": "serialization", "bool_str": "serialization", "bool_num": "serialization",
-	"null_str": "serialization", "null_str_false": "serialization", "ss_nums": "serialization",
+	"n_num_frac": "serialization", "bool_num": "serialization", "ss_nums": "serialization",
 	// Local accepts concatenated padded base64 groups.
 	"b_concat": "serialization",
 }
@@ -116,31 +117,50 @@ func check(t *testing.T, table, field, data string) (Item, Values, error, string
 	return it, nil, nil, ""
 }
 
-func expectOracle(t *testing.T, label, input string, err error, msg string, status int, code, oracleMsg *string, deviation string) {
+// expectOracle compares an answer with Local's, or with the service's when
+// service (nil: Local's only) has an entry for label.
+func expectOracle(t *testing.T, service *servicetest.Overrides, label, input string, err error, msg string, status int, code, oracleMsg *string, deviation string) {
 	t.Helper()
 	var e *Error
 	if err != nil && !errors.As(err, &e) {
 		t.Errorf("%s: error %T %v is not *Error", label, err, err)
 		return
 	}
+	problem := oracleDiff(input, e, msg, status, code, oracleMsg, deviation)
+	if problem == "" {
+		return
+	}
+	if service != nil {
+		local, got := servicetest.Answer{}, servicetest.Answer{}
+		if status != 200 {
+			local = servicetest.Answer{Type: deref(code), Message: deref(oracleMsg)}
+		}
+		if e != nil {
+			got = servicetest.Answer{Type: e.Code, Message: msg}
+		}
+		if diff, _ := service.Check(label, local, got); diff == "" {
+			return
+		}
+	}
+	t.Errorf("%s: %s", label, problem)
+}
+
+func oracleDiff(input string, e *Error, msg string, status int, code, oracleMsg *string, deviation string) string {
 	switch {
 	case deviation == "serialization" || status == 500:
 		if e == nil || e.Code != CodeSerialization {
-			t.Errorf("%s: want SerializationException (oracle %d %v), got %v", label, status, deref(oracleMsg), err)
+			return fmt.Sprintf("want SerializationException (oracle %d %v), got %v %s", status, deref(oracleMsg), e, msg)
 		}
 	case status == 200:
-		if err != nil {
-			t.Errorf("%s: oracle accepts, got %v", label, err)
+		if e != nil {
+			return fmt.Sprintf("oracle accepts, got %v", e)
 		}
-	default:
-		if e == nil {
-			t.Errorf("%s: want %s %q, got success", label, deref(code), deref(oracleMsg))
-			return
-		}
-		if e.Code != deref(code) || !sameText(deref(oracleMsg), msg, input) {
-			t.Errorf("%s:\n got %s %q\nwant %s %q", label, e.Code, msg, deref(code), deref(oracleMsg))
-		}
+	case e == nil:
+		return fmt.Sprintf("want %s %q, got success", deref(code), deref(oracleMsg))
+	case e.Code != deref(code) || !sameText(deref(oracleMsg), msg, input):
+		return fmt.Sprintf("\n got %s %q\nwant %s %q", e.Code, msg, deref(code), deref(oracleMsg))
 	}
+	return ""
 }
 
 // sameText compares our message with the one recorded on DynamoDB Local,
@@ -214,6 +234,7 @@ func deref(s *string) string {
 func TestGoldenValidate(t *testing.T) {
 	var cases []validateCase
 	readGolden(t, "validate.json", &cases)
+	service := servicetest.Load(t, "validate")
 	for _, c := range cases {
 		label := c.Name + "/" + c.Ctx
 		it, eav, err, msg := check(t, c.Table, c.Field, c.JSON)
@@ -227,7 +248,7 @@ func TestGoldenValidate(t *testing.T) {
 			}
 			continue
 		}
-		expectOracle(t, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, dev)
+		expectOracle(t, service, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, dev)
 		if err != nil || c.Stored == nil || dev != "" {
 			continue
 		}
@@ -273,10 +294,14 @@ func TestGoldenKeys(t *testing.T) {
 	// order_more.json (tmp/advtc/gen_order.py): check order across
 	// attributes, map entries, list elements and members of one value.
 	readGolden(t, "order_more.json", &more)
+	service := servicetest.Load(t, "keys")
 	for _, c := range append(cases, more...) {
 		label := c.Table + " " + c.Field + " " + c.JSON[:min(len(c.JSON), 120)]
+		if len(c.JSON) > 120 { // the end tells the deep values apart
+			label += "..." + c.JSON[max(120, len(c.JSON)-80):]
+		}
 		_, _, err, msg := check(t, c.Table, c.Field, c.JSON)
-		expectOracle(t, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, service, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, "")
 	}
 }
 
@@ -289,7 +314,7 @@ func TestGoldenKeySize(t *testing.T) {
 	for _, c := range cases {
 		label := c.Table + " " + c.Field + " " + c.JSON[:min(len(c.JSON), 60)]
 		_, _, err, msg := check(t, c.Table, c.Field, c.JSON)
-		expectOracle(t, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, nil, label, c.JSON, err, msg, c.Status, c.Code, c.Msg, "")
 	}
 }
 
@@ -346,7 +371,7 @@ func TestGoldenEAVNesting(t *testing.T) {
 				t.Errorf("%s: oracle %q", label, deref(c.Msg))
 			}
 		default:
-			expectOracle(t, label, "", err, msg, c.Status, c.Code, c.Msg, "")
+			expectOracle(t, nil, label, "", err, msg, c.Status, c.Code, c.Msg, "")
 		}
 	}
 }
@@ -525,7 +550,7 @@ func TestGoldenSizeOrder(t *testing.T) {
 		if err != nil {
 			msg = err.Error()
 		}
-		expectOracle(t, label, "", err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, nil, label, "", err, msg, c.Status, c.Code, c.Msg, "")
 	}
 	for _, c := range g.Other {
 		want := MsgItemTooLarge

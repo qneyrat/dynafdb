@@ -332,7 +332,7 @@ func (j *jsonReader) Next() (types.Item, error) {
 		if !ok {
 			return nil, &rowError{msg: "Missing Item", fatal: true}
 		}
-		it, e := types.ParseItem(raw)
+		it, e := types.ParseFileItem(raw)
 		if e != nil {
 			re := classify(e).(*rowError)
 			var te *types.Error

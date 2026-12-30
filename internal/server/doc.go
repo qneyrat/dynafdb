@@ -123,6 +123,8 @@
 // MissingAuthenticationTokenException, any key and signature are accepted;
 // test/conformance needs it for the rows that send unsigned requests.
 //
+// shapes.go registers the structures the service reads in a way of their own
+// (protocol.RegisterShape: the entries of BatchWriteItem).
 // conf_misc_test.go holds the answers found by the external suites outside
 // PartiQL (transactions, expression sizes, table ARNs, stream forms).
 //

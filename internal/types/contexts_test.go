@@ -94,7 +94,7 @@ func TestGoldenContexts(t *testing.T) {
 			}
 			continue
 		}
-		expectOracle(t, label, c.Value, err, msg, c.Status, c.Code, c.Msg, "")
+		expectOracle(t, nil, label, c.Value, err, msg, c.Status, c.Code, c.Msg, "")
 	}
 }
 

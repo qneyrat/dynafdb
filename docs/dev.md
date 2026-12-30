@@ -168,7 +168,7 @@ Les tests FDB tournent dans le conteneur (`scripts/dgo test -race ./internal/eng
 - UpdateTable : changement de stream + capacité refusé, + création ou suppression de GSI refusé (vrai service, non vérifié ; Local accepte).
 - Streams : SequenceNumber avec `+`, zéros et chiffres Unicode ; itérateur avec `|` en fin et version `001` ; StreamArn mal formé de 37 à 1024 caractères = « Invalid StreamArn » (vrai service ; Local : ResourceNotFound).
 - CreateTable et UpdateTable : ordre des contrôles, statuts, membres refusés ou ignorés dans `internal/catalog/doc.go` ; tableau des membres sans effet dans [06-reste-a-faire.md](06-reste-a-faire.md).
-- Corps d'erreur : `__type`, membres en plus, puis le message (vrai service, ExtendDB) ; `SSESpecification.Enabled` lu aussi depuis une chaîne (`protocol.RegisterStringBool`).
+- Corps d'erreur : `__type`, membres en plus, puis le message (vrai service, ExtendDB) ; un booléen est lu aussi depuis certaines chaînes (`types.ParseBool`).
 - Les comptes de conformité dépendent de `-auth signed` pour les lignes non signées de `test_syntax_fault_message`.
 
 ### Export et import S3 (P5)
