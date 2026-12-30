@@ -58,14 +58,19 @@ func replayPartiQLOracle(t *testing.T, url string) {
 		compared++
 		delete(out, "NextToken")
 		delete(out, "ConsumedCapacity")
-		expected := c.Response
+		expected, status := c.Response, c.Status
 		if c.Ours != nil {
-			expected = c.Ours
+			// An answer of the service may be an error where Local's is
+			// not, or the other way round.
+			expected, status = c.Ours, 200
+			if _, refused := c.Ours["__type"]; refused {
+				status = 400
+			}
 		}
 		got, want := normalize(out), normalize(expected)
 		name := fmt.Sprintf("case %d %s %s", i, c.Op, c.Body)
-		if st != c.Status {
-			t.Errorf("%s: status %d, want %d (%v, want %v)", name, st, c.Status, got, want)
+		if st != status {
+			t.Errorf("%s: status %d, want %d (%v, want %v)", name, st, status, got, want)
 			continue
 		}
 		switch c.Cmp {

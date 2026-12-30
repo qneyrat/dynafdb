@@ -8,7 +8,6 @@ import (
 	"github.com/qneyrat/dynafdb/internal/capacity"
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/engine"
-	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/partiql"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
@@ -60,7 +59,7 @@ func pointKey(c *compiled) (types.Item, *partiql.Disjunct, bool, error) {
 	if c.ix != nil || c.plan.Cond == nil {
 		return nil, nil, false, nil
 	}
-	rp, err := partiql.PlanRead(c.plan.Cond, readKeys(c.t, nil))
+	rp, err := partiql.PlanRead(c.plan.Cond, readKeys(c.t, nil), nil, c.plan.Folded)
 	if err != nil {
 		return nil, nil, false, clientError(err)
 	}
@@ -68,13 +67,12 @@ func pointKey(c *compiled) (types.Item, *partiql.Disjunct, bool, error) {
 		return nil, nil, false, nil
 	}
 	d := rp.Disjuncts[0]
-	ks := c.t.KeySchema
-	key := types.Item{ks.PartitionKey: d.Key.PartitionValue}
-	if ks.HasSortKey() {
-		if d.Key.Sort == nil || d.Key.Sort.Op != expr.KeyEQ {
-			return nil, nil, false, nil
-		}
-		key[ks.SortKey] = d.Key.Sort.Values[0]
+	if d.FilterKey != "" {
+		return nil, nil, false, clientError(partiql.FilterKeyError(d.FilterKey))
+	}
+	key := pointOf(c.t, nil, d.Key)
+	if key == nil {
+		return nil, nil, false, nil
 	}
 	return key, &d, true, nil
 }
@@ -246,7 +244,7 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 		name := en.c.t.Name
 		r.TableName = &name
 		if en.read {
-			st, c, err := x.Engine.PointReads(ctx, en.c.t, []types.Item{en.key}, consistent(i))
+			st, c, err := x.Engine.PointReads(ctx, en.c.t, []types.Item{en.key}, consistent(i), 0)
 			if err != nil {
 				if _, ok := protocol.AsError(err); !ok {
 					return nil, err

@@ -1,8 +1,10 @@
 package partiql
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/types"
@@ -14,7 +16,11 @@ func analyze(t *testing.T, stmt string, params []types.AV, txn bool) (*Plan, err
 	if err != nil {
 		return nil, err
 	}
-	return Analyze(st, params, Options{Transaction: txn})
+	p, err := Analyze(st, params, Options{Transaction: txn})
+	if err == nil && p.ListErr != nil {
+		return nil, p.ListErr
+	}
+	return p, err
 }
 
 // Messages checked on DynamoDB Local (see testdata/gen_oracle.py for the
@@ -144,6 +150,18 @@ func TestAnalyzePlans(t *testing.T) {
 	}
 }
 
+// values is a list of n distinct strings.
+func values(n int) string {
+	var b strings.Builder
+	for i := range n {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "'v%04d'", i)
+	}
+	return b.String()
+}
+
 func TestPlanRead(t *testing.T) {
 	ks := ReadKeys{Partition: "pk", Sort: "sk", PKind: types.KindS, SKind: types.KindN}
 	for _, c := range []struct {
@@ -161,14 +179,17 @@ func TestPlanRead(t *testing.T) {
 		{"pk = 'a' OR x = 1", true, 0, ""},
 		{"pk = 1", false, 0, "Key attribute's data type should match its data type in table's schema: Key pk"},
 		{"pk = 'a' AND sk = 'x'", false, 0, "Key attribute's data type should match its data type in table's schema: Key sk"},
-		{"pk = 'a' AND sk = a", false, 0, "Filter Expression can only contain non-primary key attributes: Primary key attribute: sk"},
-		{"pk IN [" + strings.TrimSuffix(strings.Repeat("'v', ", 51), ", ") + "]", false, 0, MsgTooManyReads},
+		{"pk = 'a' AND sk = a", false, 0, "filter names sk"},
+		{"pk IN [" + values(51) + "]", false, 0, MsgTooManyReads},
 	} {
 		p, err := analyze(t, "SELECT * FROM tbl WHERE "+c.where, nil, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		rp, err := PlanRead(p.Cond, ks)
+		rp, err := PlanRead(p.Cond, ks, p.OrderBy, p.Folded)
+		if err == nil && !rp.Scan && rp.Disjuncts[0].FilterKey != "" {
+			err = errf("filter names %s", rp.Disjuncts[0].FilterKey)
+		}
 		switch {
 		case c.err != "":
 			if err == nil || err.Error() != c.err {
@@ -179,6 +200,97 @@ func TestPlanRead(t *testing.T) {
 		case rp.Scan != c.scan || len(rp.Disjuncts) != c.n:
 			t.Errorf("%s: scan %v, %d reads", c.where, rp.Scan, len(rp.Disjuncts))
 		}
+	}
+}
+
+// TestPlanReadService replays the rules of Amazon DynamoDB that DynamoDB
+// Local does not follow.
+func TestPlanReadService(t *testing.T) {
+	ks := ReadKeys{Partition: "pk", Sort: "sk", PKind: types.KindS, SKind: types.KindS}
+	const byKey = "Must have WHERE clause in the statement when using ORDER BY clause."
+	for _, c := range []struct{ tail, want string }{
+		// Read order: partition, then low bound of the sort key condition.
+		{"WHERE pk IN ['c', 'a', 'b']", "a b c"},
+		{"WHERE pk = 'a' AND sk IN ['3', '1'] ORDER BY sk DESC", "a/3 a/1 desc"},
+		{"WHERE pk = 'a' AND (sk > '5' OR sk = '1' OR sk < '1')", "a a/1 a"},
+		{"WHERE pk IN ['a', 'b'] AND sk = '1' ORDER BY pk DESC, sk", "b/1 a/1"},
+		{"WHERE pk = 'a' ORDER BY pk", "a desc"},
+		{"WHERE pk IN ['a', 'b'] ORDER BY sk", MsgOrderByPartition},
+		{"WHERE x = 1 ORDER BY sk", MsgOrderByHash},
+		{"ORDER BY sk", byKey},
+		// Overlap.
+		{"WHERE pk IN ['a', 'a']", MsgOverlap},
+		{"WHERE pk = 'a' OR pk = 'a' AND sk = '2'", MsgOverlap},
+		{"WHERE pk = 'a' AND sk <= '2' OR pk = 'a' AND sk >= '2'", MsgOverlap},
+		{"WHERE pk = 'a' AND sk < '2' OR pk = 'a' AND sk >= '2'", "a a"},
+		{"WHERE pk = 'a' AND begins_with(sk, '2') OR pk = 'a' AND sk = '21'", MsgOverlap},
+		{"WHERE pk = 'a' AND begins_with(sk, '2') OR pk = 'a' AND sk = '3'", "a a/3"},
+		{"WHERE pk = 'a' AND (sk = '1' OR x = '2')", MsgOverlap},
+		// What does not split an OR.
+		{"WHERE pk = 'a' AND (x = sk OR y = 1)", "a[sk]"},
+		{"WHERE pk = 'a' AND (x = 1 OR y = 1)", "a"},
+		{"WHERE pk = 'a' OR x = 1", "scan"},
+		// The same condition twice is one; two are a scan.
+		{"WHERE pk = 'a' AND pk = 'a'", "a"},
+		{"WHERE pk = 'a' AND pk = 'b'", "scan"},
+		{"WHERE pk = 'a' AND sk > '1' AND sk < '3'", "scan"},
+		// A key condition compared with a boolean still reads by key.
+		{"WHERE pk = 'a' = false", "a"},
+		{"WHERE (pk = 'a' AND sk = '1') <> true", "a/1"},
+		{"WHERE pk = 'a' AND x = begins_with(sk, '1')", "a"},
+		{"WHERE (pk IN ['a']) <> true", "scan"},
+		{"WHERE pk IN [" + values(50) + "]", ""},
+		{"WHERE pk IN [" + values(51) + "]", MsgTooManyReads},
+		{"WHERE pk IN [" + values(50) + "] AND sk IN [" + values(50) + "]", MsgTooManyReads},
+	} {
+		p, err := analyze(t, "SELECT * FROM tbl "+c.tail, nil, false)
+		if err != nil {
+			t.Fatalf("%s: %v", c.tail, err)
+		}
+		rp, err := PlanRead(p.Cond, ks, p.OrderBy, p.Folded)
+		got := ""
+		switch {
+		case err != nil:
+			got = err.Error()
+		case rp.Scan:
+			got = "scan"
+		case len(rp.Disjuncts) == 50:
+		default:
+			var l []string
+			for _, d := range rp.Disjuncts {
+				n := d.Key.PartitionValue.S
+				if s := d.Key.Sort; s != nil && s.Op == expr.KeyEQ {
+					n += "/" + s.Values[0].S
+				}
+				if d.FilterKey != "" {
+					n += "[" + d.FilterKey + "]"
+				}
+				l = append(l, n)
+			}
+			if rp.Reverse {
+				l = append(l, "desc")
+			}
+			got = strings.Join(l, " ")
+		}
+		if got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.tail, got, c.want)
+		}
+	}
+}
+
+// TestPlanReadBound checks that a clause that multiplies into millions of
+// reads is refused without listing them.
+func TestPlanReadBound(t *testing.T) {
+	ks := ReadKeys{Partition: "pk", Sort: "sk", PKind: types.KindS, SKind: types.KindS}
+	where := "WHERE pk = 'a'" + strings.Repeat(" AND (sk = '1' OR sk = '2')", 60)
+	p, err := analyze(t, "SELECT * FROM tbl "+where, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, _ = PlanRead(p.Cond, ks, nil, p.Folded)
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("planned in %s", d)
 	}
 }
 

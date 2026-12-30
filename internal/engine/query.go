@@ -99,6 +99,10 @@ type readSpec struct {
 	// (Query; measured by the ExtendDB suite,
 	// tests/test_query_emptied_partition.py).
 	chargeEmpty bool
+	// pageBytes stops the page (0: PageBytes).
+	pageBytes int
+	// filterVisible filters what the index projects, not the base item.
+	filterVisible bool
 }
 
 // page is the outcome of one Query or Scan page.
@@ -106,6 +110,8 @@ type page struct {
 	items          []types.Item
 	count, scanned int
 	lek            types.Item
+	last           types.Item // key of the last item read
+	bytes          int        // size read, as pageBytes counts it
 	consumed       capacity.Consumed
 }
 
@@ -170,6 +176,10 @@ func (s *readSpec) run(tr fdb.ReadTransaction, t *catalog.Table, ix *catalog.Ind
 		byteStop   bool
 		last       types.Item
 	)
+	limitBytes := s.pageBytes
+	if limitBytes == 0 {
+		limitBytes = PageBytes
+	}
 	visit := func(item types.Item, size int, key types.Item) bool {
 		pg.scanned++
 		visible := item
@@ -183,7 +193,11 @@ func (s *readSpec) run(tr fdb.ReadTransaction, t *catalog.Table, ix *catalog.Ind
 			fetchUnits += capacity.ReadUnits(types.ItemSize(item), s.consistent)
 		}
 		last = key
-		if s.filter == nil || expr.Eval(s.filter, item) {
+		tested := item
+		if s.filterVisible {
+			tested = visible
+		}
+		if s.filter == nil || expr.Eval(s.filter, tested) {
 			pg.count++
 			if !s.count {
 				out := visible
@@ -195,7 +209,7 @@ func (s *readSpec) run(tr fdb.ReadTransaction, t *catalog.Table, ix *catalog.Ind
 				pg.items = append(pg.items, out)
 			}
 		}
-		if bytesRead >= PageBytes {
+		if bytesRead >= limitBytes {
 			// Stopped by the page size, unless Limit stops here too.
 			byteStop = s.limit == 0 || pg.scanned < s.limit
 			return false
@@ -238,6 +252,7 @@ func (s *readSpec) run(tr fdb.ReadTransaction, t *catalog.Table, ix *catalog.Ind
 			}
 		}
 	}
+	pg.last, pg.bytes = last, bytesRead
 	var units float64
 	if bytesRead > 0 || s.chargeEmpty {
 		units = capacity.ReadUnits(bytesRead, s.consistent)

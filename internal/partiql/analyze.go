@@ -30,6 +30,7 @@ const (
 	MsgInOperands      = "IN operator must have a left hand argument of type Variable Reference and right hand argument of type Seq with at least one member"
 	MsgIsLeft          = "The left hand side argument to IS must be a Variable Reference, Literal, or Path"
 	MsgFromComponents  = "A path may contain at most 2 components in the FROM clause"
+	MsgInsertPath      = "FROM clause may only contain a single table name in data manipulation statements" // ExtendDB suite
 	MsgFromList        = "Invalid list expression in source."
 	MsgSelectValue     = "Select projection doesn't support value or pivot keywords"
 	MsgHierarchy       = "Changing item's hierarchy while reading isn't supported"
@@ -77,9 +78,19 @@ type Plan struct {
 	Update *expr.Update
 	// Returning is the RETURNING mode ("" when absent).
 	Returning string
-	// Folded marks the NOTs of Cond made from a comparison with a boolean
-	// literal ("pk.x = 'a' = false").
-	Folded map[*expr.NotCondition]bool
+	// ListErr refuses a call in the SELECT list, which comes after the
+	// refusal of an index of several HASH or RANGE attributes.
+	ListErr error
+	// Folded marks the conditions of Cond made from a comparison with a
+	// boolean literal ("pk.x = 'a' = false").
+	Folded map[expr.Condition]Fold
+}
+
+// Fold is how a comparison of a condition with a boolean literal was read:
+// as the condition, or as its negation (a NOT).
+type Fold struct {
+	Literal bool
+	Negated bool
 }
 
 // Proj is one projected path and the name of the attribute that holds it in
@@ -111,8 +122,9 @@ type analyzer struct {
 	boolOps int
 	// setOps counts the operators of the SET values (second walk).
 	setOps int
-	// folded holds the NOTs made from a comparison with a boolean literal.
-	folded map[*expr.NotCondition]bool
+	// folded holds the conditions made from a comparison with a boolean
+	// literal.
+	folded map[expr.Condition]Fold
 }
 
 func (a *analyzer) param(n *Node) (types.AV, error) {
@@ -156,7 +168,7 @@ func bareKind(n *Node) string {
 // Analyze checks a parsed statement and its parameters in DynamoDB Local's
 // order, without its table, and returns its plan.
 func Analyze(st *Statement, params []types.AV, o Options) (*Plan, error) {
-	a := &analyzer{st: st, params: params, folded: map[*expr.NotCondition]bool{}}
+	a := &analyzer{st: st, params: params, folded: map[expr.Condition]Fold{}}
 	p := &Plan{Kind: st.Kind, Statement: st, Returning: st.Returning, Folded: a.folded}
 	switch st.Kind {
 	case StmtOther:
@@ -179,7 +191,13 @@ func Analyze(st *Statement, params []types.AV, o Options) (*Plan, error) {
 	if st.Select != nil {
 		tg = st.Select.From
 	}
+	if st.Kind == StmtInsert && !tg.Alias && (tg.HasIndex || tg.Node != nil && tg.Node.Kind == KPath) {
+		return nil, errf("%s at %s", MsgInsertPath, tg.Node.Pos)
+	}
 	if err := checkTarget(tg); err != nil {
+		if st.Kind == StmtInsert && tg.Bad == "" && tg.Table == "" {
+			return nil, errf(MsgTableNameRule)
+		}
 		return nil, err
 	}
 	p.Table, p.Index, p.HasIndex = tg.Table, tg.Index, tg.HasIndex
@@ -200,11 +218,13 @@ func Analyze(st *Statement, params []types.AV, o Options) (*Plan, error) {
 	}
 	if where != nil {
 		c, err := a.cond(where)
-		if err != nil {
-			return nil, err
+		if err == nil {
+			err = (&checker{ops: a.boolOps}).cond(c)
 		}
-		w := &checker{ops: a.boolOps}
-		if err := w.cond(c); err != nil {
+		if err != nil {
+			if p.ListErr != nil {
+				return nil, p.ListErr
+			}
 			return nil, err
 		}
 		p.Cond = c
@@ -227,6 +247,9 @@ func Analyze(st *Statement, params []types.AV, o Options) (*Plan, error) {
 		p.Update = u
 	}
 	if len(params) != st.Params {
+		if p.ListErr != nil {
+			return nil, p.ListErr
+		}
 		return nil, errf(MsgParameters)
 	}
 	return p, nil
@@ -313,7 +336,12 @@ func (a *analyzer) selectHead(s *Select, p *Plan) error {
 				if it.Kind == KBinary {
 					pos = it.Kids[0].Pos
 				}
-				return errf(msgPathComponent, pos)
+				err := errf(msgPathComponent, pos)
+				if it.Kind == KCall {
+					p.ListErr = err
+					return nil
+				}
+				return err
 			}
 			path, err := a.path(it)
 			if err != nil {
@@ -578,37 +606,38 @@ func inMembers(r *Node) ([]*Node, bool) {
 func (a *analyzer) compare(n *Node, op expr.CompareOp) (expr.Condition, error) {
 	l, r := n.Kids[0], n.Kids[1]
 	// A condition compared with a boolean literal (= true, <> false...).
-	if b, ok := isBoolLit(r); ok && isCondNode(l) && (op == expr.CmpEQ || op == expr.CmpNE) {
-		a.boolOps++
-		c, err := a.cond(l)
-		if err != nil {
-			return nil, err
+	if op == expr.CmpEQ || op == expr.CmpNE {
+		if b, ok := isBoolLit(r); ok && isCondNode(l) {
+			return a.fold(l, op, b)
 		}
-		if (op == expr.CmpEQ) != b {
-			nc := &expr.NotCondition{Cond: c}
-			a.folded[nc] = true
-			return nc, nil
+		if b, ok := isBoolLit(l); ok && isCondNode(r) {
+			return a.fold(r, op, b)
 		}
-		return c, nil
-	}
-	if b, ok := isBoolLit(l); ok && isCondNode(r) && (op == expr.CmpEQ || op == expr.CmpNE) {
-		a.boolOps++
-		c, err := a.cond(r)
-		if err != nil {
-			return nil, err
-		}
-		if (op == expr.CmpEQ) != b {
-			nc := &expr.NotCondition{Cond: c}
-			a.folded[nc] = true
-			return nc, nil
-		}
-		return c, nil
 	}
 	ops, err := a.operands(n.Kids)
 	if err != nil {
 		return nil, err
 	}
 	return &expr.CompareCondition{Op: op, Left: ops[0], Right: ops[1]}, nil
+}
+
+// fold reads condition n compared with literal b as the condition or its
+// negation.
+func (a *analyzer) fold(n *Node, op expr.CompareOp, b bool) (expr.Condition, error) {
+	a.boolOps++
+	c, err := a.cond(n)
+	if err != nil {
+		return nil, err
+	}
+	if (op == expr.CmpEQ) != b {
+		nc := &expr.NotCondition{Cond: c}
+		a.folded[nc] = Fold{Literal: b, Negated: true}
+		return nc, nil
+	}
+	if _, ok := a.folded[c]; !ok && !IsConstant(c) {
+		a.folded[c] = Fold{Literal: b}
+	}
+	return c, nil
 }
 
 func (a *analyzer) operands(ns []*Node) ([]expr.Operand, error) {

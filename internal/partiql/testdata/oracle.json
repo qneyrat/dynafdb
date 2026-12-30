@@ -307,6 +307,46 @@
    },
    "cmp": "exact",
    "op": "ExecuteStatement",
+   "ours": {
+    "Items": [
+     {
+      "sk": {
+       "N": "0"
+      }
+     },
+     {
+      "sk": {
+       "N": "1"
+      }
+     },
+     {
+      "sk": {
+       "N": "2"
+      }
+     },
+     {
+      "sk": {
+       "N": "3"
+      }
+     },
+     {
+      "sk": {
+       "N": "4"
+      }
+     },
+     {
+      "sk": {
+       "N": "5"
+      }
+     },
+     {
+      "sk": {
+       "N": "1"
+      }
+     }
+    ]
+   },
+   "ours_why": "reads by key in the order of the partition key values",
    "quirk": null,
    "response": {
     "Items": [
@@ -1113,6 +1153,11 @@
    },
    "cmp": "exact",
    "op": "ExecuteStatement",
+   "ours": {
+    "Message": "One or more parameter values were invalid: Secondary index gix does not project one or more filter attributes: [note]",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours_why": "a filter on an attribute the index does not project",
    "quirk": null,
    "response": {
     "Items": [

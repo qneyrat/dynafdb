@@ -97,6 +97,9 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 			missing = true
 		}
 		var c *compiled
+		if plan.ListErr != nil {
+			return nil, memberError(i, clientError(plan.ListErr))
+		}
 		if !missing {
 			if plan.Returning != "" {
 				return nil, memberError(i, validation(MsgTxnReturning))
