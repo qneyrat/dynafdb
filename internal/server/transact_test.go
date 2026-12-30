@@ -170,6 +170,51 @@ var quirkAnswers = map[string]string{
 	"get bad ReturnConsumedCapacity":         "200 {\"Responses\":[{\"Item\":{\"a\":{\"N\":\"1\"},\"b\":{\"M\":{\"c\":{\"S\":\"x\"}}},\"d\":{\"L\":[{\"N\":\"1\"},{\"N\":\"2\"}]},\"pk\":{\"S\":\"g1\"}}}]}",
 }
 
+// dropNamedUnits checks the ReadCapacityUnits or WriteCapacityUnits that a
+// transaction's ConsumedCapacity repeats beside each CapacityUnits on the
+// service (ExtendDB suite, tests/test_partiql_transaction.py,
+// test_transact_token_return_fields.py), then removes them: DynamoDB Local
+// has none. All the units of an answer have the same name, always
+// ReadCapacityUnits for reads.
+func dropNamedUnits(t *testing.T, label string, reads bool, answer map[string]any) {
+	t.Helper()
+	seen := map[string]bool{}
+	drop := func(v any) {
+		u := v.(map[string]any)
+		n := 0
+		for _, k := range []string{"ReadCapacityUnits", "WriteCapacityUnits"} {
+			if x, ok := u[k]; ok {
+				n++
+				seen[k] = true
+				if !reflect.DeepEqual(x, u["CapacityUnits"]) {
+					t.Errorf("%s: %s is %v beside CapacityUnits %v", label, k, x, u["CapacityUnits"])
+				}
+				delete(u, k)
+			}
+		}
+		if n != 1 {
+			t.Errorf("%s: %d of ReadCapacityUnits and WriteCapacityUnits beside CapacityUnits, want 1", label, n)
+		}
+	}
+	entries, _ := answer["ConsumedCapacity"].([]any)
+	for _, e := range entries {
+		c := e.(map[string]any)
+		drop(c)
+		if c["Table"] != nil {
+			drop(c["Table"])
+		}
+		for _, k := range []string{"GlobalSecondaryIndexes", "LocalSecondaryIndexes"} {
+			m, _ := c[k].(map[string]any)
+			for _, u := range m {
+				drop(u)
+			}
+		}
+	}
+	if len(seen) > 1 || reads && seen["WriteCapacityUnits"] {
+		t.Errorf("%s: units named %v", label, seen)
+	}
+}
+
 // TestOracleTransact replays testdata/oracle_txn.json (recorded on DynamoDB
 // Local by internal/txn/testdata/gen_oracle.py) in order.
 func TestOracleTransact(t *testing.T) {
