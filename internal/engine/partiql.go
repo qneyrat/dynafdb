@@ -60,12 +60,8 @@ func (e *Engine) ReadRange(ctx context.Context, r *RangeRead) (*RangePage, error
 		if s.begin, s.end, err = queryRange(t, ix, r.Key); err != nil {
 			return nil, clientError(err)
 		}
-		kc := r.Key
-		switch {
-		case ix == nil && !t.KeySchema.HasSortKey():
-			s.lastInRange = func(types.Item) bool { return true }
-		case ix == nil:
-			s.lastInRange = func(key types.Item) bool { return atFarBound(kc, s.reverse, key) }
+		if ix == nil {
+			s.lastInRange = lastInRange(t, r.Key, r.Reverse)
 		}
 	} else if s.begin, s.end, err = keys.SpaceSegmentRange(scanSpace(t, ix), 0, 1); err != nil {
 		return nil, err
@@ -73,7 +69,7 @@ func (e *Engine) ReadRange(ctx context.Context, r *RangeRead) (*RangePage, error
 	if r.Start != nil {
 		// A NextToken's key gets the ExclusiveStartKey checks (DynamoDB
 		// Local answers a forged one with Query's messages).
-		if err := startKey(r.Start, t, ix); err != nil {
+		if err := startKey(r.Start, t, ix, false); err != nil {
 			return nil, err
 		}
 		if err := applyStart(s, r.Start); err != nil {
@@ -157,5 +153,5 @@ func CheckReadKeyPaths(t *catalog.Table, ix *catalog.Index, c expr.Condition) er
 // CheckStartKey runs the ExclusiveStartKey checks of Query and Scan on a
 // resume key.
 func CheckStartKey(t *catalog.Table, ix *catalog.Index, k types.Item) error {
-	return startKey(k, t, ix)
+	return startKey(k, t, ix, false)
 }

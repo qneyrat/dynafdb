@@ -211,6 +211,15 @@ func runCase(t *testing.T, c oracleCase) (string, error) {
 			parts = append(parts, "filter "+Format(f))
 			after = append(after, f)
 		}
+		// The order of the engine's Query.
+		cond, err := ParseKeyCondition(c.Expr, env)
+		if err != nil {
+			return "", err
+		}
+		leaves, err := KeyLeaves(cond)
+		if err != nil {
+			return "", err
+		}
 		if c.Proj != "" {
 			p, err := ParseProjection(c.Proj, env)
 			if err != nil {
@@ -219,18 +228,14 @@ func runCase(t *testing.T, c oracleCase) (string, error) {
 			parts = append(parts, "proj "+Format(p))
 			after = append(after, p)
 		}
-		cond, err := ParseKeyCondition(c.Expr, env)
-		if err != nil {
-			return "", err
-		}
 		if err := env.CheckUnused(); err != nil {
 			return "", err
 		}
-		if err := checkAfter(after, ks); err != nil {
+		kc, err := CheckKeyLeaves(leaves, ks)
+		if err != nil {
 			return "", err
 		}
-		kc, err := CheckKeyCondition(cond, ks)
-		if err != nil {
+		if err := checkAfter(after, ks); err != nil {
 			return "", err
 		}
 		parts = append([]string{Format(kc)}, parts...)

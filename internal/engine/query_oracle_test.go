@@ -217,6 +217,9 @@ func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, service 
 		want[m] = member
 	}
 	g := asJSON(t, got).(map[string]any)
+	if c.Op == "Query" {
+		chargeEmptyQuery(want, asMap(asJSON(t, c.Request))["ConsistentRead"] == true)
+	}
 	switch c.Cmp {
 	case "exact", "set", "counts":
 		if msg := relaxLEK(t, ctx, e, c, b, g, want); msg != "" {
@@ -267,6 +270,31 @@ func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, service 
 		return fmt.Sprintf(" got %s\nwant %s", truncate(jsonString(g), 1500), truncate(jsonString(want), 1500))
 	}
 	return ""
+}
+
+// chargeEmptyQuery gives the recorded answer of a Query that read nothing the
+// capacity Amazon DynamoDB charges, one minimum read (ExtendDB suite,
+// tests/test_query_emptied_partition.py; DynamoDB Local: nothing). It goes
+// on the arm that is read.
+func chargeEmptyQuery(want map[string]any, consistent bool) {
+	c := asMap(want["ConsumedCapacity"])
+	if c == nil || want["ScannedCount"] != float64(0) || c["CapacityUnits"] != float64(0) {
+		return
+	}
+	units := 0.5
+	if consistent {
+		units = 1
+	}
+	c["CapacityUnits"] = units
+	read := asMap(c["Table"])
+	for _, arm := range []string{"GlobalSecondaryIndexes", "LocalSecondaryIndexes"} {
+		for _, ix := range asMap(c[arm]) {
+			read = asMap(ix)
+		}
+	}
+	if read != nil {
+		read["CapacityUnits"] = units
+	}
 }
 
 func asMap(v any) map[string]any {

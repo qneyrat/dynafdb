@@ -493,8 +493,7 @@ type readRequest struct {
 	filterCond expr.Condition
 	proj       *Projector
 	projPaths  []expr.Path
-	keyCond    expr.Condition            // KeyConditionExpression
-	legacyKey  map[string]expr.Condition // KeyConditions
+	keyLeaves  []expr.KeyLeaf // KeyConditionExpression or KeyConditions
 	selected   selectMode
 }
 
@@ -516,8 +515,8 @@ func parseRead(m *readMembers, invalid invalidValues) (*readRequest, error) {
 	if err := checkConditionalOperator(m.condOp, len(m.filter)); err != nil {
 		return nil, err
 	}
-	// Expressions, then the values of the legacy parameters: a
-	// FilterExpression may come with KeyConditions.
+	// Filter, key condition, projection; then the legacy KeyConditions, which
+	// may come with expressions.
 	if m.filterExpr != nil {
 		if r.filterCond, err = expr.ParseFilter(*m.filterExpr, env); err != nil {
 			return nil, clientError(err)
@@ -534,19 +533,23 @@ func parseRead(m *readMembers, invalid invalidValues) (*readRequest, error) {
 			return nil, err
 		}
 	}
-	if r.proj, r.projPaths, err = parseReadProjection(m.projection, m.attrs, env); err != nil {
-		return nil, err
-	}
 	if m.keyExpr != nil {
-		if r.keyCond, err = expr.ParseKeyCondition(*m.keyExpr, env); err != nil {
+		keyCond, err := expr.ParseKeyCondition(*m.keyExpr, env)
+		if err != nil {
 			return nil, clientError(err)
 		}
+		if r.keyLeaves, err = expr.KeyLeaves(keyCond); err != nil {
+			return nil, clientError(err)
+		}
+	}
+	if r.proj, r.projPaths, err = parseReadProjection(m.projection, m.attrs, env); err != nil {
+		return nil, err
 	}
 	if err := invalid.at("KeyConditions"); err != nil {
 		return nil, err
 	}
 	if m.keyConds != nil {
-		if r.legacyKey, err = legacyKeyConditions(m.keyConds); err != nil {
+		if r.keyLeaves, err = legacyKeyConditions(m.keyConds); err != nil {
 			return nil, err
 		}
 	}
@@ -640,6 +643,9 @@ func (m *readMembers) addRanges(c *protocol.Constraints, older bool) {
 			withValue("Segment", *m.segment, protocol.AtMost(keys.MaxTotalSegments-1))
 		}
 	}
+	if m.attrs != nil && len(m.attrs) == 0 {
+		c.At("AttributesToGet", protocol.MinLength(1))
+	}
 	if m.total != nil {
 		switch {
 		case *m.total < 1:
@@ -656,7 +662,7 @@ func (m *readMembers) mixing() error {
 	var legacy, exprs []string
 	// KeyConditions only counts as a legacy member next to a
 	// KeyConditionExpression (it may be used with FilterExpression and
-	// ProjectionExpression); an empty AttributesToGet is absent.
+	// ProjectionExpression).
 	if len(m.attrs) > 0 {
 		legacy = append(legacy, "AttributesToGet")
 	}

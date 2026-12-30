@@ -241,8 +241,8 @@ func TestConfQueryFarBound(t *testing.T) {
 		{"pk = :p AND sk BETWEEN :lo AND :hi", map[string]string{":lo": "s1", ":hi": "s3"}, true, "s3", predicate},
 		{"pk = :p AND sk BETWEEN :lo AND :hi", map[string]string{":lo": "s1", ":hi": "s3"}, false, "s1", predicate},
 		{"pk = :p AND sk BETWEEN :lo AND :hi", map[string]string{":lo": "s1", ":hi": "s3"}, true, "s1", ""},
-		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, true, "s3", ""}, // empty page, as on DynamoDB Local
-		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, false, "s3", ""},
+		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, true, "s3", engine.MsgStartKeyExclusive}, // DynamoDB Local: an empty page
+		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, false, "s3", engine.MsgStartKeyExclusive},
 	} {
 		_, err := query(c.kce, c.vals, 10, c.forward, c.esk)
 		got := ""

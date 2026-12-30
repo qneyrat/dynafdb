@@ -4,75 +4,86 @@ package expr
 
 import "github.com/qneyrat/dynafdb/internal/types"
 
+// Messages of a key condition. Those found on the expression alone name it,
+// but for the ones on the operands of a condition ("Invalid condition in
+// KeyConditionExpression"), as on Amazon DynamoDB.
 const (
 	msgKeyScalar       = "Key attributes must be scalars; list random access '[]' and map lookup '.' are not allowed: Key: %s"
-	msgKeyBadOperator  = "Invalid operator used in KeyConditionExpression: %s"
-	msgKeyNestedOp     = "KeyConditionExpressions cannot contain nested operations"
-	msgKeyNestedAttr   = "KeyConditionExpressions cannot have conditions on nested attributes"
+	msgKeyBadOperator  = "Invalid KeyConditionExpression: Invalid operator used in KeyConditionExpression"
+	msgKeyNestedOp     = "Invalid KeyConditionExpression: KeyConditionExpressions cannot contain nested operations"
+	msgKeyNestedAttr   = "Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes"
+	msgKeyDuplicate    = "Invalid KeyConditionExpression: KeyConditionExpressions must only contain one condition per key"
 	msgKeyFirstOperand = "Invalid condition in KeyConditionExpression: %s operator must have the key attribute as its first operand"
 	msgKeyMultiNames   = "Invalid condition in KeyConditionExpression: Multiple attribute names used in one condition"
 	msgKeyNoKey        = "Invalid condition in KeyConditionExpression: No key attribute specified"
-	msgKeyDuplicate    = "KeyConditionExpressions must only contain one condition per key"
-	msgKeyLength       = "Conditions can be of length 1 or 2 only"
-	msgKeyMissed       = "Query condition missed key schema element"
+
+	msgKeyCount        = "The number of query conditions (%d) exceeds the number of key attributes defined in the schema (%d)"
+	msgKeyMissed       = "Query condition missed key schema element: %s"
 	msgKeyNotSupported = "Query key condition not supported"
 	msgKeyTypeMismatch = "One or more parameter values were invalid: Condition parameter type does not match schema type"
 )
 
-type keyLeaf struct {
-	name   string
-	op     KeyOp
-	values []types.AV
+// CheckKeyCondition checks a condition returned by ParseKeyCondition against
+// the key schema of the queried table or index: KeyLeaves, then
+// CheckKeyLeaves.
+func CheckKeyCondition(cond Condition, ks types.KeySchema) (*KeyCondition, error) {
+	leaves, err := KeyLeaves(cond)
+	if err != nil {
+		return nil, err
+	}
+	return CheckKeyLeaves(leaves, ks)
 }
 
-// CheckKeyCondition validates a condition returned by ParseKeyCondition against the
-// key schema of the queried table or index, and returns its normalized form. Call it
-// after Env.CheckUnused, which DynamoDB runs first. The messages are not prefixed by
-// "Invalid KeyConditionExpression".
-func CheckKeyCondition(cond Condition, ks types.KeySchema) (*KeyCondition, error) {
-	// Key attributes used with a nested path, anywhere in the expression.
-	if err := CheckKeyPaths(cond, ks); err != nil {
-		return nil, err
+// CheckKeyLeaves checks the conditions of a Query (KeyLeaves, or the legacy
+// KeyConditions) against a key schema with one HASH attribute, in Amazon
+// DynamoDB's order (measured by the ExtendDB suite,
+// tests/python/test_query_non_key_clause.py):
+//
+//  1. more conditions than key attributes;
+//  2. no condition on the HASH attribute, which is named;
+//  3. a value of another type on it, then an operator other than =;
+//  4. a second condition on another attribute than the RANGE one, which is
+//     named;
+//  5. a value of another type on the RANGE attribute.
+//
+// Values are not checked for emptiness or size.
+func CheckKeyLeaves(leaves []KeyLeaf, ks types.KeySchema) (*KeyCondition, error) {
+	attrs := 1
+	if ks.HasSortKey() {
+		attrs = 2
 	}
-	byName := map[string]keyLeaf{}
-	if err := walkKey(cond, byName); err != nil {
-		return nil, err
+	if len(leaves) > attrs {
+		return nil, errorf(msgKeyCount, len(leaves), attrs)
 	}
-	// DynamoDB Local's order (probed 2026-12-21): the count, two conditions
-	// on a schema without sort key, the partition key's presence, value
-	// type and operator, then the sort key's presence.
-	if len(byName) > 2 {
-		return nil, errorf(msgKeyLength)
-	}
-	if len(byName) == 2 && !ks.HasSortKey() {
-		return nil, errorf(msgKeyNotSupported)
-	}
-	pk, ok := byName[ks.PartitionKey]
-	if !ok {
-		return nil, errorf(msgKeyMissed)
-	}
-	for _, v := range pk.values {
-		if v.Kind != ks.PartitionKind {
-			return nil, errorf(msgKeyTypeMismatch)
-		}
-	}
-	if pk.op != KeyEQ {
-		return nil, errorf(msgKeyNotSupported)
-	}
-	if len(byName) == 2 {
-		if _, ok := byName[ks.SortKey]; !ok {
-			return nil, errorf(msgKeyMissed)
-		}
-	}
-	out := &KeyCondition{PartitionKey: pk.name, PartitionValue: pk.values[0]}
-	if sk, ok := byName[ks.SortKey]; ok && ks.HasSortKey() {
-		for _, v := range sk.values {
-			if v.Kind != ks.SortKind {
-				return nil, errorf(msgKeyTypeMismatch)
+	find := func(name string) *KeyLeaf {
+		for i := range leaves {
+			if leaves[i].Name == name {
+				return &leaves[i]
 			}
 		}
-		out.Sort = &SortKeyCondition{Name: sk.name, Op: sk.op, Values: sk.values}
+		return nil
 	}
+	pk := find(ks.PartitionKey)
+	switch {
+	case pk == nil:
+		return nil, errorf(msgKeyMissed, ks.PartitionKey)
+	case !pk.hasKind(ks.PartitionKind):
+		return nil, errorf(msgKeyTypeMismatch)
+	case pk.Op != KeyEQ:
+		return nil, errorf(msgKeyNotSupported)
+	}
+	out := &KeyCondition{PartitionKey: pk.Name, PartitionValue: pk.Values[0]}
+	if len(leaves) == 1 {
+		return out, nil
+	}
+	sk := find(ks.SortKey)
+	switch {
+	case sk == nil:
+		return nil, errorf(msgKeyMissed, ks.SortKey)
+	case !sk.hasKind(ks.SortKind):
+		return nil, errorf(msgKeyTypeMismatch)
+	}
+	out.Sort = &SortKeyCondition{Name: sk.Name, Op: sk.Op, Values: sk.Values}
 	return out, nil
 }
 
@@ -148,86 +159,119 @@ func condChildren(c Condition) []Condition {
 var flipOp = map[CompareOp]KeyOp{CmpEQ: KeyEQ, CmpLT: KeyGT, CmpLE: KeyGE, CmpGT: KeyLT, CmpGE: KeyLE}
 var keyOp = map[CompareOp]KeyOp{CmpEQ: KeyEQ, CmpLT: KeyLT, CmpLE: KeyLE, CmpGT: KeyGT, CmpGE: KeyGE}
 
-// walkKey checks operators and leaf conditions in textual order and collects the
-// leaves by attribute name, rejecting a second condition on the same attribute.
-func walkKey(c Condition, leaves map[string]keyLeaf) error {
+// KeyLeaf is one condition of a key condition: an attribute, its operator
+// and its operand values (two for KeyBetween). A caller that builds leaves
+// from legacy KeyConditions may leave Op 0 for an operator that is not
+// indexable; KeyLeaves never does.
+type KeyLeaf struct {
+	Name   string
+	Op     KeyOp
+	Values []types.AV
+}
+
+func (l *KeyLeaf) hasKind(k types.Kind) bool {
+	for _, v := range l.Values {
+		if v.Kind != k {
+			return false
+		}
+	}
+	return true
+}
+
+// KeyLeaves returns the conditions of a key condition returned by
+// ParseKeyCondition, in textual order, once it has checked what does not
+// need the key schema. Amazon DynamoDB makes these checks before it looks at
+// unused placeholders, Select and the table (measured by the ExtendDB suite,
+// tests/test_query_key_condition_one_per_key.py).
+//
+// The conditions are checked one after the other: begins_with (then BETWEEN)
+// has the attribute as its first operand, no operand is a function, no path
+// is nested, one attribute is used, and no condition before is on the same
+// attribute. An operator a key condition does not take (<>, IN, contains...,
+// NOT, OR) is only refused when every condition passed. NOT and OR are not
+// looked into.
+func KeyLeaves(cond Condition) ([]KeyLeaf, error) {
+	var w keyWalk
+	if err := w.walk(cond); err != nil {
+		return nil, err
+	}
+	if w.badOperator {
+		return nil, errorf(msgKeyBadOperator)
+	}
+	return w.leaves, nil
+}
+
+type keyWalk struct {
+	leaves      []KeyLeaf
+	badOperator bool
+}
+
+func (w *keyWalk) walk(c Condition) error {
 	switch c := c.(type) {
 	case *AndCondition:
-		if err := walkKey(c.Left, leaves); err != nil {
+		if err := w.walk(c.Left); err != nil {
 			return err
 		}
-		return walkKey(c.Right, leaves)
-	case *OrCondition:
-		return errorf(msgKeyBadOperator, "OR")
-	case *NotCondition:
-		return errorf(msgKeyBadOperator, "NOT")
-	case *InCondition:
-		return errorf(msgKeyBadOperator, "IN")
-	case *CompareCondition:
-		if c.Op == CmpNE {
-			return errorf(msgKeyBadOperator, "<>")
-		}
-	case *FuncCondition:
-		if c.Func != FuncBeginsWith {
-			return errorf(msgKeyBadOperator, c.Func.String())
-		}
+		return w.walk(c.Right)
+	case *OrCondition, *NotCondition:
+		w.badOperator = true
+		return nil
 	}
 	ops := condOperands(c)
-	for _, o := range ops {
-		if _, ok := o.(*FuncOperand); ok {
-			return errorf(msgKeyNestedOp)
+	if f, ok := c.(*FuncCondition); ok && f.Func == FuncBeginsWith {
+		if _, value := f.Args[0].(*ValueOperand); value {
+			return errorf(msgKeyFirstOperand, "begins_with")
 		}
 	}
+	leaf := KeyLeaf{}
+	paths := 0
+	nested := false
 	for _, o := range ops {
-		if p, ok := o.(*PathOperand); ok && len(p.Path) > 1 {
-			return errorf(msgKeyNestedAttr)
+		switch o := o.(type) {
+		case *FuncOperand:
+			return errorf(msgKeyNestedOp)
+		case *PathOperand:
+			if paths == 0 {
+				leaf.Name = o.Path[0].Name
+			}
+			paths++
+			nested = nested || len(o.Path) > 1
+		case *ValueOperand:
+			leaf.Values = append(leaf.Values, o.Value)
 		}
+	}
+	if nested {
+		return errorf(msgKeyNestedAttr)
 	}
 	switch c := c.(type) {
+	case *CompareCondition:
+		leaf.Op = keyOp[c.Op]
+		if !isPath(c.Left) {
+			leaf.Op = flipOp[c.Op]
+		}
 	case *BetweenCondition:
 		if !isPath(c.Value) {
 			return errorf(msgKeyFirstOperand, "BETWEEN")
 		}
+		leaf.Op = KeyBetween
 	case *FuncCondition:
-		if !isPath(c.Args[0]) {
-			return errorf(msgKeyFirstOperand, "begins_with")
+		if c.Func == FuncBeginsWith {
+			leaf.Op = KeyBeginsWith
 		}
 	}
-	var name string
-	var values []types.AV
-	paths := 0
-	for _, o := range ops {
-		switch o := o.(type) {
-		case *PathOperand:
-			paths++
-			name = o.Path[0].Name
-		case *ValueOperand:
-			values = append(values, o.Value)
-		}
-	}
-	if paths > 1 {
+	if leaf.Op == 0 {
+		w.badOperator = true // <>, IN, a function other than begins_with
+	} else if paths > 1 {
 		return errorf(msgKeyMultiNames)
-	}
-	if paths == 0 {
+	} else if paths == 0 {
 		return errorf(msgKeyNoKey)
 	}
-	leaf := keyLeaf{name: name, values: values}
-	switch c := c.(type) {
-	case *CompareCondition:
-		if isPath(c.Left) {
-			leaf.op = keyOp[c.Op]
-		} else {
-			leaf.op = flipOp[c.Op]
+	for _, l := range w.leaves {
+		if paths > 0 && l.Name == leaf.Name {
+			return errorf(msgKeyDuplicate)
 		}
-	case *BetweenCondition:
-		leaf.op = KeyBetween
-	case *FuncCondition:
-		leaf.op = KeyBeginsWith
 	}
-	if _, dup := leaves[name]; dup {
-		return errorf(msgKeyDuplicate)
-	}
-	leaves[name] = leaf
+	w.leaves = append(w.leaves, leaf)
 	return nil
 }
 

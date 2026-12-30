@@ -19,9 +19,11 @@ import (
 
 // checkReadPaths refuses a nested path of a filter or a projection into a
 // key attribute of the table or of the index read (nil: the table alone):
-// the first in the text, "Key: x".
-func checkReadPaths(x any, t *catalog.Table, ix *catalog.Index) error {
-	k := expr.NestedKey(x, func(n string) bool { return isTableKey(t, n) || ix != nil && ix.IsKeyAttr(n) })
+// the first in the text, "Key: x". but names keys it leaves out.
+func checkReadPaths(x any, t *catalog.Table, ix *catalog.Index, but ...string) error {
+	k := expr.NestedKey(x, func(n string) bool {
+		return (isTableKey(t, n) || ix != nil && ix.IsKeyAttr(n)) && !slices.Contains(but, n)
+	})
 	return keyPathError(k)
 }
 

@@ -1,0 +1,6 @@
+[
+  {"case":"#288 key pk = :v AND sk > :w AND pk = :v","message":"Invalid KeyConditionExpression: KeyConditionExpressions must only contain one condition per key","why":"key condition checks and wording (ExtendDB test_query_key_condition_one_per_key.py, test_query_non_key_clause.py)"},
+  {"case":"#289 key pk = :v AND sk.a = :w","message":"Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes","why":"key condition checks and wording (ExtendDB test_query_key_condition_one_per_key.py, test_query_non_key_clause.py)"},
+  {"case":"#290 key pk = :v AND sk[0] = :w","message":"Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes","why":"key condition checks and wording (ExtendDB test_query_key_condition_one_per_key.py, test_query_non_key_clause.py)"},
+  {"case":"#291 key pk.a = :v","message":"Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes","why":"key condition checks and wording (ExtendDB test_query_key_condition_one_per_key.py, test_query_non_key_clause.py)"}
+]

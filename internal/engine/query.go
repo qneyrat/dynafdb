@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/keys"
-	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -43,16 +43,18 @@ const (
 	MsgValuesTooLarge      = "ExpressionAttributeValues exceeds max size"
 	MsgFilterTooLarge      = "Invalid FilterExpression: Expression size has exceeded the maximum allowed size;"
 	MsgRangeKeysTooLarge   = "One or more parameter values were invalid: Aggregated size of all range keys has exceeded the size limit of 1024 bytes"
-	MsgNotIndexable        = "Attempted conditional constraint is not an indexable operation"
-	MsgRangeKeyScalar      = "Only scalar types can be used as Range Key values"
+	MsgHashKeyTooLarge     = "One or more parameter values were invalid: Size of hashkey has exceeded the maximum size limit of2048 bytes"
+	MsgHashKeysTooLarge    = "One or more parameter values were invalid: Aggregated size of all hash keys has exceeded the size limit of 2048 bytes"
+	MsgNotIndexable        = msgInvalidParams + "Attempted conditional constraint is not an indexable operation"
 
-	MsgStartKeySize      = "Exclusive Start Key must have same size as table's key schema"
+	// ExclusiveStartKey: MsgStartKeyInvalid for its shape, the others for
+	// its place (checkStartPosition; the segment, bindScan).
 	MsgStartKeyInvalid   = "The provided starting key is invalid"
+	MsgStartKeyExclusive = "The provided exclusive start key is invalid"
 	MsgStartKeyPredicate = "The provided starting key does not match the range key predicate"
-	MsgStartKeySegment   = "Exclusive start key must lie within the segment"
-	// MsgStartKeyType is DynamoDB Local's message for an ExclusiveStartKey
-	// attribute of the wrong type.
-	MsgStartKeyType = "Type mismatch for attribute to update"
+	MsgStartKeyPartition = "The provided starting key is outside query boundaries based on provided conditions"
+	MsgStartKeyRestart   = "The query can return at most one row and cannot be restarted"
+	MsgStartKeySegment   = MsgStartKeyInvalid + ": Invalid ExclusiveStartKey. Please use ExclusiveStartKey with correct Segment. TotalSegments: %d Segment: %d"
 
 	msgNoIndex            = "The table does not have the specified index: %s"
 	msgSelectWith         = "Cannot specify the %s when choosing to get %s"
@@ -61,17 +63,10 @@ const (
 	msgFilterNotProjected = "One or more parameter values were invalid: Secondary index %s does not project one or more filter attributes: [%s]"
 	msgFilterKeyAttr      = "%s can only contain non-primary key attributes: Primary key attribute: %s"
 	msgKeyScalar          = "Key attributes must be scalars; list random access '[]' and map lookup '.' are not allowed: %s: %s"
-	msgStartKeyRestart    = "The query can return at most one row and cannot be restarted. "
 	// msgBackfilling is the real service's message for a GSI still being
 	// created (not observable on DynamoDB Local, which creates indexes
 	// synchronously).
 	msgBackfilling = "Cannot read from backfilling global secondary index: %s"
-
-	// Legacy KeyConditions messages (expr's own are not exported).
-	msgKeyLength       = "Conditions can be of length 1 or 2 only"
-	msgKeyMissed       = "Query condition missed key schema element"
-	msgKeyNotSupported = "Query key condition not supported"
-	msgKeyTypeMismatch = "One or more parameter values were invalid: Condition parameter type does not match schema type"
 )
 
 // readSpec is a validated Query or Scan page: what to read and how to turn
@@ -100,6 +95,10 @@ type readSpec struct {
 	// after key in the scan direction can satisfy the key condition: a
 	// page cut by Limit on such a key has no LastEvaluatedKey.
 	lastInRange func(key types.Item) bool
+	// chargeEmpty makes a page that read nothing cost one minimum read
+	// (Query; measured by the ExtendDB suite,
+	// tests/test_query_emptied_partition.py).
+	chargeEmpty bool
 }
 
 // page is the outcome of one Query or Scan page.
@@ -240,7 +239,7 @@ func (s *readSpec) run(tr fdb.ReadTransaction, t *catalog.Table, ix *catalog.Ind
 		}
 	}
 	var units float64
-	if bytesRead > 0 {
+	if bytesRead > 0 || s.chargeEmpty {
 		units = capacity.ReadUnits(bytesRead, s.consistent)
 	}
 	switch {
@@ -360,61 +359,6 @@ func conditionNames(c expr.Condition) []string {
 	return out
 }
 
-// checkKeyPaths rejects key attributes read through a nested path (pk.x,
-// sk[0]): the table key first ("Key: pk"), then the index key ("IndexKey:
-// gpk"). ixKS is the key schema of the queried index, or of every index for
-// a KeyConditionExpression on the table (DynamoDB checks them too).
-func checkKeyPaths(x any, t *catalog.Table, ixKS []types.KeySchema) error {
-	if x == nil {
-		return nil
-	}
-	if c, ok := x.(expr.Condition); ok && c == nil {
-		return nil
-	}
-	if p, ok := x.(*expr.Projection); ok && p == nil {
-		return nil
-	}
-	if err := expr.CheckKeyPaths(x, t.KeySchema); err != nil {
-		return err
-	}
-	isTableKey := func(n string) bool { return n == t.KeySchema.PartitionKey || n == t.KeySchema.SortKey }
-	for _, ks := range ixKS {
-		for _, n := range []string{ks.PartitionKey, ks.SortKey} {
-			if n == "" || isTableKey(n) {
-				continue
-			}
-			if err := expr.CheckKeyPaths(x, types.KeySchema{PartitionKey: n}); err != nil {
-				return validation(fmt.Sprintf(msgKeyScalar, "IndexKey", n))
-			}
-		}
-	}
-	return nil
-}
-
-// allIndexKeySchemas returns the key schemas of the table's indexes (see
-// indexKeySchemas).
-func allIndexKeySchemas(t *catalog.Table) []types.KeySchema {
-	var out []types.KeySchema
-	for _, ix := range t.Indexes() {
-		out = append(out, indexKeySchemas(ix)...)
-	}
-	return out
-}
-
-// indexKeySchemas returns the key schema of ix for checkKeyPaths: its
-// KeySchema, or, for a multi-attribute key, one schema per key attribute
-// (HASH ones, then RANGE ones).
-func indexKeySchemas(ix *catalog.Index) []types.KeySchema {
-	if !ix.IsMulti() {
-		return []types.KeySchema{ix.KeySchema}
-	}
-	var out []types.KeySchema
-	for _, n := range ix.KeyNames() {
-		out = append(out, types.KeySchema{PartitionKey: n})
-	}
-	return out
-}
-
 // readSchema is the key schema of what a Query or Scan reads (the index's,
 // or the table's).
 func readSchema(t *catalog.Table, ix *catalog.Index) types.KeySchema {
@@ -524,76 +468,79 @@ func lsiFetch(t *catalog.Table, ix *catalog.Index, sel selectMode, projNames []s
 	return false
 }
 
-// startKey validates an ExclusiveStartKey against the table and index key
-// schemas (DynamoDB Local's checks and messages).
-func startKey(esk types.Item, t *catalog.Table, ix *catalog.Index) error {
-	type attr struct {
-		name  string
-		kind  types.Kind
-		index bool
-	}
-	var want []attr
-	seen := map[string]bool{}
-	add := func(n string, k types.Kind, index bool) {
-		if n != "" && !seen[n] {
-			seen[n] = true
-			want = append(want, attr{n, k, index})
+// startKey checks the shape of an ExclusiveStartKey: every key attribute of
+// the table and of the index read, with its type, and nothing else. A Scan
+// (scan) of an index names an attribute of the wrong type first; everything
+// else has one message (ExtendDB suite, tests/python/test_scan_edge_cases.py).
+func startKey(esk types.Item, t *catalog.Table, ix *catalog.Index, scan bool) error {
+	want := map[string]types.Kind{t.KeySchema.PartitionKey: t.KeySchema.PartitionKind}
+	names := []string{t.KeySchema.PartitionKey}
+	add := func(n string, k types.Kind) {
+		if _, seen := want[n]; !seen {
+			want[n] = k
+			names = append(names, n)
 		}
 	}
-	add(t.KeySchema.PartitionKey, t.KeySchema.PartitionKind, false)
-	add(t.KeySchema.SortKey, t.KeySchema.SortKind, false)
+	if t.KeySchema.HasSortKey() {
+		add(t.KeySchema.SortKey, t.KeySchema.SortKind)
+	}
 	if ix != nil {
-		for _, a := range ix.HashAttrs() {
-			add(a.Name, a.Kind, true)
-		}
-		for _, a := range ix.RangeAttrs() {
-			add(a.Name, a.Kind, true)
+		for _, a := range slices.Concat(ix.HashAttrs(), ix.RangeAttrs()) {
+			add(a.Name, a.Kind)
 		}
 	}
-	if len(esk) == 0 {
+	valid := len(esk) == len(names)
+	for _, n := range names {
+		v, ok := esk[n]
+		if ok && v.Kind != want[n] && scan && ix != nil {
+			return clientError(types.IndexKeyTypeError(n, want[n], v.Kind, ix.Name))
+		}
+		valid = valid && ok && v.Kind == want[n] && types.CheckKeyNotEmpty(n, v) == nil
+	}
+	if !valid {
 		return validation(MsgStartKeyInvalid)
-	}
-	if len(esk) != len(want) {
-		if ix != nil && ix.Global {
-			return validation(MsgStartKeyInvalid)
-		}
-		return validation(MsgStartKeySize)
-	}
-	for _, a := range want {
-		if _, ok := esk[a.name]; !ok {
-			return validation(MsgStartKeyInvalid)
-		}
-	}
-	for _, a := range want {
-		if esk[a.name].Kind != a.kind {
-			return validation(MsgStartKeyType)
-		}
-	}
-	for _, a := range want {
-		v := esk[a.name]
-		empty := (v.Kind == types.KindS && v.S == "") || (v.Kind == types.KindB && len(v.B) == 0)
-		if !empty {
-			continue
-		}
-		if !a.index {
-			err := types.ValidateItemKey(types.Item{a.name: v}, types.KeySchema{PartitionKey: a.name, PartitionKind: a.kind})
-			return validation(msgStartKeyRestart + MsgStartKeyInvalid + ": " + clientMessage(err))
-		}
-		msg := MsgStartKeyInvalid + ": " + types.MsgIndexKeyEmptyPut + "IndexName: " + ix.Name + ", IndexKey: " + a.name
-		// DynamoDB Local leaves the prefix out on a multi-attribute key.
-		if ix.Global && !ix.IsMulti() {
-			msg = msgStartKeyRestart + msg
-		}
-		return validation(msg)
 	}
 	return nil
 }
 
-func clientMessage(err error) string {
-	if pe, ok := protocol.AsError(clientError(err)); ok {
-		return pe.Message
+// checkStartPosition checks that a Query can resume at the ExclusiveStartKey
+// esk (startKey passed), a key condition being kc. Amazon DynamoDB reasons on
+// the condition, not on the data (ExtendDB suite,
+// tests/python/test_query_start_key_*.py):
+//
+//   - a table without sort key takes no start key: a partition has one item;
+//   - with a condition on the sort key, the start key's sort value must be
+//     one after which a key can satisfy it. On the table the inclusive far
+//     bound (<= forward, >= in reverse, BETWEEN) is refused; on an index it
+//     is not, index keys may repeat;
+//   - then its partition must be the queried one;
+//   - then, on the table, "sk = :v" at :v, and begins_with in reverse at the
+//     prefix itself, have their own messages.
+func checkStartPosition(kc *expr.MultiKeyCondition, table, sortKey, reverse bool, esk types.Item) error {
+	if table && !sortKey {
+		return validation(MsgStartKeyExclusive)
 	}
-	return err.Error()
+	partition := (&expr.MultiKeyCondition{Hash: kc.Hash}).Match(esk)
+	last := kc.Last()
+	if last == nil {
+		if !partition {
+			return validation(MsgStartKeyPartition)
+		}
+		return nil
+	}
+	far := table && atFarBound(last, reverse, esk)
+	switch {
+	case !(&expr.MultiKeyCondition{Range: kc.Range}).Match(esk),
+		far && last.Op != expr.KeyEQ && last.Op != expr.KeyBeginsWith:
+		return validation(MsgStartKeyPredicate)
+	case !partition:
+		return validation(MsgStartKeyRestart)
+	case far && last.Op == expr.KeyEQ:
+		return validation(MsgStartKeyExclusive)
+	case far:
+		return validation(MsgStartKeyPartition)
+	}
+	return nil
 }
 
 // resumeKey returns where a read resumes after the ExclusiveStartKey esk:
@@ -762,100 +709,63 @@ func (e *Engine) Query(ctx context.Context, in *api.QueryInput) (*api.QueryOutpu
 		LastEvaluatedKey: pg.lek, ConsumedCapacity: ConsumedCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
 }
 
-// bindQuery checks a parsed Query against its table: index, key paths,
-// ConsistentRead on a GSI, the key condition and its values, the start key,
-// the filter, Select on the index, attributes the index does not project.
+// bindQuery checks a parsed Query against its table, in Amazon DynamoDB's
+// order (ExtendDB suite, tests/test_key_attribute_paths.py,
+// test_legacy_condition_parity.py, python/test_query_key_size_order.py): the
+// index, ConsistentRead on a GSI, the key condition against the key schema,
+// nested paths into keys (projection, then filter), empty then too large key
+// values, a filter on a key attribute, the start key, the attributes the
+// index does not project, Select on the index.
 func bindQuery(t *catalog.Table, in *api.QueryInput, r *readRequest) (*readSpec, error) {
 	ix, err := lookupIndex(t, in.IndexName)
 	if err != nil {
 		return nil, err
 	}
-	filter, kcCond := r.filterCond, r.keyCond
-	filterMember := "Filter Expression"
-	if in.FilterExpression == nil {
-		filterMember = "QueryFilter"
-	}
-	var ixKS []types.KeySchema
-	if ix != nil {
-		ixKS = indexKeySchemas(ix)
-	}
-	if in.FilterExpression != nil {
-		if err := checkReadPaths(filter, t, ix); err != nil {
-			return nil, clientError(err)
-		}
-	}
-	if in.ProjectionExpression != nil {
-		if err := checkReadPaths(&expr.Projection{Paths: r.projPaths}, t, ix); err != nil {
-			return nil, clientError(err)
-		}
-	}
-	if kcCond != nil {
-		kcKS := ixKS
-		if ix == nil {
-			kcKS = allIndexKeySchemas(t)
-		}
-		if err := checkKeyPaths(kcCond, t, kcKS); err != nil {
-			return nil, clientError(err)
-		}
-	}
 	if ix != nil && ix.Global && r.consistent {
 		return nil, validation(MsgConsistentGSI)
 	}
 	ks := readSchema(t, ix)
-	var kc *expr.KeyCondition
-	var mkc *expr.MultiKeyCondition // multi-attribute GSI key: kc stays nil
+	multi := ix != nil && ix.IsMulti()
+	var kc *expr.KeyCondition // nil on a multi-attribute key
+	var mkc *expr.MultiKeyCondition
 	keyNames := []string{ks.PartitionKey, ks.SortKey}
-	switch {
-	case ix != nil && ix.IsMulti():
+	if multi {
 		keyNames = ix.KeyNames()
-		if kcCond != nil {
-			mkc, err = expr.CheckMultiKeyCondition(kcCond, ix.HashAttrs(), ix.RangeAttrs())
-			err = clientError(err)
-		} else {
-			mkc, err = legacyMultiKeyCondition(r.legacyKey, in.KeyConditions, ix)
-		}
-		if err == nil {
-			err = checkMultiKeyConditionValues(mkc, ix)
-		}
-	case kcCond != nil:
-		if kc, err = expr.CheckKeyCondition(kcCond, ks); err != nil {
-			err = clientError(err)
-		}
-	default:
-		kc, err = legacyKeyCondition(r.legacyKey, in.KeyConditions, ks)
+		mkc, err = expr.CheckMultiKeyLeaves(r.keyLeaves, ix.HashAttrs(), ix.RangeAttrs())
+	} else if kc, err = expr.CheckKeyLeaves(r.keyLeaves, ks); err == nil {
+		mkc = singleKeyCondition(kc)
 	}
 	if err != nil {
+		return nil, clientError(err)
+	}
+	filter := r.filterCond
+	filterMember := "QueryFilter"
+	if in.ProjectionExpression != nil {
+		if err := checkReadPaths(&expr.Projection{Paths: r.projPaths}, t, ix); err != nil {
+			return nil, err
+		}
+	}
+	if in.FilterExpression != nil {
+		filterMember = "Filter Expression"
+		// A path into a key of the schema read is a filter on that key.
+		if err := checkReadPaths(filter, t, ix, keyNames...); err != nil {
+			return nil, err
+		}
+	}
+	if err := checkKeyValues(mkc); err != nil {
 		return nil, err
-	}
-	if kc != nil {
-		if err := checkKeyConditionValues(kc, ix); err != nil {
-			return nil, err
-		}
-	}
-	if in.ExclusiveStartKey != nil {
-		if err := startKey(in.ExclusiveStartKey, t, ix); err != nil {
-			return nil, err
-		}
-		reverse := in.ScanIndexForward != nil && !*in.ScanIndexForward
-		if ix == nil && kc.Sort != nil && kc.Sort.Op != expr.KeyEQ && atFarBound(kc, reverse, in.ExclusiveStartKey) {
-			// No later key in the scan direction can satisfy the condition.
-			// With "sk = :v" at :v, DynamoDB Local answers an empty page
-			// (Amazon DynamoDB: "The provided exclusive start key is
-			// invalid"); we keep Local's answer.
-			return nil, validation(MsgStartKeyPredicate)
-		}
-		match := false
-		if mkc != nil {
-			match = mkc.Match(in.ExclusiveStartKey)
-		} else {
-			match = kc.Match(in.ExclusiveStartKey)
-		}
-		if !match {
-			return nil, validation(MsgStartKeyPredicate)
-		}
 	}
 	if err := filterKeyAttr(filterMember, filter, keyNames); err != nil {
 		return nil, err
+	}
+	reverse := in.ScanIndexForward != nil && !*in.ScanIndexForward
+	if in.ExclusiveStartKey != nil {
+		if err := startKey(in.ExclusiveStartKey, t, ix, false); err != nil {
+			return nil, err
+		}
+		if err := checkStartPosition(mkc, ix == nil, ks.HasSortKey(), reverse, in.ExclusiveStartKey); err != nil {
+			return nil, err
+		}
 	}
 	if err := checkFilterProjected(t, ix, filter); err != nil {
 		return nil, err
@@ -868,18 +778,14 @@ func bindQuery(t *catalog.Table, in *api.QueryInput, r *readRequest) (*readSpec,
 		return nil, err
 	}
 	s := &readSpec{t: t, ix: ix, consistent: r.consistent, filter: filter, proj: r.proj, count: r.selected == selectCount,
-		reverse: in.ScanIndexForward != nil && !*in.ScanIndexForward, ixPaths: indexPaths(t, ix),
-		fetch: lsiFetch(t, ix, r.selected, projNames)}
+		reverse: reverse, ixPaths: indexPaths(t, ix), fetch: lsiFetch(t, ix, r.selected, projNames), chargeEmpty: true}
 	if in.Limit != nil {
 		s.limit = int(*in.Limit)
 	}
-	switch {
-	case ix == nil && !t.KeySchema.HasSortKey():
-		s.lastInRange = func(types.Item) bool { return true } // one item per partition
-	case ix == nil:
-		s.lastInRange = func(key types.Item) bool { return atFarBound(kc, s.reverse, key) }
+	if ix == nil {
+		s.lastInRange = lastInRange(t, kc, reverse)
 	}
-	if mkc != nil {
+	if multi {
 		s.begin, s.end, err = multiQueryRange(t, ix, mkc)
 	} else {
 		s.begin, s.end, err = queryRange(t, ix, kc)
@@ -893,74 +799,80 @@ func bindQuery(t *catalog.Table, in *api.QueryInput, r *readRequest) (*readSpec,
 	return s, nil
 }
 
-// checkKeyConditionValues refuses, after the key schema checks and before
-// ExclusiveStartKey and the filter on key attributes, an empty string or
-// binary key value (partition key first), then a sort key value over 1024
-// bytes, a BETWEEN counting its larger bound (DynamoDB Local; the ExtendDB
-// suite measured the same on Amazon DynamoDB). DynamoDB Local does not limit
-// the partition key value here, Amazon DynamoDB does (2048 bytes, not
-// reproduced). On an index (ix not nil) an empty value gets the index
-// wording, with IndexName and IndexKey, even for the table's partition key
-// on an LSI (DynamoDB Local).
-func checkKeyConditionValues(kc *expr.KeyCondition, ix *catalog.Index) error {
-	if err := emptyKeyValue(kc.PartitionKey, kc.PartitionValue, ix); err != nil {
-		return err
+// singleKeyCondition is kc in the form of a multi-attribute condition, which
+// the checks of the values and of the start key take.
+func singleKeyCondition(kc *expr.KeyCondition) *expr.MultiKeyCondition {
+	out := &expr.MultiKeyCondition{Hash: []expr.KeyLeaf{{Name: kc.PartitionKey, Op: expr.KeyEQ, Values: []types.AV{kc.PartitionValue}}}}
+	if kc.Sort != nil {
+		out.Range = []expr.KeyLeaf{{Name: kc.Sort.Name, Op: kc.Sort.Op, Values: kc.Sort.Values}}
 	}
-	if kc.Sort == nil {
-		return nil
-	}
-	size := 0
-	for _, v := range kc.Sort.Values {
-		if err := emptyKeyValue(kc.Sort.Name, v, ix); err != nil {
-			return err
+	return out
+}
+
+// checkKeyValues refuses, HASH attributes first and in key schema order, an
+// empty string or binary key value, then a HASH value over 2048 bytes, HASH
+// values over 2048 bytes together, and RANGE values over 1024 bytes together,
+// a BETWEEN counting its larger bound (measured by the ExtendDB suite,
+// tests/test_query_key_size_values.py and test_legacy_condition_parity.py).
+// An index has the messages of the table.
+func checkKeyValues(kc *expr.MultiKeyCondition) error {
+	for _, l := range slices.Concat(kc.Hash, kc.Range) {
+		for _, v := range l.Values {
+			if err := types.CheckKeyNotEmpty(l.Name, v); err != nil {
+				return clientError(err)
+			}
 		}
-		size = max(size, types.ValueSize(v))
 	}
-	if size > types.MaxSortKeySize {
+	hash := 0
+	for _, v := range kc.HashValues() {
+		n := types.ValueSize(v)
+		if n > types.MaxPartitionKeySize {
+			return validation(MsgHashKeyTooLarge)
+		}
+		hash += n
+	}
+	if hash > types.MaxPartitionKeySize {
+		return validation(MsgHashKeysTooLarge)
+	}
+	rng := 0
+	for _, l := range kc.Range {
+		size := 0
+		for _, v := range l.Values {
+			size = max(size, types.ValueSize(v))
+		}
+		rng += size
+	}
+	if rng > types.MaxSortKeySize {
 		return validation(MsgRangeKeysTooLarge)
 	}
 	return nil
 }
 
-// msgIndexKeyEmpty is the start of the message for an empty key value in
-// a Query on an index, followed by "string" or "binary", then
-// msgIndexKeyEmptyEnd and "IndexName: <index>, IndexKey: <attribute>".
-const (
-	msgIndexKeyEmpty    = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty "
-	msgIndexKeyEmptyEnd = " value. "
-)
-
-func emptyKeyValue(name string, v types.AV, ix *catalog.Index) error {
-	err := types.CheckKeyNotEmpty(name, v)
-	if err == nil || ix == nil {
-		return clientError(err)
+// lastInRange is readSpec.lastInRange for a Query of the table.
+func lastInRange(t *catalog.Table, kc *expr.KeyCondition, reverse bool) func(types.Item) bool {
+	if !t.KeySchema.HasSortKey() {
+		return func(types.Item) bool { return true } // one item per partition
 	}
-	kind := "string"
-	if v.Kind == types.KindB {
-		kind = "binary"
-	}
-	return validation(msgIndexKeyEmpty + kind + msgIndexKeyEmptyEnd + "IndexName: " + ix.Name + ", IndexKey: " + name)
+	return func(key types.Item) bool { return kc.Sort != nil && atFarBound(kc.Sort, reverse, key) }
 }
 
 // atFarBound reports whether key is a table key after which no key in the
-// scan direction can satisfy kc: when its sort key equals the inclusive far bound
-// of the condition (=; <= and the BETWEEN upper bound forward; >= and the
-// BETWEEN lower bound in reverse).
-func atFarBound(kc *expr.KeyCondition, reverse bool, key types.Item) bool {
-	if kc.Sort == nil {
-		return false
-	}
-	sk, ok := key[kc.Sort.Name]
+// scan direction can satisfy the sort key condition c: when its sort key
+// equals the inclusive far bound of the condition (=; <= and the BETWEEN
+// upper bound forward; >=, the BETWEEN lower bound and the begins_with prefix
+// in reverse).
+func atFarBound(c *expr.SortKeyCondition, reverse bool, key types.Item) bool {
+	sk, ok := key[c.Name]
 	if !ok {
 		return false
 	}
-	v, v2 := kc.Sort.Bounds()
-	switch kc.Sort.Op {
+	v, v2 := c.Bounds()
+	switch c.Op {
 	case expr.KeyEQ:
 		return types.Equal(sk, v)
 	case expr.KeyLE:
 		return !reverse && types.Equal(sk, v)
-	case expr.KeyGE:
+	case expr.KeyGE, expr.KeyBeginsWith:
 		return reverse && types.Equal(sk, v)
 	case expr.KeyBetween:
 		if reverse {
@@ -998,9 +910,9 @@ func queryRange(t *catalog.Table, ix *catalog.Index, kc *expr.KeyCondition) ([]b
 	return keys.SortKeyRange(prefix, op, v, v2)
 }
 
-// legacyKeyConditions translates KeyConditions (argument checks only; the
-// key schema is checked later, by legacyKeyCondition).
-func legacyKeyConditions(kc map[string]api.Condition) (map[string]expr.Condition, error) {
+// legacyKeyConditions checks KeyConditions (the key schema apart) and returns
+// its conditions: their fields and values, then an operator no key takes.
+func legacyKeyConditions(kc map[string]api.Condition) ([]expr.KeyLeaf, error) {
 	if len(kc) == 0 {
 		return nil, validation(MsgConditionsEmpty)
 	}
@@ -1008,80 +920,30 @@ func legacyKeyConditions(kc map[string]api.Condition) (map[string]expr.Condition
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]expr.Condition, len(kc))
+	var out []expr.KeyLeaf
 	for _, name := range sortedNames(exp) {
-		cond, err := expectedCondition(name, exp[name])
-		if err != nil {
+		if _, err := expectedCondition(name, exp[name]); err != nil {
 			return nil, err
 		}
-		out[name] = cond
+		out = append(out, expr.KeyLeaf{Name: name, Op: legacyKeyOps[*kc[name].ComparisonOperator], Values: kc[name].AttributeValueList})
+	}
+	for _, l := range out {
+		if l.Op == 0 {
+			return nil, validation(MsgNotIndexable)
+		}
 	}
 	return out, nil
 }
 
-// legacyKeyCondition checks translated KeyConditions against the key schema.
-func legacyKeyCondition(conds map[string]expr.Condition, raw map[string]api.Condition, ks types.KeySchema) (*expr.KeyCondition, error) {
-	if len(conds) > 2 {
-		return nil, validation(msgKeyLength)
-	}
-	if len(conds) == 2 && !ks.HasSortKey() {
-		return nil, validation(msgKeyNotSupported)
-	}
-	pk, ok := raw[ks.PartitionKey]
-	if !ok {
-		return nil, validation(msgKeyMissed)
-	}
-	for _, v := range pk.AttributeValueList {
-		if v.Kind != ks.PartitionKind {
-			return nil, validation(msgKeyTypeMismatch)
-		}
-	}
-	if *pk.ComparisonOperator != api.ComparisonOperatorEq {
-		return nil, validation(msgKeyNotSupported)
-	}
-	var sk api.Condition
-	hasSort := false
-	if len(conds) == 2 {
-		if !ks.HasSortKey() {
-			return nil, validation(msgKeyNotSupported)
-		}
-		if sk, hasSort = raw[ks.SortKey]; !hasSort {
-			return nil, validation(msgKeyMissed)
-		}
-	}
-	out := &expr.KeyCondition{PartitionKey: ks.PartitionKey, PartitionValue: pk.AttributeValueList[0]}
-	if !hasSort {
-		return out, nil
-	}
-	if len(sk.AttributeValueList) == 0 {
-		return nil, validation(MsgRangeKeyScalar)
-	}
-	for _, v := range sk.AttributeValueList {
-		if v.Kind != ks.SortKind {
-			return nil, validation(msgKeyTypeMismatch)
-		}
-	}
-	var op expr.KeyOp
-	switch *sk.ComparisonOperator {
-	case api.ComparisonOperatorEq:
-		op = expr.KeyEQ
-	case api.ComparisonOperatorLt:
-		op = expr.KeyLT
-	case api.ComparisonOperatorLe:
-		op = expr.KeyLE
-	case api.ComparisonOperatorGt:
-		op = expr.KeyGT
-	case api.ComparisonOperatorGe:
-		op = expr.KeyGE
-	case api.ComparisonOperatorBetween:
-		op = expr.KeyBetween
-	case api.ComparisonOperatorBeginsWith:
-		op = expr.KeyBeginsWith
-	default:
-		return nil, validation(MsgNotIndexable)
-	}
-	out.Sort = &expr.SortKeyCondition{Name: ks.SortKey, Op: op, Values: sk.AttributeValueList}
-	return out, nil
+// legacyKeyOps are the ComparisonOperators a key takes.
+var legacyKeyOps = map[api.ComparisonOperator]expr.KeyOp{
+	api.ComparisonOperatorEq:         expr.KeyEQ,
+	api.ComparisonOperatorLt:         expr.KeyLT,
+	api.ComparisonOperatorLe:         expr.KeyLE,
+	api.ComparisonOperatorGt:         expr.KeyGT,
+	api.ComparisonOperatorGe:         expr.KeyGE,
+	api.ComparisonOperatorBetween:    expr.KeyBetween,
+	api.ComparisonOperatorBeginsWith: expr.KeyBeginsWith,
 }
 
 // javaOrder returns distinct names, given in insertion order, in

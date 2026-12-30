@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/qneyrat/dynafdb/internal/api"
 	"github.com/qneyrat/dynafdb/internal/capacity"
@@ -50,8 +51,9 @@ func scanSpace(t *catalog.Table, ix *catalog.Index) []byte {
 }
 
 // bindScan checks a parsed Scan against its table: index, ConsistentRead on a
-// GSI, start key, Select on the index, key paths, attributes the index does
-// not project.
+// GSI, nested paths into keys (projection, then filter), start key, Select on
+// the index, start key of another segment, attributes the index does not
+// project.
 func bindScan(t *catalog.Table, in *api.ScanInput, r *readRequest) (*readSpec, error) {
 	ix, err := lookupIndex(t, in.IndexName)
 	if err != nil {
@@ -60,8 +62,18 @@ func bindScan(t *catalog.Table, in *api.ScanInput, r *readRequest) (*readSpec, e
 	if ix != nil && ix.Global && r.consistent {
 		return nil, validation(MsgConsistentGSI)
 	}
+	if in.ProjectionExpression != nil {
+		if err := checkReadPaths(&expr.Projection{Paths: r.projPaths}, t, ix); err != nil {
+			return nil, err
+		}
+	}
+	if in.FilterExpression != nil {
+		if err := checkReadPaths(r.filterCond, t, ix); err != nil {
+			return nil, err
+		}
+	}
 	if in.ExclusiveStartKey != nil {
-		if err := startKey(in.ExclusiveStartKey, t, ix); err != nil {
+		if err := startKey(in.ExclusiveStartKey, t, ix, true); err != nil {
 			return nil, err
 		}
 	}
@@ -88,17 +100,7 @@ func bindScan(t *catalog.Table, in *api.ScanInput, r *readRequest) (*readSpec, e
 			return nil, clientError(err)
 		}
 		if keys.SegmentOf(h, total) != seg {
-			return nil, validation(MsgStartKeySegment)
-		}
-	}
-	if in.FilterExpression != nil {
-		if err := checkReadPaths(r.filterCond, t, ix); err != nil {
-			return nil, clientError(err)
-		}
-	}
-	if in.ProjectionExpression != nil {
-		if err := checkReadPaths(&expr.Projection{Paths: r.projPaths}, t, ix); err != nil {
-			return nil, clientError(err)
+			return nil, validation(fmt.Sprintf(MsgStartKeySegment, total, seg))
 		}
 	}
 	projNames := projectionNames(r.projPaths)
