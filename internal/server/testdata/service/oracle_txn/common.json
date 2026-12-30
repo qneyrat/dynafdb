@@ -6,5 +6,5 @@
   {"case":"key type mismatch + missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
   {"case":"missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
   {"case":"missing table then duplicate","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
-  {"case":"overflow","type":"ValidationException","message":"Number overflow. Attempting to store a number with magnitude larger than supported range","why":"a sum of more than 38 digits is an overflow (Amazon DynamoDB, Alternator suite, test_number.py)"}
+  {"case":"overflow","type":"TransactionCanceledException","message":"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError] 2: Number overflow. Attempting to store a number with magnitude larger than supported range","why":"a sum of more than 38 digits is an overflow (Amazon DynamoDB, Alternator suite, test_number.py); an update that cannot apply is the reason of its action"}
 ]

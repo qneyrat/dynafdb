@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -37,31 +38,21 @@ type action struct {
 
 	t  *catalog.Table
 	op *engine.WriteOp
-	// reason, when set, is the message of a ValidationError cancellation
-	// reason known before any read: a key attribute of the wrong scalar
-	// type or too large (op is nil), or an update of a key attribute (op then only
-	// checks the item's condition, which DynamoDB evaluates first).
-	reason string
-	// badKey is set when reason is about the primary key.
+	// condTree and updateTree are the parsed cond and update.
+	condTree   expr.Condition
+	updateTree *expr.Update
+	// fault is the message of a ValidationError cancellation reason found
+	// by the key pass (checkKeys): it is the only reason of the answer. It waits for the write transaction, where the
+	// ClientRequestToken of a request that succeeded comes first (try).
+	fault string
+	// badKey is set when fault is about the primary key.
 	badKey bool
+	// reason is a ValidationError reason of a PartiQL member known before
+	// any read; op, when set, then only checks the member's condition.
+	reason string
 	// dup makes a failed condition a DuplicateItem reason (a PartiQL
 	// INSERT of ExecuteTransaction, partiql.go).
 	dup bool
-}
-
-// keyUpdateCheck builds the op of an Update that sets a key attribute: a
-// ConditionCheck of its condition, if any.
-func keyUpdateCheck(a *action) (*engine.WriteOp, error) {
-	op := &engine.WriteOp{Kind: engine.WriteCheck, Table: a.t, Key: types.KeyOf(a.key, a.t.KeySchema),
-		ReturnOldOnFailure: a.onFail != nil && *a.onFail == api.ReturnValuesOnConditionCheckFailureAllOld}
-	if a.cond != nil {
-		cond, err := expr.ParseCondition(*a.cond, &expr.Env{Names: a.names, Values: a.values})
-		if err != nil {
-			return nil, exprError(err)
-		}
-		op.Cond = cond
-	}
-	return op, nil
 }
 
 func newAction(i int, it api.TransactWriteItem) (*action, error) {
@@ -113,8 +104,9 @@ func (a *action) parseExpressions() error {
 	if err := engine.CheckValuesSize(env); err != nil {
 		return err
 	}
+	var err error
 	if a.cond != nil {
-		if _, err := expr.ParseCondition(*a.cond, env); err != nil {
+		if a.condTree, err = expr.ParseCondition(*a.cond, env); err != nil {
 			return exprError(err)
 		}
 		if err := engine.CheckResolvedSize(env, *a.cond, engine.MsgConditionTooLarge); err != nil {
@@ -122,7 +114,7 @@ func (a *action) parseExpressions() error {
 		}
 	}
 	if a.update != nil {
-		if _, err := expr.ParseUpdate(*a.update, env); err != nil {
+		if a.updateTree, err = expr.ParseUpdate(*a.update, env); err != nil {
 			return exprError(err)
 		}
 		if err := engine.CheckResolvedSize(env, *a.update, engine.MsgUpdateTooLarge); err != nil {
@@ -187,8 +179,13 @@ func (a *action) payload() int {
 }
 
 // prepare runs the engine's phase 1 for the action against its table.
+// The placeholders of an action without an expression are ignored (ExtendDB
+// suite, tests/test_transact_expression_validation.py).
 func (x *Executor) prepare(a *action) (*engine.WriteOp, error) {
 	e := x.Engine
+	if a.cond == nil && a.update == nil {
+		a.names, a.values = nil, nil
+	}
 	switch a.kind {
 	case engine.WritePut:
 		return e.PreparePut(a.t, &api.PutItemInput{TableName: a.tableName, Item: a.item, ConditionExpression: a.cond,
@@ -255,8 +252,8 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 		if i < len(faults) {
 			f = faults[i]
 		}
-		if f.Values != nil && (a.cond != nil || a.update != nil) {
-			return nil, f.Values
+		if err := a.checkEarlyFaults(f); err != nil {
+			return nil, err
 		}
 		if err := a.parseExpressions(); err != nil {
 			return nil, err
@@ -276,14 +273,11 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 			return nil, nullMember(a.i, a.member, "tableName")
 		}
 	}
-	size := 0
-	for _, a := range acts {
-		size += a.payload()
-	}
-	if size > MaxPayload {
-		return nil, validationf(MsgPayloadTooLarge, size)
-	}
 	if err := x.prepareActions(ctx, acts); err != nil {
+		var large errPayload
+		if errors.As(err, &large) {
+			return nil, validationf(MsgPayloadTooLarge, int(large))
+		}
 		if in.ClientRequestToken != nil {
 			if terr := x.checkToken(ctx, *in.ClientRequestToken, hash); terr != nil {
 				return nil, terr
@@ -294,9 +288,54 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 	return acts, nil
 }
 
-// prepareActions runs the checks that come after the token: required
-// members, ReturnValuesOnConditionCheckFailure, tables, keys, the engine's
-// Prepare* and duplicate items.
+// errPayload is the size of a request past MaxPayload: it is reported
+// whatever the ClientRequestToken.
+type errPayload int
+
+func (errPayload) Error() string { return "txn: payload too large" }
+
+// checkEarlyFaults reports the invalid values that come before the
+// expressions of an action (ExtendDB suite,
+// tests/test_transact_write_phase_order.py,
+// test_attribute_name_limit_on_update.py): names that are too long, in the
+// values, in the names, in the Item; an Item nested too deep; then the other
+// values. The placeholders of an action without an expression are not read.
+func (a *action) checkEarlyFaults(f MemberFault) error {
+	hasExpr := a.cond != nil || a.update != nil
+	if hasExpr {
+		if f.Values != nil && strings.Contains(f.Values.Error(), types.MsgNameTooLarge) {
+			return f.Values
+		}
+		if err := (&expr.Env{Names: a.names}).ValidateNameValues(); err != nil {
+			return exprError(err)
+		}
+	}
+	if pe, ok := protocol.AsError(f.Data); ok && a.kind == engine.WritePut &&
+		(pe.Message == types.MsgNesting || pe.Message == types.MsgNameTooLarge) {
+		return f.Data
+	}
+	if hasExpr {
+		return f.Values
+	}
+	return nil
+}
+
+// onlyUnread reports that the invalid values of a request are all in the
+// ExpressionAttributeValues of actions without an expression.
+func onlyUnread(acts []*action, faults []MemberFault) bool {
+	for i, f := range faults {
+		if f.Data != nil || f.Values != nil && (acts[i].cond != nil || acts[i].update != nil) {
+			return false
+		}
+	}
+	return len(faults) == len(acts)
+}
+
+// prepareActions runs the checks that follow the expressions, each on every
+// action before the next (ExtendDB suite,
+// tests/test_transact_validation_order.py): required members,
+// ReturnValuesOnConditionCheckFailure, tables, the 4 MB total, the key pass
+// (checkKeys), then the engine's Prepare* and duplicate items.
 func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 	for _, a := range acts {
 		if err := a.nullMembers(); err != nil {
@@ -308,8 +347,8 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 			return badOnFailure(a.i, a.member, string(*v))
 		}
 	}
-	seen := make(map[string]bool, len(acts))
 	tables := map[string]*catalog.Table{}
+	size := 0
 	for _, a := range acts {
 		t, ok := tables[*a.tableName]
 		if !ok {
@@ -320,50 +359,23 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 			tables[*a.tableName] = t
 		}
 		a.t = t
-		var kerr error
-		if a.kind == engine.WritePut {
-			kerr = types.ValidateItemKey(a.item, t.KeySchema)
-		} else {
-			kerr = types.ValidateKey(a.key, t.KeySchema)
-		}
-		var te *types.Error
-		if errors.As(kerr, &te) && (te.Reason == types.ReasonKeyTypeMismatch || te.Reason == types.ReasonKeyTooLarge) {
-			// A key attribute of the wrong type or too large is a
-			// ValidationError reason: the other actions are still checked,
-			// and the item takes no part in the duplicate check (DynamoDB
-			// Local).
-			a.reason, a.badKey = te.Message, true
-			continue
-		}
-		op, err := x.prepare(a)
-		if err != nil {
-			if msg, ok := isKeyUpdateError(err); ok {
-				// An update of a key attribute is a ValidationError reason,
-				// after the item's own condition (DynamoDB Local).
-				if op, err = keyUpdateCheck(a); err != nil {
-					return err
-				}
-				a.reason = msg
-			} else if msg, ok := indexKeyReason(err); ok {
-				// A secondary index key of the wrong type (in a Put, or a
-				// literal of an Update) or too large in a Put is a
-				// ValidationError reason.
-				a.reason = msg
-				id, err := itemID(t, types.KeyOf(a.key, t.KeySchema))
-				if err != nil {
-					return err
-				}
-				if seen[id] {
-					return validation(MsgDuplicateItem)
-				}
-				seen[id] = true
-				continue
-			} else {
+		size += a.payload()
+	}
+	if size > MaxPayload {
+		return errPayload(size)
+	}
+	if faulty, err := x.checkKeys(acts); faulty || err != nil {
+		return err
+	}
+	seen := make(map[string]bool, len(acts))
+	for _, a := range acts {
+		if a.op == nil { // a Put is prepared by the key pass
+			var err error
+			if a.op, err = x.prepare(a); err != nil {
 				return err
 			}
 		}
-		a.op = op
-		id, err := itemID(t, op.Key)
+		id, err := itemID(a.t, a.op.Key)
 		if err != nil {
 			return err
 		}
@@ -373,6 +385,33 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 		seen[id] = true
 	}
 	return nil
+}
+
+// checkKeys is the key pass: the actions in order, up to the first fault,
+// which is an error or the fault of its action (faulty). The index keys of
+// a Put come with those of its action; an empty one waits for prepare: a
+// wrong type in any action wins over it.
+func (x *Executor) checkKeys(acts []*action) (faulty bool, _ error) {
+	for _, a := range acts {
+		reason, err := x.Engine.TransactKeyFault(a.t, a.kind, a.key, a.condTree, a.updateTree)
+		if err == nil && a.kind == engine.WritePut {
+			a.op, err = x.prepare(a)
+			if _, reason = indexKeyReason(err); !reason {
+				err = nil
+			}
+		}
+		if err == nil {
+			continue
+		}
+		pe, ok := protocol.AsError(err)
+		if !ok || !reason {
+			return false, err
+		}
+		a.fault = pe.Message
+		a.badKey = types.TransactKeyError(a.key, a.t.KeySchema, a.kind == engine.WritePut) != nil
+		return true, nil
+	}
+	return false, nil
 }
 
 // checkToken answers IdempotentParameterMismatchException when the token
@@ -445,7 +484,7 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	if err != nil {
 		return nil, err
 	}
-	if decodeErr != nil {
+	if decodeErr != nil && !onlyUnread(acts, faults) {
 		return nil, decodeErr
 	}
 	token := ""
@@ -681,8 +720,8 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 					// The request succeeded, so its keys fitted: a
 					// table recreated since with another key schema.
 					// DynamoDB Local then answers the key error.
-					if a.op == nil && a.badKey {
-						return nil, nil, validation(a.reason)
+					if a.badKey {
+						return nil, nil, validation(a.fault)
 					}
 				}
 				rp, err := x.replay(tr, acts)
@@ -743,9 +782,10 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 	return o, nil, nil
 }
 
-// execute checks every action, then applies them all, in tr. A failed
-// condition, a key of the wrong type or an item growing past 400 KB is a
-// cancellation reason; other client errors fail the whole request.
+// execute checks every action, then applies them all, in tr. The fault of
+// the key pass is the only reason of its answer. Then a failed condition and
+// an update that cannot apply to its item are the reasons of their actions;
+// an empty index key fails the whole request, whatever the other actions.
 // applied reports that an error came after the first engine.Apply: tr
 // then holds writes of the request.
 func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*action, origin engine.Origin, now time.Time) (_ []capacity.Consumed, applied bool, _ error) {
@@ -760,18 +800,20 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 		reasons[i] = r
 	}
 	for i, a := range acts {
-		if a.op == nil { // key of the wrong type
+		if a.fault != "" {
+			fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: a.fault})
+			return nil, false, canceled(reasons)
+		}
+	}
+	for i, a := range acts {
+		if a.op == nil { // a PartiQL member
 			fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: a.reason})
 			continue
 		}
 		ch, err := e.Check(ctx, tx, a.op)
 		if err != nil {
-			if pe, ok := protocol.AsError(err); ok && pe.Name() == "ValidationException" && pe.Message == types.MsgUpdateItemTooLarge {
+			if pe, ok := protocol.AsError(err); ok && pe.Name() == "ValidationException" && !strings.HasPrefix(pe.Message, msgEmptyKeyPrefix) {
 				fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: pe.Message})
-				continue
-			}
-			if msg, ok := indexKeyReason(err); ok {
-				fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: msg})
 				continue
 			}
 			return nil, false, err
@@ -790,7 +832,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 			fail(i, r)
 			continue
 		}
-		if a.reason != "" { // update of a key attribute
+		if a.reason != "" { // a PartiQL member that updates a key attribute
 			fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: a.reason})
 			continue
 		}

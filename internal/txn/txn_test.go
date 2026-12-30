@@ -570,9 +570,9 @@ func TestHundredActions(t *testing.T) {
 	}
 }
 
-// TransactGetItems: a key value of a non-key type, an empty string or an
-// oversized value is a plain ValidationException, as on DynamoDB Local;
-// other key errors keep the cancellation with a ValidationError reason.
+// TransactGetItems: an empty key value is a plain ValidationException, every
+// other key error a cancellation with a ValidationError reason (ExtendDB
+// suite, tests/test_transaction_key_size_validation.py).
 func TestGetKeyErrors(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t, "tgk")
@@ -581,9 +581,7 @@ func TestGetKeyErrors(t *testing.T) {
 			{Get: &api.Get{TableName: api.Ptr("tgk"), Key: key("a")}}, {Get: &api.Get{TableName: api.Ptr("tgk"), Key: k}}}}
 	}
 	for name, k := range map[string]types.Item{
-		"invalid type": {"pk": types.Bool(true)},
-		"empty":        {"pk": types.S("")},
-		"too large":    {"pk": types.S(strings.Repeat("x", 2049))},
+		"empty": {"pk": types.S("")},
 	} {
 		_, err := e.x.TransactGetItems(ctx, get(k))
 		if !protocol.IsError(err, "ValidationException") {
@@ -591,6 +589,8 @@ func TestGetKeyErrors(t *testing.T) {
 		}
 	}
 	for name, k := range map[string]types.Item{
+		"invalid type":  {"pk": types.Bool(true)},
+		"too large":     {"pk": types.S(strings.Repeat("x", 2049))},
 		"type mismatch": {"pk": types.N("1")},
 		"extra":         {"pk": types.S("b"), "x": types.S("y")},
 	} {

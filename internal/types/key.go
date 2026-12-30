@@ -77,6 +77,44 @@ func ValidateItemKey(item Item, ks KeySchema) error {
 	return nil
 }
 
+// TransactKeyError is the order of a transaction for the primary key in item
+// (whole: the Item of a Put, else a Key): the attributes that do not fit the
+// key schema, then the empty and the oversized values.
+func TransactKeyError(item Item, ks KeySchema, whole bool) error {
+	first := ValidateItemKey(item, ks)
+	if whole {
+		if ks.HasSortKey() {
+			sort := checkKeyAttr(item, ks.SortKey, ks.SortKind, MaxSortKeySize, MsgRangeKeyTooLarge)
+			if !IsKeySchemaFault(first) && IsKeySchemaFault(sort) {
+				return sort
+			}
+		}
+		return first
+	}
+	if err := ValidateKey(item, ks); IsKeySchemaFault(err) {
+		return err
+	}
+	if err := TransactKeyError(item, ks, true); err != nil {
+		return KeySchemaError(err)
+	}
+	return nil
+}
+
+// IsKeySchemaFault reports a key that does not fit the key schema: an
+// attribute too many, missing or of another type. An empty or an oversized
+// value is another fault.
+func IsKeySchemaFault(err error) bool {
+	var e *Error
+	if !errors.As(err, &e) {
+		return false
+	}
+	switch e.Reason {
+	case ReasonKeyCount, ReasonKeyMissing, ReasonKeyInvalidType, ReasonKeyTypeMismatch:
+		return true
+	}
+	return false
+}
+
 func checkKeyAttr(item Item, name string, kind Kind, maxSize int, tooLarge string) error {
 	v, ok := item[name]
 	if !ok {

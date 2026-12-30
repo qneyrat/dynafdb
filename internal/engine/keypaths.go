@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -70,6 +71,49 @@ func checkUpdatePaths(u *expr.Update, t *catalog.Table) error {
 		return err
 	}
 	return checkOperandPaths(u, t)
+}
+
+// TransactKeyFault checks what one action of a transaction does to keys, in
+// the key pass of TransactWriteItems (ExtendDB suite,
+// tests/test_transact_write_phase_order.py, test_key_attribute_paths.py,
+// test_index_key_validation_on_update.py). item is the Item of a Put or the
+// Key of the others; cond and u are its expressions, nil without. In order:
+// the key against the key schema, an update of a key attribute, the type an
+// update gives to an index key, the nested paths into keys (the update's
+// targets, the condition's, then those inside functions of the update), the
+// index keys of a Put; and last an empty key value. reason tells whether the
+// fault is a ValidationError cancellation reason or fails the whole request.
+func (e *Engine) TransactKeyFault(t *catalog.Table, kind WriteKind, item types.Item, cond expr.Condition, u *expr.Update) (reason bool, _ error) {
+	kerr := types.TransactKeyError(item, t.KeySchema, kind == WritePut)
+	if types.IsKeySchemaFault(kerr) {
+		return true, clientError(kerr)
+	}
+	if u != nil {
+		if err := expr.CheckUpdateKeys(u, t.KeySchema); err != nil {
+			return true, clientError(err)
+		}
+		if err := checkIndexKeyTypes(u, t); err != nil {
+			return true, err
+		}
+		if err := checkWritePaths(u, t); err != nil {
+			return true, err
+		}
+	}
+	if cond != nil {
+		if err := checkWritePaths(cond, t); err != nil {
+			return true, err
+		}
+	}
+	if u != nil {
+		if err := checkOperandPaths(u, t); err != nil {
+			return true, err
+		}
+	}
+	var te *types.Error
+	if errors.As(kerr, &te) {
+		return te.Reason == types.ReasonKeyTooLarge, clientError(kerr)
+	}
+	return false, nil
 }
 
 func keyPathError(k string) error {

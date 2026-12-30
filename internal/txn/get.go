@@ -2,6 +2,7 @@ package txn
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -26,8 +27,9 @@ type getAction struct {
 }
 
 // prepareGet validates a TransactGetItems request: the list, the members and
-// the projection of every Get, then each Get in turn against its table
-// (nested key paths, key, duplicates).
+// the projection of every Get, every table, then the Gets in order against
+// their key schema (a key that does not fit it, a nested path into the key,
+// an empty key), and last the duplicates.
 func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput) ([]getAction, error) {
 	switch {
 	case len(in.TransactItems) == 0:
@@ -39,7 +41,6 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 		return nil, err
 	}
 	acts := make([]getAction, len(in.TransactItems))
-	seen := make(map[string]bool, len(acts))
 	for i, it := range in.TransactItems {
 		g := it.Get
 		switch {
@@ -50,8 +51,12 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 		case g.Key == nil:
 			return nil, validation(MsgGetKeyNull)
 		}
+		names := g.ExpressionAttributeNames
+		if g.ProjectionExpression == nil {
+			names = nil // ignored, as in TransactWriteItems
+		}
 		var err error
-		if acts[i].proj, err = engine.ParseReadProjection(g.ProjectionExpression, nil, g.ExpressionAttributeNames); err != nil {
+		if acts[i].proj, err = engine.ParseReadProjection(g.ProjectionExpression, nil, names); err != nil {
 			return nil, err
 		}
 	}
@@ -61,28 +66,31 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 		if err != nil {
 			return nil, err
 		}
-		if err := acts[i].proj.CheckKeyPaths(t); err != nil {
-			return nil, err
-		}
-		if err := types.ValidateKey(g.Key, t.KeySchema); err != nil {
-			// DynamoDB Local answers TransactionCanceledException with the
-			// key message and no reasons; we keep its type with a
-			// well-formed list. A key value of a non-key type, an empty
-			// string or binary, or an oversized value is a plain
-			// ValidationException there (found by test/differential).
-			reasons := noneReasons(len(acts))
-			msg := err.Error()
-			if te, ok := err.(*types.Error); ok {
-				msg = te.ClientMessage()
-				if te.Reason == types.ReasonKeyInvalidType || te.Reason == types.ReasonKeyTooLarge || te.Reason == types.ReasonKeyEmpty {
-					return nil, validation(msg)
-				}
+		acts[i].t = t
+	}
+	for i, it := range in.TransactItems {
+		t := acts[i].t
+		// The first fault is the only reason, except an empty key, a plain
+		// ValidationException.
+		err := types.TransactKeyError(it.Get.Key, t.KeySchema, false)
+		var te *types.Error
+		if !types.IsKeySchemaFault(err) {
+			if perr := acts[i].proj.CheckKeyPaths(t); perr != nil {
+				err = perr
+			} else if errors.As(err, &te) && te.Reason == types.ReasonKeyEmpty {
+				return nil, validation(te.ClientMessage())
 			}
-			reasons[i] = protocol.CancellationReason{Code: CodeValidationError, Message: msg}
+		}
+		if err != nil {
+			reasons := noneReasons(len(acts))
+			reasons[i] = protocol.CancellationReason{Code: CodeValidationError, Message: clientMessage(err)}
 			return nil, canceled(reasons)
 		}
-		key := types.KeyOf(g.Key, t.KeySchema)
-		id, err := itemID(t, key)
+		acts[i].key = types.KeyOf(it.Get.Key, t.KeySchema)
+	}
+	seen := make(map[string]bool, len(acts))
+	for _, a := range acts {
+		id, err := itemID(a.t, a.key)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +98,6 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 			return nil, validation(MsgDuplicateItem)
 		}
 		seen[id] = true
-		acts[i].t, acts[i].key = t, key
 	}
 	return acts, nil
 }
@@ -148,10 +155,9 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 		size += responseOverhead
 		if s.Item != nil {
 			it := a.proj.Apply(s.Item)
-			if it == nil {
-				it = types.Item{}
+			if len(it) > 0 {
+				resp.Responses[i].Item = it // else left out, as an absent item
 			}
-			resp.Responses[i].Item = it
 			size += types.ItemSize(it)
 		}
 		j, ok := pos[a.t.Name]

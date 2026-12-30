@@ -115,6 +115,17 @@ func normalize(m map[string]any) map[string]any {
 			if m, _ := v.(map[string]any); len(m) > 0 {
 				out[k] = v
 			}
+		case "Responses":
+			// An item of which the projection keeps nothing: the service
+			// leaves Item out (tests/test_transaction_operations.py).
+			l, _ := v.([]any)
+			for _, r := range l {
+				r, _ := r.(map[string]any)
+				if it, _ := r["Item"].(map[string]any); it != nil && len(it) == 0 {
+					delete(r, "Item")
+				}
+			}
+			out[k] = v
 		default:
 			out[k] = v
 		}
@@ -142,9 +153,9 @@ var quirkAnswers = map[string]string{
 	"bad ReturnConsumedCapacity":              "200 {}",
 	"key update second":                       "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
 	"key update + missing table":              "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Requested resource not found\"}",
-	"key update + duplicate":                  "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
-	"key update + missing key":                "400 {\"__type\":\"ValidationException\",\"message\":\"One or more parameter values were invalid: Missing the key pk in the item\"}",
-	"check fails + key update":                "400 {\"__type\":\"ValidationException\",\"message\":\"Transaction request cannot include multiple operations on one item\"}",
+	"key update + duplicate":                  "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
+	"key update + missing key":                "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
+	"check fails + key update":                "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
 	"capacity kinds":                          "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":14,\"TableName\":\"txn_a\"},{\"CapacityUnits\":10,\"TableName\":\"txn_b\"}]}",
 	"LSI table":                               "200 {\"ConsumedCapacity\":[{\"CapacityUnits\":2,\"Table\":{\"CapacityUnits\":2},\"TableName\":\"txn_a\"},{\"CapacityUnits\":10,\"LocalSecondaryIndexes\":{\"lix\":{\"CapacityUnits\":2}},\"Table\":{\"CapacityUnits\":8},\"TableName\":\"txn_l\"}],\"ItemCollectionMetrics\":{\"txn_l\":[{\"ItemCollectionKey\":{\"pk\":{\"S\":\"a\"}},\"SizeEstimateRangeGB\":[0,1]},{\"ItemCollectionKey\":{\"pk\":{\"S\":\"b\"}},\"SizeEstimateRangeGB\":[0,1]}]}}",
 	"LSI key of the wrong type in an update":  "400 {\"CancellationReasons\":[{\"Code\":\"None\"},{\"Code\":\"ValidationError\",\"Message\":\"One or more parameter values were invalid: Type mismatch for Index Key l Expected: S Actual: N IndexName: lix\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError]\"}",
@@ -154,7 +165,7 @@ var quirkAnswers = map[string]string{
 	"get missing key attribute":               "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
 	"get extra key attribute":                 "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
 	"get key type mismatch":                   "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError]\"}",
-	"get bad key then missing table":          "400 {\"CancellationReasons\":[{\"Code\":\"ValidationError\",\"Message\":\"The provided key element does not match the schema\"},{\"Code\":\"None\"}],\"__type\":\"TransactionCanceledException\",\"message\":\"Transaction cancelled, please refer cancellation reasons for specific reasons [ValidationError, None]\"}",
+	"get bad key then missing table":          "400 {\"__type\":\"ResourceNotFoundException\",\"message\":\"Requested resource not found\"}",
 	"get bad ReturnConsumedCapacity":          "200 {\"Responses\":[{\"Item\":{\"a\":{\"N\":\"1\"},\"b\":{\"M\":{\"c\":{\"S\":\"x\"}}},\"d\":{\"L\":[{\"N\":\"1\"},{\"N\":\"2\"}]},\"pk\":{\"S\":\"g1\"}}}]}",
 }
 

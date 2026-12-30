@@ -16,7 +16,7 @@
 //     value. A clause used twice: once its own actions are checked. The paths of a
 //     projection: each one checked, then compared with those before it;
 //  5. UpdateExpression only: overlapping and conflicting target paths;
-//  6. more than 300 operators.
+//  6. more than 300 operators, all counted (DynamoDB Local always says 301).
 //
 // DynamoDB Local differs in 4: function names, reserved words and list indexes in a
 // first walk, then update actions and projection paths from the last to the first.
@@ -100,7 +100,7 @@ func parseCondition(et ExprType, src string, env *Env) (Condition, error) {
 		return nil, err
 	}
 	if n := countCondOps(cond, 0); n > maxOperators {
-		return nil, c.fail(msgTooManyOps, maxOperators+1)
+		return nil, c.fail(msgTooManyOps, n)
 	}
 	return cond, nil
 }
@@ -151,7 +151,7 @@ func ParseUpdate(src string, env *Env) (*Update, error) {
 		}
 	}
 	if ops > maxOperators {
-		return nil, c.fail(msgTooManyOps, maxOperators+1)
+		return nil, c.fail(msgTooManyOps, ops)
 	}
 	return u, nil
 }

@@ -1,6 +1,7 @@
 package txn
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -25,7 +26,9 @@ const (
 	MsgCheckFailed        = "The conditional request failed." // ConditionCheck, with a period
 	MsgTransactionOngoing = "Transaction is ongoing for the item"
 	msgIndexKeyTypePrefix = "One or more parameter values were invalid: Type mismatch for Index Key "
-	msgKeyUpdatePrefix    = "One or more parameter values were invalid: Cannot update attribute "
+	// msgEmptyKeyPrefix starts the errors of an empty key value, of a table
+	// or of an index.
+	msgEmptyKeyPrefix = "One or more parameter values are not valid. "
 )
 
 // Cancellation reason codes.
@@ -65,12 +68,16 @@ func canceled(reasons []protocol.CancellationReason) *protocol.Error {
 	return protocol.NewTransactionCanceledException(reasons)
 }
 
-func isKeyUpdateError(err error) (string, bool) {
-	pe, ok := protocol.AsError(err)
-	if !ok || pe.Name() != "ValidationException" || !strings.HasPrefix(pe.Message, msgKeyUpdatePrefix) {
-		return "", false
+// clientMessage is the message of an error of the key pass.
+func clientMessage(err error) string {
+	var te *types.Error
+	if errors.As(err, &te) {
+		return te.ClientMessage()
 	}
-	return pe.Message, true
+	if pe, ok := protocol.AsError(err); ok {
+		return pe.Message
+	}
+	return err.Error()
 }
 
 // indexKeyReason reports a secondary index key of the wrong type or too
