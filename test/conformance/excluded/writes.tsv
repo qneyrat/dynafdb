@@ -1,0 +1,5 @@
+# suite/file regexp, test name regexp ("classname::name"), reason, separated by tabs. See ../README.md.
+^extenddb/test_key_attribute_paths$	\[[a-z-]*(vector|search-key-type)[a-z-]*\]	needs a table with a vector index (vector search, out of scope)
+^extenddb/test_key_attribute_paths$	\[(served-operand-pk-not-an-index-key|served-put-condition-inline-filter)\]	needs a table with a vector index (vector search, out of scope)
+^alternator/test_condition_expression$	::test_condition_expression_with_forbidden_rmw	Scylla's write isolation policy (forbid_rmw), not a DynamoDB feature: scylla_only tests
+^alternator/test_update_expression$	::test_update_expression_when_rmw	Scylla's write isolation policy (forbid_rmw), not a DynamoDB feature: scylla_only tests

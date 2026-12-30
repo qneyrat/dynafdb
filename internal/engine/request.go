@@ -313,6 +313,7 @@ func (m *writeMembers) parse(r *writeRequest, invalid invalidValues) error {
 	if err != nil {
 		return err
 	}
+	env.ReportSize = m.isUpdate
 	if err := invalid.at("Item", "Key", "AttributeUpdates"); err != nil {
 		return err
 	}

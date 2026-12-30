@@ -26,7 +26,8 @@ type Env struct {
 	NameKeys  []string
 	ValueKeys []string
 	// ReportSize gives the size of a ConditionExpression or FilterExpression over the
-	// limit in its error: the service does so in Scan and TransactWriteItems only.
+	// limit in its error: the service does so in Scan, TransactWriteItems and UpdateItem
+	// (Alternator suite, test_limits.py), not in Query and PutItem.
 	ReportSize bool
 	// Used records the placeholders the parsed expressions referenced.
 	Used Usage
