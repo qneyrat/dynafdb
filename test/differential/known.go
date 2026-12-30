@@ -43,7 +43,26 @@ var (
 	reOnDemand   = regexp.MustCompile(`GlobalSecondaryIndexes\[\d+\]\.OnDemandThroughput$`)
 )
 
+// Members of a table description: see package catalog, doc.go.
+var (
+	reServiceDesc = regexp.MustCompile(`^(TableDescription|Table)\.(WarmThroughput|TableThroughputModeSummary|GlobalSecondaryIndexes\[\d+\]\.WarmThroughput)$`)
+	reGSICapacity = regexp.MustCompile(`^(TableDescription|Table)\.GlobalSecondaryIndexes\[\d+\]\.ProvisionedThroughput$`)
+	reDropped     = regexp.MustCompile(`^TableDescription\.(AttributeDefinitions|KeySchema|GlobalSecondaryIndexes|LocalSecondaryIndexes)$`)
+)
+
 var knownRules = []knownRule{
+	{"descriptions show the warm throughput and the throughput mode, as the real service does; DynamoDB Local has neither (package catalog, doc.go)", func(r Result, d Diff) bool {
+		return d.Oracle == nil && reServiceDesc.MatchString(d.Path)
+	}},
+	{"an on-demand GSI shows a ProvisionedThroughput of 0, as the real service does (package catalog, doc.go)", func(r Result, d Diff) bool {
+		return d.Oracle == nil && reGSICapacity.MatchString(d.Path) && canon(d.Ours) == `{"ReadCapacityUnits":0,"WriteCapacityUnits":0}`
+	}},
+	{"DeleteTable answers without the schema and the indexes, as the real service does (package catalog, doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "DeleteTable" && d.Ours == nil && reDropped.MatchString(d.Path)
+	}},
+	{"UpdateTable answers UPDATING, as the real service does; DynamoDB Local ACTIVE for a change it applies at once (package catalog, doc.go)", func(r Result, d Diff) bool {
+		return r.Op.Target == "UpdateTable" && d.Path == "TableDescription.TableStatus" && d.Oracle == "ACTIVE" && d.Ours == "UPDATING"
+	}},
 	{"index ItemCount and IndexSizeBytes are not maintained (always 0, catalog doc.go)", func(r Result, d Diff) bool {
 		return reIndexStats.MatchString(d.Path) && canon(d.Ours) == "0"
 	}},

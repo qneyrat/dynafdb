@@ -84,8 +84,8 @@ func validRegion(s string) bool {
 	return s != ""
 }
 
-// validAccount reports whether s is an account ID (12 digits).
-func validAccount(s string) bool {
+// ValidAccount reports whether s is an account ID (12 digits).
+func ValidAccount(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return false
@@ -112,7 +112,7 @@ func (a tableARN) requestFault() string {
 	if m := arnNameFault(a.name, len(a.name)); m != "" {
 		return m
 	}
-	if !validAccount(a.account) {
+	if !ValidAccount(a.account) {
 		return arnBadAccount
 	}
 	return ""

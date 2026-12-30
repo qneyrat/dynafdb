@@ -376,6 +376,8 @@ func TestConfMiscStreams(t *testing.T) {
 		{"ListStreams", `{"ExclusiveStartStreamArn":"` + strings.Replace(arn, "us-east-1", "us-west-2", 1) + `"}`, confAnswer{200, "", "", nil}},
 		{"ListStreams", `{"ExclusiveStartStreamArn":"` + strings.Replace(arn, ":dynamodb:", ":s3:", 1) + `"}`, confAnswer{200, "", "", nil}},
 		{"ListStreams", `{"ExclusiveStartStreamArn":"` + arn[:strings.Index(arn, "/stream/")] + `"}`, confAnswer{400, "ValidationException", "Invalid StreamArn", nil}},
+		{"DescribeStream", `{"StreamArn":"` + strings.Replace(arn, ":123456789012:", ":12345678901x:", 1) + `"}`, confAnswer{400, "AccessDeniedException", "Access is denied", nil}},
+		{"DescribeStream", `{"StreamArn":"` + strings.Replace(arn, ":123456789012:", ":999999999999:", 1) + `"}`, confAnswer{400, "ResourceNotFoundException", "", nil}},
 		{"DescribeStream", `{"StreamArn":"garbage"}`, confAnswer{400, "ResourceNotFoundException", "Requested resource not found: Stream: garbage not found", nil}},
 		{"DescribeStream", `{"StreamArn":"` + arn + `x"}`, confAnswer{400, "ResourceNotFoundException", "", nil}},
 	} {
