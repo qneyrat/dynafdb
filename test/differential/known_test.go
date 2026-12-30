@@ -45,6 +45,7 @@ func TestKnownWordings(t *testing.T) {
 		{"UpdateTable", "message", "Table already has an enabled stream", "Table already has an enabled stream: TableName: t", "Table is already being deleted: t"},
 		{"UpdateTimeToLive", "message", "TimeToLive is active on a different AttributeName", "TimeToLive is active on a different AttributeName: current AttributeName is x", "TimeToLive is already enabled"},
 		{"TransactWriteItems", "message", badPath, duplicate, "Transaction request cannot include more"},
+		{"TransactWriteItems", "message", emptyKey, duplicate, "The provided key element does not match the schema"},
 		{"BatchWriteItem", "message", emptyKey, indexType, "The provided key element does not match the schema"},
 		{"PutItem", "message", emptyKey, badType, "The provided key element does not match the schema"},
 		{"PutItem", "message", msgIndexKeyType, badType, "The provided key element does not match the schema"},

@@ -278,6 +278,11 @@ var knownRules = []knownRule{
 		}
 		return false
 	}},
+	{"TransactWriteItems with two actions on one item and an empty index key: we find the first before any item is read (package txn doc.go), DynamoDB Local the second; which one the real service gives is not measured", func(r Result, d Diff) bool {
+		msg, _ := d.Oracle.(string)
+		return r.Op.Target == "TransactWriteItems" && d.Path == "message" && errType(r.Oracle) == "ValidationException" &&
+			strings.HasPrefix(msg, msgEmptyIndexKey) && d.Ours == txn.MsgDuplicateItem
+	}},
 	{"TransactWriteItems with two actions on one item: DynamoDB Local evaluates first a failing ConditionCheck, and cancels, or an Update that cannot apply and fails with its message; we reject the request as documented (ValidationException)", func(r Result, d Diff) bool {
 		m, _ := r.Ours.(map[string]any)
 		if r.Op.Target != "TransactWriteItems" || m["message"] != txn.MsgDuplicateItem {
