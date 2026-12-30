@@ -1,5 +1,5 @@
 # suite/file regexp, test name regexp ("classname::name"), reason, separated by tabs. See ../README.md.
-^extenddb/test_index_name_length$	::test_the_length_is_refused_before_authorization\[	needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)
-^extenddb/test_query_leading_keys_values$	TestLeadingKeysWithAnInvalidKeyValue::	needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)
-^extenddb/test_sigv4_scope_date$	TestScopeDateBeforeTheKeyLookup::	needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)
-^extenddb/test_stream_table_reuse$	::test_two_accounts_stream_tables_with_one_name$	needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)
+^extenddb/test_index_name_length$	::test_the_length_is_refused_before_authorization\[	not verifiable here: needs ExtendDB's admin user; the order it pins is ExtendDB's, the service was measured with an allowed caller only. dynafdb authorizes first
+^extenddb/test_query_leading_keys_values$	TestLeadingKeysWithAnInvalidKeyValue::	not verifiable here: needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)
+^extenddb/test_sigv4_scope_date$	TestScopeDateBeforeTheKeyLookup::	not verifiable here: needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)
+^extenddb/test_stream_table_reuse$	::test_two_accounts_stream_tables_with_one_name$	not verifiable here: needs ExtendDB's admin user (EXTENDDB_ADMIN_USER)

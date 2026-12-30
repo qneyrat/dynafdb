@@ -77,6 +77,10 @@ les tests qui y échouent sont dans `tmp/conformance/service-failures.tsv`.
 - On n'exclut que ce qui est hors sujet : l'utilisateur administrateur
   d'ExtendDB, l'IAM, la recherche vectorielle... Un test difficile à passer
   reste un échec. Une règle qui ne correspond à aucun test est signalée.
+- « not verifiable here » en tête d'une raison : le comportement est bien celui
+  de DynamoDB, mais le test ne peut pas tourner ici (utilisateur administrateur
+  d'ExtendDB, configuration de Scylla, format de jeton interne). Rien n'est
+  prouvé pour ces tests-là, ni dans un sens ni dans l'autre.
 
 Les deux suites visent le vrai DynamoDB : ExtendDB a mesuré ses attentes sur
 le service (us-east-1), Alternator les a écrites contre lui. Un test qui
