@@ -104,7 +104,8 @@ func (e *Env) Validate() error {
 // key over MaxPlaceholderKey bytes, the names (ValidateNameValues), then keys
 // of the form #[A-Za-z0-9_]+: the service reports the names before the form
 // of the keys. Its older checks (protocol.OlderChecks) report every fault of
-// the keys first: ValidateNameKeys, then ValidateNameValues.
+// the keys first: ValidateNameKeys, then
+// ValidateNameValuesOlder.
 func (e *Env) ValidateNames() error {
 	if err := e.checkNameMap(); err != nil {
 		return err
@@ -132,8 +133,16 @@ func (e *Env) checkNameMap() error {
 
 // ValidateNameValues refuses a name that is empty or longer than
 // types.MaxAttributeName.
-func (e *Env) ValidateNameValues() error {
-	for _, k := range javaOrder(e.nameKeys()) {
+func (e *Env) ValidateNameValues() error { return e.checkNameValues(javaOrder(e.nameKeys())) }
+
+// ValidateNameValuesOlder is ValidateNameValues in the order of the older
+// checks (types.SizedHashOrder), which decides which empty name is reported.
+func (e *Env) ValidateNameValuesOlder() error {
+	return e.checkNameValues(types.SizedHashOrder(e.nameKeys()))
+}
+
+func (e *Env) checkNameValues(keys []string) error {
+	for _, k := range keys {
 		if e.Names[k] == "" {
 			return errorf("ExpressionAttributeNames contains invalid value: Empty attribute name for key %s", k)
 		}

@@ -49,8 +49,7 @@ func TestSeamWithLocal(t *testing.T) {
 		"listtables_limit_neg_frac": true, // -0.5 truncates to 0: "Limit must be greater than or equal to 1"
 	}
 	coercion := map[string]bool{
-		"put_s_number": true, "put_tablename_bool": true, "query_consistent_num": true,
-		"query_consistent_str": true, "query_ean_num": true, "scan_segment_str": true,
+		"put_s_number": true, "put_tablename_bool": true, "query_consistent_num": true, "query_ean_num": true, "scan_segment_str": true,
 	}
 	emptyBody := map[string]bool{"body_empty": true, "body_ws": true, "body_null": true} // decoded as {}; Local: 500
 	for _, c := range golden.Cases {

@@ -38,15 +38,16 @@
 // in document order, and stops at the first error. Within one value the
 // checks run in this order, whatever the member order in the JSON:
 //
-//  1. N parses (number package messages: MsgNotANumber, MsgPrecision, ...);
-//  2. SS: not empty (MsgEmptySS), no duplicates, then no null member
+//  1. SS: not empty (MsgEmptySS), no duplicates, then no null member
 //     (MsgNullSSMember); the duplicate message echoes the list as Java prints
 //     it: "One or more parameter values were invalid: Input collection [a,
-//     b, a] contains duplicates" (null members shown as null);
+//     b, a] contains duplicates." (null members shown as null);
+//  2. N parses (number package messages: MsgNotANumber, MsgPrecision, ...);
 //  3. NS: not empty (MsgEmptyNS), then element by element: parses (a null
 //     element is MsgNotANumber), not numerically equal to an earlier one
 //     ("1" and "1.0" are duplicates: MsgDuplicatesNS);
-//  4. BS: not empty (MsgEmptyBS), no duplicate bytes (MsgDuplicatesBS);
+//  4. BS: not empty (MsgEmptyBS), no duplicate bytes (the message lists
+//     them in base64);
 //  5. M: entries in order: value not null (MsgNullValue + ": <name> is
 //     null", even for the name ""), value valid (recursively), then name
 //     not empty (MsgEmptyName) and at most MaxAttributeName bytes
@@ -73,9 +74,11 @@
 // Error.ClientMessage picks the right form; a plain map[string]AV decoded by
 // encoding/json loses the key. Serialization errors are never wrapped and
 // carry no Key. An invalid number is not wrapped either (service). Error.Untyped
-// marks a value that has no readable type (null, none, several, unknown): the
+// marks a value that has no readable type (null, none, several, unknown, or a
+// null beside one): the
 // service answers such a body with older checks (protocol.OlderChecks), which
-// wrap every fault, and reports an untyped entry before the others.
+// wrap every fault, and reports an untyped entry before the others,
+// each group in the order of SizedHashOrder.
 //
 // AV.UnmarshalJSON and Values reject a JSON null value with MsgNullValue and
 // allow one more nesting level than items (32): DynamoDB Local accepts such

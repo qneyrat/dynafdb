@@ -62,6 +62,7 @@ type Error struct {
 type memberFault struct {
 	member string
 	err    *Error
+	raw    []byte // the member's JSON
 }
 
 func (f memberFault) untyped() bool {
@@ -69,12 +70,35 @@ func (f memberFault) untyped() bool {
 	return errors.As(f.err, &te) && te.Untyped
 }
 
-// nameEntry words the fault of an ExpressionAttributeValues entry as the
-// older checks do: always with the entry's name.
+// nameEntry picks and words the fault of an ExpressionAttributeValues entry
+// as the older checks do: the first in their order, always with the entry's
+// name.
 func (f memberFault) nameEntry() {
 	var te *types.Error
 	if errors.As(f.err, &te) && te.Key != "" && te.Code == types.CodeValidation {
-		f.err.Message = te.InExpressionValues(te.Key)
+		if first := types.ValuesFault(f.raw); first != nil {
+			te = first
+		}
+		f.err.Message, f.err.cause = te.InExpressionValues(te.Key), te
+	}
+}
+
+// legacyMembers hold conditions of the legacy form.
+var legacyMembers = map[string]bool{"Expected": true, "KeyConditions": true, "QueryFilter": true, "ScanFilter": true}
+
+// numberUnder makes the fault of a legacy condition's value nested too deep
+// that of a malformed number it holds: the service checks the numbers of
+// such a value, then its depth (ExtendDB suite,
+// tests/test_legacy_filter_nesting.py). In an item, in
+// ExpressionAttributeValues or in a PartiQL parameter it does not look below
+// the limit.
+func (f memberFault) numberUnder() {
+	var te *types.Error
+	if !legacyMembers[f.member] || !errors.As(f.err, &te) || te.Reason != types.ReasonNesting {
+		return
+	}
+	if n := types.NumberFault(f.raw); n != nil {
+		f.err.Message, f.err.cause = n.Message, n
 	}
 }
 

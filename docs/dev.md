@@ -128,8 +128,8 @@ Les tests FDB tournent dans le conteneur (`scripts/dgo test -race ./internal/eng
 
 - Un GSI a jusqu'à 4 attributs HASH puis 4 RANGE. `catalog.Index.Multi` (nil pour les autres index) ; `HashAttrs`, `RangeAttrs`, `KeyNames` couvrent les deux formes, `KeySchema` garde le premier HASH et le premier RANGE. Validation du KeySchema dans l'ordre de DynamoDB Local (`catalog/testdata/gen_mgsi_oracle.py`).
 - Entrée `keys.GSIMultiKey` : `('g', gsi, h32(h1..hn), h1..hn, r1..rm, pk, [sk])`, composants ordonnés concaténés. Avec un HASH et au plus un RANGE, ce sont les octets de `keys.GSIKey` : les données existantes restent lisibles.
-- Query : `expr.CheckMultiKeyCondition` (égalité sur tous les HASH, préfixe de RANGE, opérateur seulement sur le dernier ; messages et ordre de Local, aussi pour `KeyConditions`). Écritures : contrôle par attribut puis tailles cumulées (2048 HASH, 1024 RANGE), aussi sur UpdateItem (Local ne le fait pas). Goldens : `engine/testdata/gen_mgsi_oracle.py` (428 requêtes, dont l'ordre des contrôles des clés à un attribut), rejoués par `TestMultiKeyOracle`.
-- Écart voulu : Query additionne les valeurs RANGE (vrai service, mesuré par ExtendDB) ; Local ne contrôle que la dernière.
+- Query : `expr.CheckMultiKeyLeaves` (égalité sur tous les HASH, préfixe de RANGE, opérateur seulement sur le dernier ; messages et ordre du vrai service, aussi pour `KeyConditions`). Écritures : contrôle par attribut puis tailles cumulées (2048 HASH, 1024 RANGE), aussi sur UpdateItem (Local ne le fait pas). Goldens : `engine/testdata/gen_mgsi_oracle.py` (428 requêtes, dont l'ordre des contrôles des clés à un attribut), rejoués par `TestMultiKeyOracle`.
+- Écart voulu : Query additionne les valeurs HASH (2048 octets) et les valeurs RANGE (1024) (vrai service, mesuré par ExtendDB) ; Local ne contrôle que la dernière RANGE.
 
 ### PartiQL (P5)
 

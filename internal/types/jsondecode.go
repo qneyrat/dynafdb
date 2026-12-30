@@ -177,7 +177,18 @@ func (v Values) MarshalJSON() ([]byte, error) {
 // *Error with Key set to the faulty entry (an entry whose value is null fails
 // with MsgNullValue without a name); serialization errors, found while
 // reading, have no Key.
-func ParseValues(data []byte) (Values, error) {
+func ParseValues(data []byte) (Values, error) { return parseValues(data, false) }
+
+// ValuesFault returns the validation error ParseValues finds in data when the
+// service visits the entries as its older checks do (SizedHashOrder), nil
+// when there is none. ParseValues does so by itself when an entry is Untyped.
+func ValuesFault(data []byte) *Error {
+	_, err := parseValues(data, true)
+	e, _ := err.(*Error)
+	return e
+}
+
+func parseValues(data []byte, older bool) (Values, error) {
 	p := parser{data: data}
 	p.ws()
 	if p.isNull() {
@@ -189,6 +200,9 @@ func ParseValues(data []byte) (Values, error) {
 	}
 	if err := p.end(); err != nil {
 		return nil, err
+	}
+	if older || slices.ContainsFunc(ents, func(e wentry) bool { return e.node == nil || untyped(e.node) }) {
+		ents = hashOrder(ents)
 	}
 	// An entry that is not of one type is reported before the faults of the
 	// others (the service, measured by the ExtendDB suite,
@@ -221,6 +235,61 @@ func ParseValues(data []byte) (Values, error) {
 	return vals, nil
 }
 
+// NumberFault returns the error of the first N or NS element of a well-formed
+// attribute value that is not a number, at any depth: ParseAV does not look
+// under the nesting limit. nil when there is none.
+func NumberFault(data []byte) *Error {
+	p := parser{data: data}
+	e, _ := p.numberFault(0).(*Error)
+	return e
+}
+
+func (p *parser) numberFault(depth int) error {
+	p.ws()
+	if depth > maxSkipDepth || p.peek() != '{' {
+		return p.skip(depth)
+	}
+	return p.object(func(member string) error {
+		check := func() error {
+			if p.ws(); p.peek() != '"' {
+				return p.skip(depth)
+			}
+			s, err := p.str()
+			if err == nil {
+				if _, err = number.Parse(s); err != nil {
+					err = numberErr(err)
+				}
+			}
+			return err
+		}
+		switch c := p.peek(); {
+		case member == "N":
+			return check()
+		case member == "NS" && c == '[':
+			return p.array(check)
+		case member == "L" && c == '[':
+			return p.array(func() error { return p.numberFault(depth + 1) })
+		case member == "M" && c == '{':
+			return p.object(func(string) error { return p.numberFault(depth + 1) })
+		}
+		return p.skip(depth)
+	})
+}
+
+// hashOrder sorts entries in SizedHashOrder of their names.
+func hashOrder(ents []wentry) []wentry {
+	names := make([]string, len(ents))
+	byName := make(map[string]wentry, len(ents))
+	for i, e := range ents {
+		names[i], byName[e.name] = e.name, e
+	}
+	out := make([]wentry, len(ents))
+	for i, n := range SizedHashOrder(names) {
+		out[i] = byName[n]
+	}
+	return out
+}
+
 // wstr is a set element that may be JSON null.
 type wstr struct {
 	s    string
@@ -237,7 +306,7 @@ type wentry struct {
 // wnode is one attribute value as read from JSON, before validation.
 type wnode struct {
 	present uint16 // bit k set when member Kind(k) was given a non-null value
-	unknown bool   // a member that names no Kind
+	unknown bool   // a member that names no Kind, or a null one
 	deepL   bool   // L beyond the nesting limit: contents skipped
 	deepM   bool   // M beyond the nesting limit: contents skipped
 	s, n    string
@@ -448,6 +517,7 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 		}
 		if p.isNull() {
 			n.present &^= 1 << k
+			n.unknown = true
 			return nil
 		}
 		n.present |= 1 << k
@@ -797,24 +867,25 @@ func (p *parser) number() error {
 	return nil
 }
 
-// build validates n and converts it, in DynamoDB's order: N, SS, NS, BS, M,
-// L, NULL, then the count of data types. depth is the number of L/M that
-// enclose n.
+// build validates n and converts it, in the service's order: SS, N, NS, BS,
+// M, L, NULL, then the count of data types (measured by the ExtendDB suite,
+// tests/test_query_value_shapes.py; DynamoDB Local has N before SS). depth is
+// the number of L/M that enclose n.
 func build(n *wnode, depth, max int) (AV, error) {
 	var av AV
-	if n.has(KindN) {
-		d, err := number.Parse(n.n)
-		if err != nil {
-			return AV{}, numberErr(err)
-		}
-		av.N = d.Canonical()
-	}
 	if n.has(KindSS) {
 		ss, err := buildSS(n.ss)
 		if err != nil {
 			return AV{}, err
 		}
 		av.SS = ss
+	}
+	if n.has(KindN) {
+		d, err := number.Parse(n.n)
+		if err != nil {
+			return AV{}, numberErr(err)
+		}
+		av.N = d.Canonical()
 	}
 	if n.has(KindNS) {
 		ns, err := buildNS(n.ns)
@@ -828,7 +899,7 @@ func build(n *wnode, depth, max int) (AV, error) {
 			return AV{}, validationErr(ReasonEmptySet, MsgEmptyBS)
 		}
 		if hasDuplicateBytes(n.bs) {
-			return AV{}, validationErr(ReasonDuplicates, MsgDuplicatesBS)
+			return AV{}, duplicatesBSErr(n.bs)
 		}
 		av.BS = n.bs
 	}

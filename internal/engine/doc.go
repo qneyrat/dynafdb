@@ -155,14 +155,15 @@
 // key condition: a table without sort key, or a last sort key equal to the
 // far inclusive bound in the scan direction (=; <= and the BETWEEN upper
 // bound forward; >= and the BETWEEN lower bound in reverse). A start key
-// at that bound is refused (range key predicate). Rule measured on Amazon
-// DynamoDB by the ExtendDB suite (tests/python/test_query_start_key_range.py),
-// and DynamoDB Local follows it except for =. An index page also stops after 8 MB of base items read
+// at that bound is refused on the table (checkStartPosition). Rule measured on
+// Amazon DynamoDB by the ExtendDB suite
+// (tests/python/test_query_start_key_range.py), and DynamoDB Local follows it
+// except for =. An index page also stops after 8 MB of base items read
 // (indexFetchBytes: KEYS_ONLY entries may point to far more data than one
 // transaction should read), with a LastEvaluatedKey. ExclusiveStartKey is checked against the key schema (and, for
 // Query, the key condition; for a parallel Scan, the segment) and narrows
 // the range. Read capacity is ReadUnits of the summed sizes, rounded once
-// (0 when nothing was read): the table, or the index for an index read
+// (nothing read: 0 for a Scan, one minimum read for a Query): the table, or the index for an index read
 // (projected entry sizes), plus per-item fetches charged to the table when
 // an LSI read returns attributes it does not project. KeyOp is converted
 // to keys.SortOp by an explicit switch (sortOp). Parallel Scan segments
@@ -182,10 +183,11 @@
 // attributes, DynamoDB Local creates one with the key alone.
 //
 // A GSI with a multi-attribute key (catalog.Index.Multi, multikey.go):
-// the key condition is checked by expr.CheckMultiKeyCondition (legacy
-// KeyConditions by the same rules), then values: an empty value (HASH then
-// RANGE attributes), then the RANGE values added up over 1024 bytes
-// (MsgRangeKeysTooLarge, a BETWEEN counting its larger bound). The range
+// the key condition is checked by expr.CheckMultiKeyLeaves (legacy
+// KeyConditions by the same rules), then values (checkKeyValues): an empty
+// value (HASH then RANGE attributes), then the HASH values added up over 2048
+// bytes, then the RANGE values over 1024 bytes (a BETWEEN counting its larger
+// bound). The range
 // read is keys.GSIMultiPrefix of the HASH values and leading RANGE
 // equalities, narrowed by the last RANGE condition. LastEvaluatedKey and
 // ExclusiveStartKey hold the table key and every index key attribute; a
@@ -197,9 +199,8 @@
 // keys come in table key order (Local: opaque).
 //
 // Single-attribute key conditions, KeyConditionExpression and KeyConditions
-// alike, check in DynamoDB Local's order: count, two conditions without
-// sort key ("Query key condition not supported"), the partition key's
-// presence, value type and operator, then the sort key's presence.
+// alike, are checked by expr.CheckKeyLeaves in the service's order; bindQuery
+// has the order of everything that comes after.
 //
 // Index reads are served here only (lookupIndex, checkFilterProjected,
 // checkProjected, checkSelect, ScanIndex); package index maintains the
@@ -283,9 +284,9 @@
 //     (expr.Update.StatementSize, legacyStatementSize): MsgUpdateItemTooLarge
 //     after the expressions, with the table (bindUpdate). An Expected map larger
 //     than an item is MsgItemTooLarge (expectedSize).
-//   - Query key conditions: an empty S or B key value, then a sort key
-//     value over 1024 bytes (a BETWEEN counts its larger bound), after the
-//     key schema checks (checkKeyConditionValues).
+//   - Query key conditions: an empty S or B key value, then a partition key
+//     value over 2048 bytes or a sort key value over 1024 (a BETWEEN counts its
+//     larger bound), after the key schema checks (checkKeyValues).
 //   - Query and Scan: ExpressionAttributeValues over 2 MiB as an item, then
 //     a FilterExpression over 1 MiB with its placeholders resolved
 //     (expr.Env.ValuesSize, ResolvedSize).
@@ -341,8 +342,11 @@
 //     NOT_CONTAINS on the sort key and to an invalid ConditionalOperator
 //     with two or more QueryFilter conditions; we answer
 //     ValidationExceptions.
-//   - An ExclusiveStartKey of the wrong type is "Type mismatch for attribute
-//     to update", DynamoDB Local's wording (kept).
+//   - An ExclusiveStartKey is refused for its place against the key condition
+//     with the service's messages and rules (checkStartPosition), and one that
+//     does not fit the key schema with a single message (startKey).
+//   - A Query that reads nothing consumes one minimum read (0.5, or 1 when
+//     consistent); DynamoDB Local charges 0.
 //   - The order of the checks before and after the table lookup, their
 //     prefix, the message of a missing table and that of an invalid number
 //     are the service's (request.go). The recordings of DynamoDB Local keep

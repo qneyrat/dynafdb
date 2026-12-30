@@ -9,7 +9,7 @@ import "github.com/qneyrat/dynafdb/internal/types"
 // KeyConditionExpression"), as on Amazon DynamoDB.
 const (
 	msgKeyScalar       = "Key attributes must be scalars; list random access '[]' and map lookup '.' are not allowed: Key: %s"
-	msgKeyBadOperator  = "Invalid KeyConditionExpression: Invalid operator used in KeyConditionExpression"
+	msgKeyBadOperator  = "Invalid KeyConditionExpression: Invalid operator used in KeyConditionExpression: %s"
 	msgKeyNestedOp     = "Invalid KeyConditionExpression: KeyConditionExpressions cannot contain nested operations"
 	msgKeyNestedAttr   = "Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes"
 	msgKeyDuplicate    = "Invalid KeyConditionExpression: KeyConditionExpressions must only contain one condition per key"
@@ -190,20 +190,31 @@ func (l *KeyLeaf) hasKind(k types.Kind) bool {
 // attribute. An operator a key condition does not take (<>, IN, contains...,
 // NOT, OR) is only refused when every condition passed. NOT and OR are not
 // looked into.
+//
+// The refused operator is named, as on DynamoDB Local and as the Alternator
+// suite requires for OR, NOT and attribute_exists. The ExtendDB suite expects
+// the same message without it (test_request_stage_checks.py): both cannot
+// pass, and the first is part of the reference tests.
 func KeyLeaves(cond Condition) ([]KeyLeaf, error) {
 	var w keyWalk
 	if err := w.walk(cond); err != nil {
 		return nil, err
 	}
-	if w.badOperator {
-		return nil, errorf(msgKeyBadOperator)
+	if w.badOperator != "" {
+		return nil, errorf(msgKeyBadOperator, w.badOperator)
 	}
 	return w.leaves, nil
 }
 
 type keyWalk struct {
 	leaves      []KeyLeaf
-	badOperator bool
+	badOperator string // the first operator a key condition does not take
+}
+
+func (w *keyWalk) refuse(operator string) {
+	if w.badOperator == "" {
+		w.badOperator = operator
+	}
 }
 
 func (w *keyWalk) walk(c Condition) error {
@@ -213,9 +224,14 @@ func (w *keyWalk) walk(c Condition) error {
 			return err
 		}
 		return w.walk(c.Right)
-	case *OrCondition, *NotCondition:
-		w.badOperator = true
+	case *OrCondition:
+		w.refuse("OR")
 		return nil
+	case *NotCondition:
+		w.refuse("NOT")
+		return nil
+	case *InCondition:
+		w.refuse("IN")
 	}
 	ops := condOperands(c)
 	if f, ok := c.(*FuncCondition); ok && f.Func == FuncBeginsWith {
@@ -245,6 +261,9 @@ func (w *keyWalk) walk(c Condition) error {
 	}
 	switch c := c.(type) {
 	case *CompareCondition:
+		if c.Op == CmpNE {
+			w.refuse("<>")
+		}
 		leaf.Op = keyOp[c.Op]
 		if !isPath(c.Left) {
 			leaf.Op = flipOp[c.Op]
@@ -257,13 +276,15 @@ func (w *keyWalk) walk(c Condition) error {
 	case *FuncCondition:
 		if c.Func == FuncBeginsWith {
 			leaf.Op = KeyBeginsWith
+		} else {
+			w.refuse(c.Func.String())
 		}
 	}
-	if leaf.Op == 0 {
-		w.badOperator = true // <>, IN, a function other than begins_with
-	} else if paths > 1 {
+	switch {
+	case leaf.Op == 0: // refused
+	case paths > 1:
 		return errorf(msgKeyMultiNames)
-	} else if paths == 0 {
+	case paths == 0:
 		return errorf(msgKeyNoKey)
 	}
 	for _, l := range w.leaves {

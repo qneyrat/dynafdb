@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/qneyrat/dynafdb/internal/types"
 )
 
 type avStub struct{ raw string }
@@ -94,6 +97,54 @@ func TestUnmarshalNullAndEmpty(t *testing.T) {
 	}
 }
 
+// The strings Amazon DynamoDB reads as a boolean (stringBools).
+func TestUnmarshalStringBool(t *testing.T) {
+	for in, want := range map[string]bool{"true": true, "TRUE": true, "T": true, "1": true, "false": false, "no": false, "0": false} {
+		var s sample
+		if err := Unmarshal([]byte(`{"ConsistentRead":"`+in+`"}`), &s); err != nil || s.ConsistentRead == nil || *s.ConsistentRead != want {
+			t.Errorf("%q: %v, %v; want %v", in, s.ConsistentRead, err, want)
+		}
+	}
+}
+
+// A malformed number under too many levels: named in a legacy condition, not
+// reached anywhere else. Then the entry of ExpressionAttributeValues named
+// beside a null name: SizedHashOrder, not the body's order.
+func TestUnmarshalFaultOrder(t *testing.T) {
+	deep := strings.Repeat(`{"L":[`, 33) + `{"N":"bob"}` + strings.Repeat(`]}`, 33)
+	type cond struct {
+		List []types.AV `json:"AttributeValueList"`
+	}
+	type in struct {
+		ScanFilter map[string]cond   `json:"ScanFilter"`
+		Item       types.Item        `json:"Item"`
+		Names      map[string]string `json:"ExpressionAttributeNames"`
+		Values     types.Values      `json:"ExpressionAttributeValues"`
+	}
+	const nan = "The parameter cannot be converted to a numeric value: bob"
+	const invalid = "ExpressionAttributeValues contains invalid value: "
+	for body, want := range map[string]string{
+		`{"ScanFilter":{"a":{"AttributeValueList":[` + deep + `]}}}`:                                                                 nan,
+		`{"Item":{"a":` + deep + `}}`:                                                                                                types.MsgNesting,
+		`{"ExpressionAttributeValues":{":p":{"S":"a"},":a":{"N":"x"},":b":{"NS":["1","1"]}}}`:                                        nan[:len(nan)-3] + "x",
+		`{"ExpressionAttributeNames":{"#a":null},"ExpressionAttributeValues":{":p":{"S":"a"},":a":{"N":"x"},":b":{"NS":["1","1"]}}}`: invalid + types.MsgDuplicatesNS + " for key :b",
+		`{"ExpressionAttributeValues":{":a":{},":b":{"X":"1"}}}`:                                                                     invalid + types.MsgEmptyValue + " for key :b",
+		`{"ExpressionAttributeValues":{":z":{"N":"bob","S":null}}}`:                                                                  invalid + nan + " for key :z",
+	} {
+		member := "ExpressionAttributeValues"
+		for _, m := range []string{"ScanFilter", "Item"} {
+			if strings.HasPrefix(body, `{"`+m) {
+				member = m
+			}
+		}
+		var x in
+		e, ok := AsError(InvalidMember(Unmarshal([]byte(body), &x), member))
+		if !ok || e.Message != want {
+			t.Errorf("%.120s: got %v, want %q", body, e, want)
+		}
+	}
+}
+
 func TestUnmarshalErrors(t *testing.T) {
 	cases := []struct {
 		body, msg string
@@ -106,7 +157,8 @@ func TestUnmarshalErrors(t *testing.T) {
 		{`{"Big":"5"}`, "STRING_VALUE cannot be converted to Long"},
 		{`{"Segment":"5"}`, "STRING_VALUE cannot be converted to Integer"},
 		{`{"Segment":99999999999}`, "NUMBER_VALUE cannot be converted to Integer"},
-		{`{"ConsistentRead":"true"}`, "STRING_VALUE cannot be converted to Boolean"},
+		{`{"ConsistentRead":"on"}`, "Unexpected token received from parser"},
+		{`{"ConsistentRead":""}`, "Unexpected token received from parser"},
 		{`{"ConsistentRead":1}`, "NUMBER_VALUE cannot be converted to Boolean"},
 		{`{"Names":"a"}`, "STRING_VALUE cannot be converted to List"},
 		{`{"ExpressionAttributeNames":[]}`, "Start of list found where not expected"},

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -173,6 +174,11 @@ func sameText(local, got, input string) bool {
 		return ok && strings.Contains(input, `"`+value+`"`) || got == MsgNullNSMember && strings.Contains(input, "null")
 	case "DynamoDB only supports precision up to 38 digits":
 		return got == "Attempting to store more than 38 significant digits in a Number"
+	case "One or more parameter values were invalid: Input collection of type BS contains duplicates.":
+		return duplicateBS.MatchString(got)
+	}
+	if strings.HasPrefix(local, "One or more parameter values were invalid: Input collection [") {
+		return got == local+"."
 	}
 	return got == local
 }
@@ -193,6 +199,10 @@ var serviceKeyTexts = map[string][]string{
 	"One or more parameter values were invalid: Type mismatch for key": {MsgKeySchema, "One or more parameter values were invalid: Type mismatch for key "},
 	"Invalid attribute value type":                                     {MsgKeySchema, "One or more parameter values were invalid: Type mismatch for key "},
 }
+
+// duplicateBS is the service's text, which lists the elements (ExtendDB
+// suite, tests/test_query_value_shapes.py).
+var duplicateBS = regexp.MustCompile(`^One or more parameter values were invalid: Input collection \[[A-Za-z0-9+/=]*(, [A-Za-z0-9+/=]*)+\]of type BS contains duplicates\.$`)
 
 func deref(s *string) string {
 	if s == nil {

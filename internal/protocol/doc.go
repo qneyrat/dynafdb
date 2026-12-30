@@ -97,8 +97,8 @@
 //     a GET, or a wrong JSON type; the real service answers as above.
 //   - Local accepts any Content-Type and method, and omits x-amz-crc32 on
 //     errors.
-//   - Local coerces "5" to a number, 123 or true to a string and "true" or 1
-//     to a boolean; Unmarshal does not (the real service's "NUMBER_VALUE
+//   - Local coerces "5" to a number, 123 or true to a string and 1 to a
+//     boolean; Unmarshal does not (the real service's "NUMBER_VALUE
 //     cannot be converted to String" is a known SerializationException).
 //     Coercion after authentication could not be observed on the real
 //     endpoint without credentials.
@@ -107,10 +107,9 @@
 //
 // Found by the external suites (test/conformance):
 //
-//   - A member registered with RegisterStringBool (stringbool.go) is read
-//     from a JSON string as Java's Boolean.parseBoolean reads it ("TRUE"
-//     true, "no" false): SSESpecification.Enabled, measured on Amazon
-//     DynamoDB by the ExtendDB suite (Local accepts any string there).
+//   - A boolean member is also read from a few JSON strings ("TRUE", "T",
+//     "no", "0": stringbool.go), measured on Amazon DynamoDB by the ExtendDB
+//     suite; another string is a SerializationException (Local accepts any).
 //   - Error bodies: __type, the extra members (Item, CancellationReasons,
 //     ...), then the message; a cancellation reason is Code, Item, Message
 //     (Amazon DynamoDB, ExtendDB suite, tests/test_error_message_key.py).

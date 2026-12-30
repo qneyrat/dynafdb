@@ -21,9 +21,9 @@
 //	k := expr.NestedKey(cond, isKey)                        // pk.x, sk[0], ... (also filters,
 //	                                                        // projections, update values)
 //	err = expr.CheckUpdateKeys(upd, schema)                 // SET/REMOVE/ADD/DELETE on a key
-//	key, err := expr.CheckKeyCondition(kc, schema)          // *KeyCondition
-//	mk, err := expr.CheckMultiKeyCondition(kc, hash, rng)   // multi-attribute GSI key
-//	leaves, err := expr.KeyLeaves(kc)                       // conditions in textual order
+//	leaves, err := expr.KeyLeaves(kc)                       // its conditions, no schema needed
+//	key, err := expr.CheckKeyLeaves(leaves, schema)         // *KeyCondition
+//	mk, err := expr.CheckMultiKeyLeaves(leaves, hash, rng)  // multi-attribute GSI key
 //
 //	ok := expr.Eval(cond, item)                             // condition or filter; nil item = absent
 //	newItem, err := upd.ApplyUpdate(oldOrKey, schema)       // run-time errors, see below
@@ -53,11 +53,16 @@
 //   - UpdateItem: UpdateExpression, ConditionExpression, CheckUnused;
 //   - GetItem: ProjectionExpression, CheckUnused;
 //   - Scan: FilterExpression, ProjectionExpression, CheckUnused;
-//   - Query: FilterExpression, ProjectionExpression, KeyConditionExpression
-//     (ParseKeyCondition), CheckUnused;
-//   - then, with the table, the nested paths into key attributes (NestedKey,
-//     NestedOperandKey: package engine, keypaths.go), CheckUpdateKeys and
-//     CheckKeyCondition.
+//   - Query: FilterExpression, KeyConditionExpression (ParseKeyCondition,
+//     KeyLeaves), ProjectionExpression, CheckUnused;
+//   - then, with the table, CheckKeyLeaves (Query), the nested paths into key
+//     attributes (NestedKey, NestedOperandKey: package engine, keypaths.go)
+//     and CheckUpdateKeys.
+//
+// Query and Scan follow Amazon DynamoDB (ExtendDB suite,
+// tests/test_query_key_condition_one_per_key.py, test_key_attribute_paths.py):
+// DynamoDB Local parses the projection before the key condition, checks nested paths
+// before the key schema and does not check the projection of a Scan.
 //
 // Each Parse* function fully validates its expression (syntax and semantics) before
 // the next one is looked at. Within one expression the first error in the text wins,
@@ -109,14 +114,13 @@
 // what selects nothing is left out, and containers left empty are dropped.
 //
 // A GSI key may have up to 4 HASH and 4 RANGE attributes
-// (CheckMultiKeyCondition, CheckMultiKeyLeaves for legacy KeyConditions):
+// (CheckMultiKeyLeaves, for KeyConditionExpression and KeyConditions alike):
 // equality on every HASH attribute, conditions on a leading run of RANGE
 // attributes, an operator other than = only on the last one used. The
 // order of the checks and the messages ("HASH key attributes h1, h2 must
 // have equality conditions specified in the query", "RANGE key attributes
 // a must have equality conditions specified in the query because a
-// condition is present on key attribute b") follow DynamoDB Local, see
-// CheckMultiKeyLeaves. MultiKeyCondition gives the HASH values, the leading
+// condition is present on key attribute b") are in CheckMultiKeyLeaves. MultiKeyCondition gives the HASH values, the leading
 // RANGE equalities (RangeEq), the last condition (Last) and Match.
 //
 // KeyOp and keys.SortOp share their values, so an engine builds a Query range with

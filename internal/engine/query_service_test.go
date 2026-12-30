@@ -93,7 +93,7 @@ const (
 	svcCondition = "Invalid KeyConditionExpression: "
 	svcOnePerKey = svcCondition + "KeyConditionExpressions must only contain one condition per key"
 	svcNested    = svcCondition + "KeyConditionExpressions cannot have conditions on nested attributes"
-	svcOperator  = svcCondition + "Invalid operator used in KeyConditionExpression"
+	svcOperator  = svcCondition + "Invalid operator used in KeyConditionExpression: "
 	svcFirst     = "Invalid condition in KeyConditionExpression: begins_with operator must have the key attribute as its first operand"
 	svcType      = "One or more parameter values were invalid: Condition parameter type does not match schema type"
 	svcScalar    = "Key attributes must be scalars; list random access '[]' and map lookup '.' are not allowed: Key: "
@@ -126,8 +126,8 @@ func TestServiceKeyCondition(t *testing.T) {
 		{"duplicate before the operator", kce("pk = :a AND pk <> :b", ":a", "a", ":b", "b"), svcOnePerKey},
 		{"begins_with first operand before the operator", kce("pk <> :a AND begins_with(:b, sk)", ":a", "a", ":b", "b") + missing, svcFirst},
 		{"nested path, any attribute", kce("foo.bar = :a", ":a", "a") + missing, svcNested},
-		{"operator, bad Select", kce("pk = :a AND contains(sk, :b)", ":a", "a", ":b", "b") + `,"Select":"BOGUS"`, svcOperator},
-		{"NOT hides a function", kce("pk = :a AND NOT size(sk) = :b", ":a", "a", ":b", "N:1"), svcOperator},
+		{"operator, bad Select", kce("pk = :a AND contains(sk, :b)", ":a", "a", ":b", "b") + `,"Select":"BOGUS"`, svcOperator + "contains"},
+		{"NOT hides a function", kce("pk = :a AND NOT size(sk) = :b", ":a", "a", ":b", "N:1"), svcOperator + "NOT"},
 		{"key condition before the projection", kce("pk = :a AND pk = :b", ":a", "a", ":b", "b") + `,"ProjectionExpression":"a,,"`, svcOnePerKey},
 		{"no such table", kce("pk > :a", ":a", "a") + missing, "ResourceNotFoundException"},
 
@@ -148,6 +148,7 @@ func TestServiceKeyCondition(t *testing.T) {
 		// KeyConditions.
 		{"legacy operator, no table", legacy(cond("pk", "EQ", `{"N":"1"}`), cond("sk", "NE", `{"S":"a"}`)) + missing, engine.MsgNotIndexable},
 		{"legacy value before the operator", legacy(cond("pk", "NE", `{"S":"a"}`), cond("sk", "LT", `{"BOOL":true}`)), "One or more parameter values were invalid: ComparisonOperator LT is not valid for BOOL AttributeValue type"},
+		{"legacy unknown operator", legacy(cond("pk", "eq", `{"S":"a"}`)), "1 validation error detected: Value 'eq' at 'keyConditions.pk.member.comparisonOperator' failed to satisfy constraint: Member must satisfy enum value set: [IN, NULL, BETWEEN, LT, NOT_CONTAINS, EQ, GT, NOT_NULL, NE, LE, BEGINS_WITH, GE, CONTAINS]"},
 		{"legacy other attribute", legacy(cond("pk", "EQ", `{"S":"a"}`), cond("z", "EQ", `{"S":"a"}`)), svcMissed("sk")},
 
 		// Nested paths: after the key condition, before the key values and

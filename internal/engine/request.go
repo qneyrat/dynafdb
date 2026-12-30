@@ -28,7 +28,7 @@ import (
 //	                  parameters mixed, names, values, expressions
 //	Catalog.Get       ResourceNotFoundException
 //	bind*             what needs the table: item size, keys, indexes, key
-//	                  paths, start key (bindPut, bindUpdate, bindDelete,
+//	                  condition, key paths, start key (bindPut, bindUpdate, bindDelete,
 //	                  GetItem, bindQuery, bindScan)
 //
 // To add a check, put it in parse* when it holds on a table that does not
@@ -152,7 +152,7 @@ func requestEnv(names map[string]string, values types.Values, useNames, useValue
 		if err := invalid.at("ExclusiveStartKey"); err != nil {
 			return nil, err
 		}
-		if err := env.ValidateNameValues(); err != nil {
+		if err := env.ValidateNameValuesOlder(); err != nil {
 			return nil, clientError(err)
 		}
 	}

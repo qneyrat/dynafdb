@@ -4,6 +4,7 @@
 package types
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strings"
 )
@@ -23,7 +24,6 @@ const (
 	MsgEmptyNS       = "One or more parameter values were invalid: An number set  may not be empty"
 	MsgEmptyBS       = "One or more parameter values were invalid: Binary sets should not be empty"
 	MsgDuplicatesNS  = "Input collection contains duplicates"
-	MsgDuplicatesBS  = "One or more parameter values were invalid: Input collection of type BS contains duplicates."
 	MsgNullSSMember  = "One or more parameter values were invalid: An string set may not have a null string as a member"
 	MsgNullNSMember  = "One or more parameter values were invalid: Numeric sets may not contain null"
 	MsgNesting       = "Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit"
@@ -53,7 +53,8 @@ const (
 	msgIndexKeyType = "One or more parameter values were invalid: Type mismatch for Index Key %s Expected: %s Actual: %s IndexName: %s"
 	msgKeyMissing   = "One or more parameter values were invalid: Missing the key %s in the item"
 	msgKeyType      = "One or more parameter values were invalid: Type mismatch for key %s expected: %s actual: %s"
-	msgDuplicatesSS = "One or more parameter values were invalid: Input collection %s contains duplicates"
+	msgDuplicatesBS = "One or more parameter values were invalid: Input collection %sof type BS contains duplicates." // no space, as on the service
+	msgDuplicatesSS = "One or more parameter values were invalid: Input collection %s contains duplicates."
 	msgKeyEmptyS    = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty string value. Key: "
 	msgKeyEmptyB    = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty binary value. Key: "
 )
@@ -178,4 +179,13 @@ func duplicatesSSErr(elems []wstr) *Error {
 	}
 	b.WriteByte(']')
 	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesSS, "%s", b.String(), 1))
+}
+
+// duplicatesBSErr lists the elements in base64.
+func duplicatesBSErr(elems [][]byte) *Error {
+	list := make([]string, len(elems))
+	for i, e := range elems {
+		list[i] = base64.StdEncoding.EncodeToString(e)
+	}
+	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesBS, "%s", "["+strings.Join(list, ", ")+"]", 1))
 }

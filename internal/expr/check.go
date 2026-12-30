@@ -73,7 +73,7 @@ func ParseFilter(src string, env *Env) (Condition, error) {
 }
 
 // ParseKeyCondition parses a KeyConditionExpression and runs the checks it shares with
-// conditions. The key-specific checks (CheckKeyCondition) come after the unused
+// conditions. The key-specific checks (KeyLeaves, CheckKeyLeaves) come after the unused
 // placeholder check in DynamoDB, so they are a separate step.
 func ParseKeyCondition(src string, env *Env) (Condition, error) {
 	return parseCondition(KeyConditionExpression, src, env)

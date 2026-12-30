@@ -204,8 +204,8 @@ func scanPreauthString(b []byte, i int) (int, bool) {
 // from an empty one. An empty body or "null" decodes as {}; data after the
 // first value is ignored.
 //
-// Types are strict: a string is not accepted for a number or a boolean, nor
-// a number for a string. A non-integral number for an integer field is
+// Types are strict: a string is not accepted for a number, nor for a boolean
+// but for a few (stringBools), nor a number for a string. A non-integral number for an integer field is
 // truncated (DynamoDB Local accepts {"Limit": 5.5}). []byte reads standard
 // Base64. Use int for the model's "integer" shapes and int64 for "long"
 // shapes: error messages name them Integer and Long.
@@ -242,6 +242,9 @@ func Unmarshal(body []byte, v any) error {
 	}
 	if len(d.invalid) == 0 {
 		return nil
+	}
+	for _, f := range d.invalid {
+		f.numberUnder()
 	}
 	older := d.nullName || jsonDepth(body) >= olderDepth
 	for _, f := range d.invalid {
@@ -381,7 +384,7 @@ func (d *decoder) rawInto(raw json.RawMessage, v reflect.Value) error {
 			return e
 		}
 		if n := len(d.invalid); n == 0 || d.invalid[n-1].member != d.member {
-			d.invalid = append(d.invalid, memberFault{d.member, e})
+			d.invalid = append(d.invalid, memberFault{d.member, e, raw})
 		}
 	}
 	return nil
@@ -468,12 +471,6 @@ func (d *decoder) object(v reflect.Value) error {
 				}
 				continue
 			}
-			if stringBool(v.Type(), key) {
-				if err := d.lenientBool(v.FieldByIndex(idx)); err != nil {
-					return err
-				}
-				continue
-			}
 			if err := d.value(v.FieldByIndex(idx)); err != nil {
 				return err
 			}
@@ -523,7 +520,7 @@ func (d *decoder) name(key string, v reflect.Value) error {
 	if tok == nil && !d.nullName {
 		d.nullName = true
 		d.invalid = append(d.invalid, memberFault{d.member,
-			NewValidationException("ExpressionAttributeNames contains invalid value: Empty attribute name for key " + key)})
+			NewValidationException("ExpressionAttributeNames contains invalid value: Empty attribute name for key " + key), nil})
 	}
 	return d.token(tok, v)
 }
@@ -566,6 +563,13 @@ func setString(s string, v reflect.Value) error {
 		return mismatch("STRING_VALUE", v.Type())
 	case v.Kind() == reflect.String:
 		v.SetString(s)
+		return nil
+	case v.Kind() == reflect.Bool:
+		b, ok := stringBools[strings.ToLower(s)]
+		if !ok {
+			return NewSerializationException("Unexpected token received from parser")
+		}
+		v.SetBool(b)
 		return nil
 	case v.Kind() == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8:
 		b, err := base64.StdEncoding.DecodeString(s)

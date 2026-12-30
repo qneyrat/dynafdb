@@ -123,8 +123,6 @@
 // MissingAuthenticationTokenException, any key and signature are accepted;
 // test/conformance needs it for the rows that send unsigned requests.
 //
-// stringbool.go registers the boolean members DynamoDB also reads from a
-// JSON string (protocol.RegisterStringBool: SSESpecification.Enabled).
 // conf_misc_test.go holds the answers found by the external suites outside
 // PartiQL (transactions, expression sizes, table ARNs, stream forms).
 //

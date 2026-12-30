@@ -916,6 +916,13 @@ func legacyKeyConditions(kc map[string]api.Condition) ([]expr.KeyLeaf, error) {
 	if len(kc) == 0 {
 		return nil, validation(MsgConditionsEmpty)
 	}
+	// An unknown operator is quoted (Alternator suite, test_key_conditions.py).
+	// Its exact text was not measured: this is the one of Expected.
+	for _, name := range sortedNames(kc) {
+		if err := checkEnum("keyConditions."+name+".member.comparisonOperator", kc[name].ComparisonOperator, comparisonOperators...); err != nil {
+			return nil, err
+		}
+	}
 	exp, err := legacyConditions(kc)
 	if err != nil {
 		return nil, err

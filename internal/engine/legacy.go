@@ -166,8 +166,8 @@ func checkExpectedOperators(expected map[string]api.ExpectedAttributeValue) erro
 	return nil
 }
 
-// msgBadOperator is an unknown ComparisonOperator of QueryFilter, ScanFilter
-// or KeyConditions.
+// msgBadOperator is an unknown ComparisonOperator of QueryFilter or
+// ScanFilter (legacyKeyConditions quotes that of KeyConditions).
 const msgBadOperator = msgInvalidParams + "Invalid comparison operator"
 
 // expectedCondition checks the values of an Expected entry (expectedFields
