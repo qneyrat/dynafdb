@@ -52,7 +52,7 @@ Résultats du 30/12/2026 sur `service-conformance` (serveur frais `-auth signed`
 
 Trois tests passaient avant et ne passent plus :
 
-- `test_transaction_vector_index_refused` est ignoré : sa table demande `VectorIndexes`, que `CreateTable` refuse désormais (étape 3). C'est celui qui manque à la note Local.
+- `test_transaction_vector_index_refused` est ignoré : sa table demande `VectorIndexes`, que `CreateTable` refuse désormais (étape 3). C'est celui qui manque à la note Local. Accepté le 2027-01-01 : mieux vaut refuser un index qui ne servirait à rien.
 - `test_base64_missing_padding` et `test_tag_lsi_gsi` (Alternator) attendent le contraire de ce que la suite ExtendDB a mesuré sur le service. Ils échouent aussi sur Local.
 
 - [x] Refaire le passage.

@@ -14,6 +14,9 @@ Première version. Une région, une cellule, un cluster FoundationDB 7.4, sur Ku
 - Export et import S3 sont refusés sans `-s3-buckets`.
 - pprof demande `-admin-pprof`.
 - Go 1.26.12 au moins pour compiler.
+- Les réponses suivent le vrai DynamoDB, plus DynamoDB Local : ordre des contrôles, types et textes d'erreur. Un client qui lit ces textes peut voir la différence.
+- `CreateTable` et `UpdateTable` refusent ce que dynafdb ne fait pas, au lieu de l'ignorer : `ResourcePolicy`, une clé KMS cliente, les index vectoriels.
+- Pendant une mise à jour progressive, un `NextToken` PartiQL de l'ancienne version ne sert pas dans la nouvelle. Une transaction PartiQL rejouée avec son `ClientRequestToken` et `ReturnConsumedCapacity` peut être refusée (`IdempotentParameterMismatch`).
 
 Limites connues :
 
