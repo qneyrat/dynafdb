@@ -1,6 +1,8 @@
 // Command dynafdbctl administers a dynafdb cell.
 //
-//	dynafdbctl [-cluster-file f] [-cell c] keys create [-name n]
+//	dynafdbctl [-cluster-file f] [-cell c] keys create -name n -allow rule | -admin
+//	dynafdbctl keys rights <access-key-id> -allow rule | -admin
+//	dynafdbctl keys rewrap
 //	dynafdbctl keys list
 //	dynafdbctl keys disable|enable|delete <access-key-id>
 //	dynafdbctl status [--json [--raw]]
@@ -30,16 +32,26 @@ import (
 	"github.com/apple/foundationdb/bindings/go/src/fdb/directory"
 
 	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/authz"
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/jobs"
+	"github.com/qneyrat/dynafdb/internal/version"
 )
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `usage: dynafdbctl [flags] <command>
 
 commands:
-  keys create [-name n]     create an access key (prints the secret once)
+  keys create -name n (-allow actions:tables ... | -admin) [-plaintext]
+                            create an access key (prints the secret once),
+                            e.g. -allow @read,PutItem:orders,orders-*
+                            (groups: @read, @write, @stream; needs
+                            -master-key-file, or -plaintext to store the
+                            secret in clear)
+  keys rights <id> (-allow actions:tables ... | -admin)
+                            replace the rights of an access key
+  keys rewrap               encrypt every secret with the first master key
   keys list                 list access keys
   keys disable <id>         disable an access key
   keys enable <id>          enable an access key
@@ -88,9 +100,15 @@ func main() {
 	cell := flag.String("cell", fdbx.DefaultCell, "cell")
 	region := flag.String("region", "us-east-1", "region in ARNs")
 	account := flag.String("account", "000000000000", "account ID of new keys")
+	masterKeyFile := flag.String("master-key-file", "", "master keys that encrypt the access keys' secrets (default $"+catalog.EnvMasterKeys+")")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	placementRoot := flag.String("placement-root", "placement", "root [\"dynafdb\", root] of the placement directory (placement commands)")
 	flag.Usage = usage
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("dynafdbctl", version.String())
+		return
+	}
 	if flag.NArg() == 0 {
 		usage()
 		os.Exit(2)
@@ -134,11 +152,13 @@ func main() {
 	}
 	db, err := fdbx.Open(ctx, fdbx.Config{ClusterFile: *clusterFile, Cell: *cell})
 	check(err)
-	cat, err := catalog.New(ctx, db, catalog.Config{Region: *region, Account: *account})
+	keyring, err := catalog.LoadKeyring(*masterKeyFile)
+	check(err)
+	cat, err := catalog.New(ctx, db, catalog.Config{Region: *region, Account: *account, Keyring: keyring})
 	check(err)
 	switch args[0] {
 	case "keys":
-		keys(ctx, cat, args[1:])
+		keys(ctx, cat, keyring != nil, args[1:])
 	case "status":
 		status(ctx, db, cat)
 	case "jobs":
@@ -201,23 +221,73 @@ func need(args []string, n int) {
 	}
 }
 
-func keys(ctx context.Context, cat *catalog.Catalog, args []string) {
+// rightsFlags adds -allow and -admin to fs and returns what reads them.
+func rightsFlags(fs *flag.FlagSet) func() (authz.Rights, error) {
+	var r authz.Rights
+	admin := fs.Bool("admin", false, "allow everything on every table")
+	fs.Func("allow", "`actions:tables` allowed, comma-separated lists; repeatable", func(s string) error {
+		ru, err := authz.ParseRule(s)
+		r.Allow = append(r.Allow, ru)
+		return err
+	})
+	return func() (authz.Rights, error) {
+		switch {
+		case *admin && len(r.Allow) > 0:
+			return r, errors.New("-admin and -allow are exclusive")
+		case *admin:
+			return authz.Admin(), nil
+		case len(r.Allow) == 0:
+			return r, errors.New("say what the key may do: -allow actions:tables, or -admin")
+		}
+		return r, nil
+	}
+}
+
+func keys(ctx context.Context, cat *catalog.Catalog, sealed bool, args []string) {
 	need(args, 1)
 	switch args[0] {
 	case "create":
 		fs := flag.NewFlagSet("keys create", flag.ExitOnError)
 		name := fs.String("name", "admin", "name of the key's owner")
+		plaintext := fs.Bool("plaintext", false, "store the secret in clear, without a master key")
+		rights := rightsFlags(fs)
 		_ = fs.Parse(args[1:])
-		cr, err := cat.CreateCredential(ctx, *name)
+		r, err := rights()
+		check(err)
+		if !sealed && !*plaintext {
+			check(errors.New("no master key: the secret would be stored in clear (-master-key-file, or -plaintext to accept it)"))
+		}
+		cr, err := cat.CreateCredentialWithRights(ctx, *name, r)
 		check(err)
 		fmt.Printf("AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n", cr.AccessKeyID, cr.Secret)
+	case "rights":
+		need(args, 2)
+		fs := flag.NewFlagSet("keys rights", flag.ExitOnError)
+		rights := rightsFlags(fs)
+		_ = fs.Parse(args[2:])
+		r, err := rights()
+		check(err)
+		check(cat.SetCredentialRights(ctx, args[1], r))
+	case "rewrap":
+		n, err := cat.RewrapCredentials(ctx)
+		check(err)
+		fmt.Printf("%d secrets encrypted again\n", n)
 	case "list":
 		list, err := cat.ListCredentials(ctx)
 		check(err)
 		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(w, "ACCESS KEY\tNAME\tACCOUNT\tDISABLED\tCREATED")
+		fmt.Fprintln(w, "ACCESS KEY\tNAME\tACCOUNT\tDISABLED\tCREATED\tMASTER KEY\tRIGHTS")
 		for _, c := range list {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%v\t%s\n", c.AccessKeyID, c.Name, c.Account, c.Disabled, c.CreatedAt.Format("2006-01-02 15:04:05"))
+			kid, rights := "none (clear)", "none"
+			if c.Sealed != nil {
+				kid = c.Sealed.KeyID
+			}
+			if r, err := authz.ParseRights(c.Rights); err != nil {
+				rights = "unreadable: " + err.Error()
+			} else if len(r.Allow) > 0 {
+				rights = r.String()
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%v\t%s\t%s\t%s\n", c.AccessKeyID, c.Name, c.Account, c.Disabled, c.CreatedAt.Format("2006-01-02 15:04:05"), kid, rights)
 		}
 		_ = w.Flush()
 	case "disable", "enable":

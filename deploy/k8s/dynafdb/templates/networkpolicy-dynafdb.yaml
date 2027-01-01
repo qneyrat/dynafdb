@@ -2,7 +2,8 @@
 {{- $np := .Values.dynafdb.networkPolicy }}
 # Ingress of the dynafdb pods (both roles): the API port (clients, SigV4;
 # the inter-region API) from apiFrom or anywhere, the admin port
-# (unauthenticated: metrics, readiness, pprof) from adminFrom only.
+# (unauthenticated: metrics, readiness) from adminFrom only. Egress, when
+# restricted: DNS, FoundationDB, and egress.to (S3).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -13,7 +14,7 @@ spec:
   podSelector:
     matchLabels:
       {{- include "dynafdb.podSelector" . | nindent 6 }}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress{{ if $np.egress.enabled }}, Egress{{ end }}]
   ingress:
     - ports:
         - {protocol: TCP, port: {{ .Values.api.port }}}
@@ -27,4 +28,22 @@ spec:
       from:
         {{- toYaml $np.adminFrom | nindent 8 }}
     {{- end }}
+  {{- if $np.egress.enabled }}
+  egress:
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    {{- if .Values.fdb.create }}
+    - to:
+        - podSelector:
+            matchLabels:
+              foundationdb.org/fdb-cluster-name: {{ include "dynafdb.fdbClusterName" . }}
+      ports:
+        - {protocol: TCP, port: 4500}
+        - {protocol: TCP, port: 4501}
+    {{- end }}
+    {{- with $np.egress.rules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
 {{- end }}

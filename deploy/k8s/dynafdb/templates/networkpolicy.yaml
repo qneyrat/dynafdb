@@ -35,7 +35,12 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       ports:
-        # 4501 without TLS, 4500 with TLS (operator defaults).
+        # 4501 without TLS, 4500 with TLS (operator defaults); both while
+        # the cluster moves from one to the other.
+        {{- if or .Values.fdb.tls.enabled .Values.fdb.tls.secretName }}
         - {protocol: TCP, port: 4500}
+        {{- end }}
+        {{- if or (not .Values.fdb.tls.enabled) .Values.fdb.tls.migrating }}
         - {protocol: TCP, port: 4501}
+        {{- end }}
 {{- end }}

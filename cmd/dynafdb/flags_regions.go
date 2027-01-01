@@ -154,6 +154,7 @@ func (g *regions) binding() *globaltables.Binding {
 type frontOpts struct {
 	auth            string
 	metrics         protocol.Metrics
+	edge            protocol.Edge
 	api, worker     bool
 	workers         int
 	ttlSweep        time.Duration
@@ -182,7 +183,7 @@ func (g *regions) handler(ctx context.Context, regional *server.Server, o frontO
 		return nil, err
 	}
 	f := globaltables.NewFront(globaltables.FrontConfig{Service: g.svc, Regional: regional, Strong: strong,
-		Targets: regional.Proto.Targets(), Auth: auth, Metrics: o.metrics, Logger: g.log})
+		Targets: regional.Proto.Targets(), Auth: auth, Metrics: o.metrics, Edge: o.edge, Logger: g.log})
 	g.wg.Add(1)
 	go func() { defer g.wg.Done(); f.Run(ctx) }()
 	if g.mr != nil && o.worker {
@@ -227,6 +228,9 @@ func (g *regions) openMRSC(ctx context.Context, o frontOpts) (*mrscStack, error)
 	}
 	db, err := fdbx.OpenRoot(ctx, fdbdb, []string{"dynafdb", name})
 	if err != nil {
+		return nil, err
+	}
+	if err := db.CheckFormat(ctx); err != nil {
 		return nil, err
 	}
 	cat, err := catalog.New(ctx, db, catalog.Config{Region: o.region, Account: o.account, Endpoint: o.endpoint})

@@ -32,7 +32,9 @@ var exportFlags struct {
 	endpoint, region, accessKey, secretKey string
 	secretKeyFile                          string
 	pathStyle                              string
+	policy                                 *export.BucketPolicy // -s3-buckets, nil for "*"
 	minIncremental                         time.Duration
+	buckets                                string
 }
 
 // Environment variables of the static S3 credentials.
@@ -47,6 +49,7 @@ func init() {
 	flag.StringVar(&exportFlags.accessKey, "s3-access-key", "", "S3 access key (default $"+envS3AccessKey+", else the AWS chain)")
 	flag.StringVar(&exportFlags.secretKeyFile, "s3-secret-key-file", "", "file holding the S3 secret key (default $"+envS3SecretKey+", else the AWS chain)")
 	flag.StringVar(&exportFlags.secretKey, "s3-secret-key", "", "S3 secret key; visible in the process list: prefer -s3-secret-key-file or $"+envS3SecretKey)
+	flag.StringVar(&exportFlags.buckets, "s3-buckets", "", "where clients may export to and import from: comma-separated bucket or bucket/prefix (empty: exports and imports are refused; \"*\": every bucket the server's credentials open)")
 	flag.DurationVar(&exportFlags.minIncremental, "export-min-incremental", export.DefaultMinIncremental, "shortest incremental export period")
 	flag.StringVar(&exportFlags.pathStyle, "s3-path-style", "", "path-style S3 addressing: true or false (default true with -s3-endpoint)")
 }
@@ -63,6 +66,11 @@ func resolveS3Credentials(log *slog.Logger) error {
 		log.Warn("-s3-secret-key is visible in the process list; prefer -s3-secret-key-file or $" + envS3SecretKey)
 	}
 	exportFlags.accessKey, exportFlags.secretKey = ak, sk
+	if exportFlags.buckets != "*" {
+		if exportFlags.policy, err = export.ParseBuckets(exportFlags.buckets); err != nil {
+			return fmt.Errorf("-s3-buckets: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -108,6 +116,6 @@ func exportConfig() export.Config {
 	if mi == 0 {
 		mi = -1 // no minimum
 	}
-	return export.Config{MinIncremental: mi, S3: export.S3Config{Endpoint: exportFlags.endpoint, Region: exportFlags.region,
+	return export.Config{MinIncremental: mi, Buckets: exportFlags.policy, S3: export.S3Config{Endpoint: exportFlags.endpoint, Region: exportFlags.region,
 		AccessKey: exportFlags.accessKey, SecretKey: exportFlags.secretKey, PathStyle: ps}}
 }

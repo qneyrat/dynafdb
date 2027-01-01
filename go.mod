@@ -1,6 +1,6 @@
 module github.com/qneyrat/dynafdb
 
-go 1.25.0
+go 1.26.12
 
 require (
 	github.com/apple/foundationdb/bindings/go v0.0.0-20260924201714-3ce230b69616
@@ -10,7 +10,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.66.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.110.0
 	github.com/aws/smithy-go v1.28.1
-	github.com/klauspost/compress v1.19.1
+	github.com/klauspost/compress v1.20.2
 	github.com/prometheus/client_golang v1.24.1
 )
 

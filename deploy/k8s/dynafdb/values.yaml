@@ -14,11 +14,24 @@ dynafdb:
   region: us-east-1            # -region (ARNs)
   account: "000000000000"      # -account (ARNs)
   endpoint: ""                 # -endpoint (DescribeEndpoints)
-  # -auth none|sigv4 (keys: dynafdbctl keys create). sigv4 accepts only
-  # signatures scoped to `region`, and authenticates without authorizing:
-  # every valid key has full access to every table, stream, backup and
-  # export served (with -cells, to every cell behind the router).
+  # -auth sigv4: keys and their rights come from dynafdbctl keys create;
+  # only signatures scoped to `region` are accepted. The other modes (none,
+  # signed) let anyone do everything and need insecure: true.
   auth: sigv4
+  insecure: false              # -insecure, development only
+  # Secret holding the master keys that encrypt the access keys' secrets
+  # in FoundationDB: one "<id> <base64 of 32 bytes>" per line, the first
+  # one encrypts (rotation: docs/ops.md). Keep a copy outside the cluster:
+  # without it, no access key works after a restore.
+  #   echo "k1 $(openssl rand -base64 32)" > keys
+  #   kubectl create secret generic dynafdb-master-key --from-file=keys
+  masterKey:
+    secretName: ""
+    key: keys
+  auditLog: stdout             # -audit-log: stdout, stderr or off
+  # -s3-buckets: where clients may export to and import from, with the
+  # pod's S3 credentials ("bucket" or "bucket/prefix"). Empty: refused.
+  s3Buckets: []
   logLevel: info
   # -fdb-retry-budget. -backup-cut-margin is raised to budget + 10s if
   # below, and -backup-latest-lag (5 min) to the margin if below.
@@ -27,9 +40,9 @@ dynafdb:
   # Admin HTTP listener (-admin-listen; the binary defaults to
   # 127.0.0.1:9100, the chart passes -admin-listen=:<port> so that the
   # probes and Prometheus reach it): /healthz (liveness), /readyz (FDB
-  # reachable, catalog readable, 503 while draining), /metrics and
-  # /debug/pprof, on both roles, without authentication: restrict it with
-  # networkPolicy below. With admin.enabled=false the flag is set empty
+  # reachable, catalog readable, 503 while draining) and /metrics, on both
+  # roles, without authentication: restrict it with networkPolicy below.
+  # Profiles (/debug/pprof) need -admin-pprof in extraArgs. With admin.enabled=false the flag is set empty
   # and the API probes fall back to TCP.
   admin:
     enabled: true
@@ -63,6 +76,15 @@ dynafdb:
     enabled: false
     apiFrom: []                # NetworkPolicy "from" peers of the API port
     adminFrom: []              # NetworkPolicy "from" peers of the admin port (example above)
+    # Outgoing connections: once enabled, only DNS, the FDB pods and the
+    # rules below. Add S3 (export, import), the OTLP collector, an FDB
+    # cluster not created by this chart, for example:
+    #   rules:
+    #     - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8]}}]
+    #       ports: [{protocol: TCP, port: 443}]
+    egress:
+      enabled: false
+      rules: []
 
 serviceAccount:
   create: true
@@ -86,6 +108,15 @@ securityContext:
 api:
   replicas: 3                  # used only when hpa.enabled is false
   port: 8000
+  # HTTPS on the API port: Secret of type kubernetes.io/tls (cert-manager).
+  # A renewed certificate is picked up without a restart.
+  tls:
+    secretName: ""
+  # Request bodies held at once by a pod (503 beyond, retried by the
+  # SDKs). Decoding takes several times the body: keep it well under the
+  # memory limit.
+  maxInflightBodyBytes: 268435456
+  maxConnections: 10000
   resources:
     requests: {cpu: "1", memory: 1Gi}
     limits: {memory: 2Gi}
@@ -157,6 +188,18 @@ fdb:
   # here and roll the dynafdb pods before changing fdb.version
   # (docs/ops.md). Example: [{version: "8.0", monitorTag: "8.0.1"}]
   extraClientVersions: []
+  # Mutual TLS between FDB processes, dynafdb and the operator. The Secret
+  # holds tls.crt, tls.key and ca.crt (cert-manager layout) and is mounted
+  # in the FDB pods; clientSecretName is the dynafdb pods' (default: the
+  # same). The operator needs its own certificate (FDB_TLS_* variables).
+  # On an existing cluster: set secretName and let the pods roll, then
+  # enabled and migrating, then migrating off (docs/ops.md).
+  tls:
+    enabled: false
+    secretName: ""
+    clientSecretName: ""
+    peerVerificationRules: ""  # e.g. S.CN=dynafdb-fdb|S.CN=dynafdb|S.CN=fdb-operator
+    migrating: false           # keep the plaintext port open meanwhile
   redundancyMode: double
   storageEngine: ssd-2         # "ssd" is an alias of ssd-2 in FDB 7.x
   faultDomainKey: kubernetes.io/hostname
@@ -170,7 +213,7 @@ fdb:
     log: 4
     stateless: 6
   customParameters: []
-  storageClassName: ""
+  storageClassName: ""         # FDB does not encrypt its files: use an encrypted class
   storage:
     volumeSize: 256Gi
     resources:

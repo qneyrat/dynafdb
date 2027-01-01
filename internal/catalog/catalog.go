@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -27,6 +28,9 @@ type Config struct {
 	Endpoint string
 	// Now is the clock; default time.Now.
 	Now func() time.Time
+	// Keyring encrypts the secrets of the access keys (keyring.go); nil
+	// stores them in clear.
+	Keyring *Keyring
 }
 
 // JobEnqueuer starts background work in the transaction that needs it
@@ -374,3 +378,5 @@ func (c *Catalog) TableByID(tr fdb.ReadTransaction, id string) (string, error) {
 	v, err := tr.Get(c.idKey(id)).Get()
 	return string(v), err
 }
+
+func (c *Catalog) warn(msg string, args ...any) { slog.Default().Warn("catalog: "+msg, args...) }

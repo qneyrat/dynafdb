@@ -195,6 +195,9 @@ func (s *Service) ExportTableToPointInTime(ctx context.Context, in *api.ExportTa
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkBucket(*in.S3Bucket, deref(in.S3Prefix)); err != nil {
+		return nil, err
+	}
 	now := s.cfg.Now()
 	e := &Export{Table: table, Status: statusInProgress, Format: formatJSON, Type: typeFull, Bucket: *in.S3Bucket,
 		Owner: deref(in.S3BucketOwner), Prefix: deref(in.S3Prefix), SSEKey: deref(in.S3SseKmsKeyId), StartMs: now.UnixMilli()}

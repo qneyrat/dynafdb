@@ -42,7 +42,7 @@ stop() {
 }
 
 run() { # port region cell dc peer-region peer-port
-  container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$1 -admin-listen 0.0.0.0:$(($1 + 1000)) -region $2 -cell $3 -auth $auth -throttle=off \
+  container exec -d "$c" sh -c "exec $bin -listen 0.0.0.0:$1 -admin-listen 0.0.0.0:$(($1 + 1000)) -region $2 -cell $3 -auth $auth -insecure -throttle=off \
     -fdb-retry-budget $budget -peer-regions $5=http://127.0.0.1:$6 -region-secret-file $secret \
     -mrsc-cell $prefix-mr=$mr -mrsc-witness us-east-2 -fdb-datacenter-id $4 $EXTRA >/tmp/dynafdb-gt-$1.log 2>&1" >/dev/null
 }

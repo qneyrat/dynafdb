@@ -1,6 +1,6 @@
 # Dev image: Go toolchain + FoundationDB client and server in one container.
 # The server listens on 127.0.0.1 inside the container; code runs here via `docker exec`.
-FROM golang:1.25-bookworm
+FROM golang:1.26.12-bookworm
 
 ARG FDB_VERSION=7.4.8
 ARG TARGETARCH

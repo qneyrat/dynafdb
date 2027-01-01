@@ -24,12 +24,13 @@ import (
 // /healthz, /readyz, /debug/pprof), the cell poller (FDB status, jobs,
 // TTL and stream backlogs), OTLP traces and the log format.
 //
-// The admin listener has no authentication and serves pprof, so it listens
+// The admin listener has no authentication, so it listens
 // on loopback by default: give -admin-listen=:9100 (as the Helm chart does)
 // for Prometheus and the kubelet probes to reach it, and restrict who can
 // (NetworkPolicy). /debug/pprof/cmdline is not served (secret flags).
 var (
-	adminListen   = flag.String("admin-listen", defaultAdminListen, "admin HTTP address, unauthenticated: /metrics, /healthz, /readyz, /debug/pprof (default loopback only; :9100 for all interfaces; empty disables; a bind failure is logged, not fatal)")
+	adminListen   = flag.String("admin-listen", defaultAdminListen, "admin HTTP address, unauthenticated: /metrics, /healthz, /readyz, and /debug/pprof with -admin-pprof (default loopback only; :9100 for all interfaces; empty disables; a bind failure is logged, not fatal)")
+	adminPprof    = flag.Bool("admin-pprof", false, "serve /debug/pprof on -admin-listen (heap profiles may show items)")
 	otlpEndpoint  = flag.String("otlp-endpoint", "", "OTLP/HTTP collector base URL for traces, e.g. http://otel-collector:4318 (empty: tracing off)")
 	otlpSample    = flag.Float64("otlp-sample-ratio", 1, "fraction of new traces recorded (requests with a sampled W3C traceparent are always recorded)")
 	metricsTables = flag.Int("metrics-max-tables", obs.DefaultMaxTables, "tables with their own \"table\" label in metrics; the others are counted as \""+obs.Other+"\"")
@@ -78,7 +79,7 @@ func setupObs(log *slog.Logger, db *fdbx.DB, cat *catalog.Catalog, queue *jobs.Q
 		}
 		o.tracer = tr
 	}
-	o.Obs = obs.New(obs.Config{Logger: log, MaxTables: *metricsTables, Tracer: o.tracer})
+	o.Obs = obs.New(obs.Config{Logger: log, Pprof: *adminPprof, MaxTables: *metricsTables, Tracer: o.tracer})
 	o.WatchDB(db)
 	o.WatchCatalog(cat)
 	o.ready = &obs.Readiness{DB: db.FDB, Catalog: cat}

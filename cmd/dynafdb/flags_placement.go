@@ -61,6 +61,7 @@ type cellsRun struct {
 	api, worker                             bool
 	workers                                 int
 	ttlSweep                                time.Duration
+	sec                                     securityConfig
 }
 
 type cellSpec struct{ name, clusterFile string }
@@ -124,7 +125,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 	}
 
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector(), obs.BuildInfo())
 	var tracer *otlp.Tracer
 	if *otlpEndpoint != "" {
 		host, _ := os.Hostname()
@@ -165,7 +166,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 		cat.Jobs = queue
 		eng := engine.New(cat)
 		jreg := jobs.NewRegistry()
-		ob := obs.New(obs.Config{Logger: log, MaxTables: *metricsTables, Tracer: tracer, Registry: reg, ConstLabels: prometheus.Labels{"cell": s.name}})
+		ob := obs.New(obs.Config{Logger: log, Pprof: *adminPprof, MaxTables: *metricsTables, Tracer: tracer, Registry: reg, ConstLabels: prometheus.Labels{"cell": s.name}})
 		ob.WatchDB(db)
 		ob.WatchCatalog(cat)
 		st := &cellStack{name: s.name, queue: queue, reg: jreg, ob: ob}
@@ -191,18 +192,18 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 	if err != nil {
 		return err
 	}
-	keys, err := catalog.New(ctx, gdb, catalog.Config{Region: o.region, Account: o.account, Endpoint: o.endpoint})
+	keys, err := catalog.New(ctx, gdb, catalog.Config{Region: o.region, Account: o.account, Endpoint: o.endpoint, Keyring: o.sec.keyring})
 	if err != nil {
 		return err
 	}
-	front := obs.New(obs.Config{Logger: log, MaxTables: *metricsTables, Tracer: tracer, Registry: reg, ConstLabels: prometheus.Labels{"cell": ""}})
+	front := obs.New(obs.Config{Logger: log, Pprof: *adminPprof, MaxTables: *metricsTables, Tracer: tracer, Registry: reg, ConstLabels: prometheus.Labels{"cell": ""}})
 	front.WatchDB(gdb)
 	cells := make([]placement.Cell, len(stacks))
 	for i, st := range stacks {
 		cells[i] = placement.Cell{Name: st.name, Server: st.srv}
 	}
 	router, err := placement.New(ctx, placement.Config{Cells: cells, Directory: dir, Policy: policy, Auth: o.auth,
-		SigningRegion: o.region, Credentials: keys.Credentials(), Logger: log, Metrics: front.Metrics()})
+		SigningRegion: o.region, Credentials: keys.Credentials(), Logger: log, Metrics: front.Metrics(), Edge: o.sec.edge})
 	if err != nil {
 		return err
 	}
@@ -241,7 +242,7 @@ func runCells(ctx context.Context, stop func(), log *slog.Logger, o cellsRun) er
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			if err := serveAPI(hs); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- fmt.Errorf("http: %w", err)
 			}
 		}()

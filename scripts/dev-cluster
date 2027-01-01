@@ -78,7 +78,7 @@ backends= endpoints=
 i=1
 while [ "$i" -le "$napi" ]; do
   p=$((first + i - 1))
-  container exec -d "$c" sh -c "exec ${envs:+env $envs }$dir/dynafdb -roles api -listen 0.0.0.0:$p -admin-listen 0.0.0.0:$((p + 100)) -cell $cell -auth none -throttle=off $* >$dir/api-$i.log 2>&1" >/dev/null
+  container exec -d "$c" sh -c "exec ${envs:+env $envs }$dir/dynafdb -roles api -listen 0.0.0.0:$p -admin-listen 0.0.0.0:$((p + 100)) -cell $cell -auth none -insecure -admin-pprof -throttle=off $* >$dir/api-$i.log 2>&1" >/dev/null
   backends="$backends http://127.0.0.1:$p"
   endpoints="$endpoints http://$ip:$p"
   i=$((i + 1))

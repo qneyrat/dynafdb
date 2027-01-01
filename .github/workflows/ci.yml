@@ -7,15 +7,18 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci] # ci: temporary, while the workflow is tried
   pull_request:
+  schedule:
+    - cron: "17 4 * * *" # vulnerabilities published since the last push
   workflow_dispatch:
+  workflow_call: # release.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,9 +62,62 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
       - name: go test -race
         run: go test -race -count=1 -timeout 35m ./...
 
       - name: FoundationDB status on failure
         if: failure()
         run: fdbcli --exec status --timeout 10 || true
+
+  chart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KUBECONFORM_VERSION: v0.8.0
+      FDB_OPERATOR_VERSION: v2.41.0
+      PROMETHEUS_OPERATOR_VERSION: v0.80.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Lint, render, check against the CRDs
+        run: |
+          set -eux
+          d=$RUNNER_TEMP/kc; mkdir -p "$d/schemas"
+          base=https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION
+          (cd "$d" && curl -fsSLO "$base/kubeconform-linux-amd64.tar.gz" && curl -fsSLO "$base/CHECKSUMS" \
+            && sha256sum --ignore-missing -c CHECKSUMS && tar xzf kubeconform-linux-amd64.tar.gz kubeconform)
+          curl -fsSLo "$d/fdb.yaml" "https://raw.githubusercontent.com/FoundationDB/fdb-kubernetes-operator/$FDB_OPERATOR_VERSION/config/crd/bases/apps.foundationdb.org_foundationdbclusters.yaml"
+          curl -fsSLo "$d/sm.yaml" "https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/$PROMETHEUS_OPERATOR_VERSION/example/prometheus-operator-crd/monitoring.coreos.com_servicemonitors.yaml"
+          python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y python3-yaml
+          python3 deploy/k8s/crd-schemas.py "$d/schemas" "$d/fdb.yaml" "$d/sm.yaml"
+          KUBECONFORM=$d/kubeconform SCHEMAS=$d/schemas sh deploy/k8s/validate.sh "$d/out"
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          load: true
+          tags: dynafdb:ci
+          build-args: |
+            VERSION=ci
+            COMMIT=${{ github.sha }}
+      - name: The image starts, and refuses to serve anyone
+        run: |
+          set -eux
+          docker run --rm --entrypoint dynafdb dynafdb:ci -version | grep "$GITHUB_SHA"
+          if docker run --rm --entrypoint dynafdb dynafdb:ci -listen :8000 -auth none; then exit 1; fi
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: dynafdb:ci
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table

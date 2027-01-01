@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/qneyrat/dynafdb/internal/authz"
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/server"
@@ -45,6 +46,8 @@ type Config struct {
 	// Metrics observes every request once (the cells' own protocol layers
 	// are not used).
 	Metrics protocol.Metrics
+	// Edge bounds and audits the requests received over HTTP.
+	Edge protocol.Edge
 	// CacheSize bounds the placement cache (default 100 000 names).
 	CacheSize int
 	// ReconcileGrace is the age after which the reconciler releases a
@@ -153,9 +156,16 @@ func New(ctx context.Context, cfg Config) (*Router, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Auth: auth})
+	r.proto = protocol.NewServer(protocol.Config{Logger: cfg.Logger, Metrics: cfg.Metrics, Edge: cfg.Edge, Auth: auth})
 	for _, target := range r.cells[0].srv.Proto.Targets() {
-		r.proto.Register(target, r.handlerFor(target))
+		// Before the split between cells: a batch is refused whole.
+		h := r.handlerFor(target)
+		r.proto.Register(target, func(ctx context.Context, req *protocol.Request) (any, error) {
+			if err := authz.Authorize(req); err != nil {
+				return nil, err
+			}
+			return h(ctx, req)
+		})
 	}
 	return r, nil
 }

@@ -1,3 +1,6 @@
+{{- if and (ne .Values.dynafdb.auth "sigv4") (not .Values.dynafdb.insecure) }}
+{{- fail "dynafdb.auth: only sigv4 authenticates; none and signed let anyone do everything and need dynafdb.insecure=true (development)" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -45,6 +48,15 @@ spec:
             - -roles=api
             - -listen=:{{ .Values.api.port }}
             - -auth={{ .Values.dynafdb.auth }}
+            {{- if .Values.dynafdb.insecure }}
+            - -insecure
+            {{- end }}
+            - -max-inflight-body-bytes={{ int64 .Values.api.maxInflightBodyBytes }}
+            - -max-connections={{ int64 .Values.api.maxConnections }}
+            {{- if .Values.api.tls.secretName }}
+            - -tls-cert=/etc/dynafdb/tls/tls.crt
+            - -tls-key=/etc/dynafdb/tls/tls.key
+            {{- end }}
             {{- with .Values.dynafdb.endpoint }}
             - -endpoint={{ . }}
             {{- end }}
@@ -71,8 +83,19 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           volumeMounts:
             {{- include "dynafdb.volumeMounts" . | nindent 12 }}
+            {{- if .Values.api.tls.secretName }}
+            - name: api-tls
+              mountPath: /etc/dynafdb/tls
+              readOnly: true
+            {{- end }}
       volumes:
         {{- include "dynafdb.volumes" . | nindent 8 }}
+        {{- if .Values.api.tls.secretName }}
+        - name: api-tls
+          secret:
+            secretName: {{ .Values.api.tls.secretName }}
+            defaultMode: 0440
+        {{- end }}
       {{- with .Values.api.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

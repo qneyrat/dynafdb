@@ -13,7 +13,7 @@ Port d'admin `-admin-listen` (`127.0.0.1:9100` par défaut : sans authentificati
 | `/metrics` | exposition Prometheus (registre propre au processus) |
 | `/healthz` | 200 tant que le processus tourne (liveness) |
 | `/readyz` | 200 si FDB répond et le catalogue se lit (une transaction, 2 s max, résultat gardé 1 s) ; 503 avec la raison sinon, et pendant l'arrêt (`draining`) |
-| `/debug/pprof/` | profils Go (`go tool pprof http://pod:9100/debug/pprof/profile`, avec `-admin-listen=:9100`) ; sauf `/debug/pprof/cmdline` (404 : la ligne de commande peut porter des secrets) |
+| `/debug/pprof/` | avec `-admin-pprof` seulement : profils Go (`go tool pprof http://pod:9100/debug/pprof/profile`, avec `-admin-listen=:9100`) ; sauf `/debug/pprof/cmdline` (404 : la ligne de commande peut porter des secrets) |
 
 Si le port est pris, le serveur logue `admin listener disabled` en erreur et continue à servir l'API.
 

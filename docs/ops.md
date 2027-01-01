@@ -22,6 +22,7 @@ Une cellule est un répertoire `["dynafdb", <cell>]` dans le cluster FDB (`-cell
 ```sh
 container build -f deploy/Dockerfile -t dynafdb:0.1.0 .   # Apple container, en dev
 docker build -f deploy/Dockerfile -t dynafdb:0.1.0 .      # ailleurs
+# release : --build-arg VERSION=1.0.0 --build-arg COMMIT=<sha>, lus par dynafdb -version et dynafdb_build_info
 ```
 
 - build Go avec cgo contre `libfdb_c` 7.4.8 (paquet `foundationdb-clients` officiel, sha256 vérifié) ;
@@ -46,11 +47,11 @@ Ce que le chart crée :
 - deux `Deployment` : `<release>-dynafdb-api` (`-roles api`, sans `replicas` quand l'HPA est actif) et `<release>-dynafdb-worker` (`-roles worker`) ;
 - le fichier cluster : un init container `fdb-kubernetes-monitor` copie la clé `cluster-file` de la ConfigMap `<cluster>-config`, écrite par l'opérateur, dans un `emptyDir` accessible en écriture. C'est ce que recommande l'opérateur : le client réécrit le fichier quand les coordinateurs changent. Le pod attend dans l'init container tant que la ConfigMap est vide ;
 - un `HorizontalPodAutoscaler` sur le CPU de l'API, un `PodDisruptionBudget` par rôle, un `Service` pour l'API et un `Service` headless pour le port d'admin ;
-- une `NetworkPolicy` sur les pods FDB : y accèdent les pods dynafdb (ports 4500 et 4501), les pods FDB entre eux (tous ports) et l'opérateur (tous ports, sélecteur réglable). FDB n'est pas une frontière de sécurité (plan §4.12) ;
-- une `NetworkPolicy` optionnelle sur les pods dynafdb (`dynafdb.networkPolicy.enabled`, désactivée par défaut, ajoutée après la revue du 22/12/2026) : port API ouvert à `apiFrom` (à tous si vide ; l'API entre régions passe aussi par ce port), port d'admin réservé à `adminFrom` (vide : aucun pod ; y mettre Prometheus pour le `ServiceMonitor`). Les sondes du kubelet viennent du nœud, que la plupart des CNI laissent passer ; sinon, ajouter le CIDR des nœuds à `adminFrom` (exemple commenté dans `values.yaml`) ;
+- une `NetworkPolicy` sur les pods FDB : y accèdent les pods dynafdb (port 4500 avec TLS, 4501 sans), les pods FDB entre eux (tous ports) et l'opérateur (tous ports, sélecteur réglable). FDB n'est pas une frontière de sécurité (plan §4.12) ;
+- une `NetworkPolicy` optionnelle sur les pods dynafdb (`dynafdb.networkPolicy.enabled`, active dans `values-prod.yaml`) : port API ouvert à `apiFrom` (à tous si vide ; l'API entre régions passe aussi par ce port), port d'admin réservé à `adminFrom` (vide : aucun pod ; y mettre Prometheus pour le `ServiceMonitor`). Les sondes du kubelet viennent du nœud, que la plupart des CNI laissent passer ; sinon, ajouter le CIDR des nœuds à `adminFrom` (exemple commenté dans `values.yaml`) ;
 - un `ServiceMonitor` optionnel (`/metrics` sur le port d'admin).
 
-Sondes : `/healthz` (vivant) et `/readyz` (FDB joignable, catalogue lisible, 503 pendant la vidange) sur le port d'admin `-admin-listen` (9100, `internal/obs`), qui sert aussi `/metrics` et pprof (sans `/debug/pprof/cmdline`, qui répond 404 : la ligne de commande peut porter des secrets), sur les deux rôles. Le binaire écoute par défaut sur `127.0.0.1:9100` ; le chart passe `-admin-listen=:<port>` pour les sondes et Prometheus. Ce port n'est pas authentifié : le restreindre par la `NetworkPolicy` ci-dessus. Avec `dynafdb.admin.enabled=false`, le chart passe `-admin-listen=` et l'API garde des sondes TCP sur son port.
+Sondes : `/healthz` (vivant) et `/readyz` (FDB joignable, catalogue lisible, 503 pendant la vidange) sur le port d'admin `-admin-listen` (9100, `internal/obs`), qui sert aussi `/metrics`, sur les deux rôles ; pprof seulement avec `-admin-pprof` (un profil du tas peut montrer des items ; `/debug/pprof/cmdline` répond toujours 404). Le binaire écoute par défaut sur `127.0.0.1:9100` ; le chart passe `-admin-listen=:<port>` pour les sondes et Prometheus. Ce port n'est pas authentifié : le restreindre par la `NetworkPolicy` ci-dessus. Avec `dynafdb.admin.enabled=false`, le chart passe `-admin-listen=` et l'API garde des sondes TCP sur son port.
 
 Délais HTTP : `-http-read-timeout` (1 min, requête entière), `-http-write-timeout` (2 min, API seulement ; relevé à read + 3 × `-fdb-retry-budget` s'il est laissé par défaut, refus au démarrage s'il est donné plus bas), `-http-idle-timeout` (2 min) ; 0 coupe chacun.
 
@@ -61,8 +62,63 @@ Les horloges des workers doivent être synchronisées (NTP) : les baux des jobs 
 ## Authentification et secrets
 
 - `-auth sigv4` vérifie la signature de chaque requête avec les clés du catalogue (`dynafdbctl keys create`) et n'accepte que les signatures dont la portée est la région `-region`, dans tous les modes (une cellule, `-cells`, `-peer-regions`) : une autre région reçoit `InvalidSignatureException` « Credential should be scoped to a valid region. », comme sur DynamoDB. `X-Amz-Target` doit être signé (tous les SDK le font) : sans cela, la cible pouvait passer de GetItem à DeleteItem sans casser la signature.
-- Elle authentifie sans autoriser : ni IAM, ni politique de ressource, ni droit par table ou par action. Toute clé valide a tous les droits sur toutes les tables, streams, backups et exports que sert le processus (avec `-cells`, les clés de `-placement-root` valent pour toutes les cellules derrière le routeur). Donner les clés aux seuls clients de confiance, une clé par application pour pouvoir la révoquer (`dynafdbctl keys disable` ou `keys delete`), et séparer les équipes par cellule ou par déploiement, pas par clé.
+- Chaque clé porte ses droits : des règles `actions:tables`, tout le reste est refusé (`AccessDeniedException`, comme IAM).
+
+  ```sh
+  dynafdbctl -cell prod keys create -name catalogue -allow '@read,@write:produits,produits-*'
+  dynafdbctl -cell prod keys create -name rapports -allow '@read:*' -allow 'ExportTableToPointInTime:*'
+  dynafdbctl -cell prod keys create -name exploitation -admin
+  dynafdbctl -cell prod keys rights <clé> -allow '@read:produits'   # remplace les droits
+  ```
+
+  Une action est un nom d'opération, un préfixe (`Describe*`), `*` ou un groupe (`@read`, `@write`, `@stream`) ; une table est un nom exact, un préfixe (`produits-*`) ou `*`. Transactions, batchs et PartiQL sont vérifiés table par table, avec l'action de chaque élément. Une opération sans table (`ListTables`) demande `*`. Pas de politique IAM ni de condition. Avec `-cells`, les clés de `-placement-root` valent pour toutes les cellules. Le secret n'est montré qu'à la création. Une clé créée avant les droits n'en a aucun : lui en donner avec `keys rights`.
+- `-auth none` et `-auth signed` acceptent n'importe qui. Le binaire refuse de démarrer ainsi sur une autre adresse que la boucle locale, sauf avec `-insecure`.
+- Les secrets des clés d'accès sont chiffrés dans FDB (AES-256-GCM) avec une clé maîtresse gardée hors de FDB : fichier `-master-key-file` ou variable `DYNAFDB_MASTER_KEYS`, `dynafdb.masterKey.secretName` dans le chart. **Garder une copie de cette clé hors du cluster** : sans elle, aucune clé d'accès ne marche après une restauration.
+- TLS de l'API : `-tls-cert` et `-tls-key` (`api.tls.secretName`), relus toutes les 30 s au plus tôt, donc un renouvellement ne demande pas de redémarrage. Sans TLS, les requêtes sont signées mais les items passent en clair.
+- TLS de FoundationDB : `fdb.tls`. Qui atteint un processus FDB lit et écrit tout, clés comprises ; le port 4500 n'accepte que les certificats signés par `ca.crt`. L'opérateur a besoin du sien (`FDB_TLS_CERTIFICATE_FILE`, `FDB_TLS_KEY_FILE`, `FDB_TLS_CA_FILE`).
+- Export et import S3 utilisent les droits du serveur : ils sont refusés sauf vers les buckets ou préfixes de `-s3-buckets` (`dynafdb.s3Buckets`).
+- Plafonds : `-max-inflight-body-bytes` (256 Mio de corps de requêtes en mémoire, 503 au-delà), `-max-connections` (10 000). Une requête refusée sur ses en-têtes n'est pas lue au-delà de 64 Kio.
+- Journal d'audit (`-audit-log`, stdout par défaut, lignes JSON `"msg":"audit"`) : opérations sur les tables, backups, exports et réglages, refus d'accès, échecs d'authentification (10 par seconde au plus, les autres sont comptés dans `suppressed`). Les lectures et écritures d'items réussies n'y sont pas, ni aucune valeur d'item. Ce que fait `dynafdbctl` n'y passe pas : le journal d'audit de Kubernetes (`exec`) le couvre.
+- Au repos, FDB n'écrit pas chiffré : `StorageClass` et buckets de sauvegarde chiffrés.
 - Secrets (clés S3 d'export et d'import, secret du groupe de régions) : dans `dynafdb.env` depuis un `Secret` Kubernetes (`valueFrom.secretKeyRef` vers `DYNAFDB_S3_ACCESS_KEY`, `DYNAFDB_S3_SECRET_KEY`, `DYNAFDB_REGION_SECRET`), ou par fichier (`-s3-secret-key-file`, `-region-secret-file`), jamais dans `extraArgs` : `-s3-secret-key` marche encore mais se voit dans la spec du pod et dans `ps`.
+
+### Préparer la production
+
+```sh
+echo "k1 $(openssl rand -base64 32)" > keys        # à copier dans le coffre de l'équipe, puis à effacer
+kubectl -n dynafdb create secret generic dynafdb-master-key --from-file=keys
+```
+
+Puis les Secrets `dynafdb-api-tls` (type `kubernetes.io/tls`) et `dynafdb-fdb-tls` (`tls.crt`, `tls.key`, `ca.crt`), que cert-manager sait produire, et le certificat de l'opérateur. Vérifier le contexte `kubectl` avant chaque commande.
+
+### Changer une clé d'accès
+
+Une clé désactivée cesse de marcher en 10 s au plus (cache des pods).
+
+1. `keys create` avec les mêmes droits, livrer la nouvelle clé à l'application.
+2. Quand le journal d'audit et l'application ne montrent plus l'ancienne : `keys disable <ancienne>`, attendre, puis `keys delete`.
+
+Clé compromise : `keys disable` tout de suite, puis chercher `"access_key":"<clé>"` dans le journal d'audit. Les lectures et écritures d'items réussies n'y figurent pas.
+
+### Changer la clé maîtresse
+
+1. Ajouter la nouvelle en **première** ligne du Secret, garder l'ancienne dessous. Redémarrer les pods (`kubectl rollout restart`).
+2. `dynafdbctl -cell <c> keys rewrap` rechiffre tous les secrets ; `keys list` montre la clé maîtresse de chacun.
+3. Retirer l'ancienne ligne, redémarrer. La garder au coffre tant qu'une sauvegarde d'avant l'étape 2 peut servir.
+
+Clé maîtresse compromise : la changer ne suffit pas, il faut aussi changer toutes les clés d'accès.
+
+### Passer un cluster FDB existant en TLS
+
+Suit la procédure de l'opérateur, jamais jouée ici sur Kubernetes.
+
+1. Certificat de l'opérateur, puis `fdb.tls.secretName` : les pods redémarrent avec leurs certificats, toujours en clair.
+2. `fdb.tls.enabled=true` et `fdb.tls.migrating=true` : les deux ports restent ouverts pendant la conversion.
+3. Une fois le cluster réconcilié et le fichier cluster en `:tls`, `fdb.tls.migrating=false`.
+
+### Format des données
+
+Chaque cellule porte un numéro de format (1 pour la v1). Un binaire qui en attend un autre refuse de démarrer au lieu d'écrire : revenir à la version qui correspond aux données.
 
 ## Backups et PITR
 
@@ -82,7 +138,7 @@ Les horloges des workers doivent être synchronisées (NTP) : les baux des jobs 
 
 `GOMEMLIMIT` prend la limite mémoire du conteneur ; Go 1.25 cale `GOMAXPROCS` sur la limite CPU du cgroup.
 
-En dev (`values-dev.yaml`) : redondance `single`, un processus storage et un log, faux domaines de panne, AIO coupé (comme les exemples de l'opérateur), une API sans HPA, un worker, `-auth none`.
+En dev (`values-dev.yaml`) : redondance `single`, un processus storage et un log, faux domaines de panne, AIO coupé (comme les exemples de l'opérateur), une API sans HPA, un worker, `-auth none -insecure`.
 
 ## Plusieurs processus en local
 

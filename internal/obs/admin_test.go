@@ -16,7 +16,7 @@ import (
 // unauthenticated admin listener. It answers 404 without them; the other
 // pprof endpoints stay.
 func TestAdminNoCmdline(t *testing.T) {
-	hs := httptest.NewServer(obs.New(obs.Config{}).Handler(nil))
+	hs := httptest.NewServer(obs.New(obs.Config{Pprof: true}).Handler(nil))
 	defer hs.Close()
 	get := func(path string) (int, string) {
 		resp, err := http.Get(hs.URL + path)
@@ -39,6 +39,22 @@ func TestAdminNoCmdline(t *testing.T) {
 	for _, p := range []string{"/debug/pprof/", "/debug/pprof/heap?debug=1", "/debug/pprof/goroutine?debug=1", "/debug/pprof/symbol", "/healthz", "/readyz", "/metrics"} {
 		if st, _ := get(p); st != http.StatusOK {
 			t.Errorf("%s: %d, want 200", p, st)
+		}
+	}
+}
+
+// TestPprofOffByDefault: no profile without Config.Pprof.
+func TestPprofOffByDefault(t *testing.T) {
+	hs := httptest.NewServer(obs.New(obs.Config{}).Handler(nil))
+	defer hs.Close()
+	for p, want := range map[string]int{"/debug/pprof/": 404, "/debug/pprof/heap": 404, "/debug/pprof/profile": 404, "/healthz": 200} {
+		resp, err := http.Get(hs.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("%s: %d, want %d", p, resp.StatusCode, want)
 		}
 	}
 }

@@ -4,6 +4,7 @@
 # Build from the repository root (the context is the whole module):
 #   container build -f deploy/Dockerfile -t dynafdb:dev .      # Apple container
 #   docker build -f deploy/Dockerfile -t dynafdb:dev .         # elsewhere
+# Release builds add --build-arg VERSION=1.0.0 --build-arg COMMIT=<sha>.
 #
 # Runtime: debian bookworm-slim, libfdb_c and fdbcli from the official
 # foundationdb-clients package (checksums pinned below), user 10001 without
@@ -11,11 +12,11 @@
 # or -cluster-file; on Kubernetes it is the ConfigMap the operator writes
 # (deploy/k8s).
 
-ARG GO_VERSION=1.25
+# Base images are pinned by digest; Dependabot proposes the new ones.
 ARG FDB_VERSION=7.4.8
 
 # --- libfdb_c, headers and fdbcli, from the release .deb ---
-FROM debian:bookworm-slim AS fdb
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS fdb
 ARG FDB_VERSION
 ARG TARGETARCH
 # sha256 of foundationdb-clients_7.4.8-1_<arch>.deb (GitHub release
@@ -36,7 +37,7 @@ RUN set -eux; \
     mkdir /fdb; dpkg-deb -x "/tmp/$f" /fdb; rm "/tmp/$f"
 
 # --- build ---
-FROM golang:${GO_VERSION}-bookworm AS build
+FROM golang:1.26.12-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS build
 COPY --from=fdb /fdb/usr/include/foundationdb /usr/include/foundationdb
 COPY --from=fdb /fdb/usr/lib/libfdb_c.so /usr/lib/libfdb_c.so
 RUN ldconfig
@@ -46,12 +47,16 @@ RUN --mount=type=cache,target=/root/go/pkg/mod go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 ENV CGO_ENABLED=1 GOFLAGS=-buildvcs=false
+ARG VERSION=dev
+ARG COMMIT=
 RUN --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -ldflags="-s -w" -o /out/dynafdb ./cmd/dynafdb && \
-    go build -trimpath -ldflags="-s -w" -o /out/dynafdbctl ./cmd/dynafdbctl
+    V=github.com/qneyrat/dynafdb/internal/version; \
+    export LDFLAGS="-s -w -X $V.Version=$VERSION -X $V.Commit=$COMMIT"; \
+    go build -trimpath -ldflags="$LDFLAGS" -o /out/dynafdb ./cmd/dynafdb && \
+    go build -trimpath -ldflags="$LDFLAGS" -o /out/dynafdbctl ./cmd/dynafdbctl
 
 # --- runtime ---
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 ARG FDB_VERSION
 LABEL org.opencontainers.image.title="dynafdb" \
       org.opencontainers.image.description="DynamoDB API on FoundationDB" \

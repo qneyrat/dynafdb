@@ -1,16 +1,29 @@
 # Production starting point (docs/ops.md, "Dimensionnement de départ"):
 # FDB double redundancy, ssd-2, 6 storage + 4 log + 6 stateless processes
-# on distinct hosts; API from 3 to 20 pods on CPU; 2 workers; SigV4.
+# on distinct hosts; API from 3 to 20 pods on CPU; 2 workers; SigV4, TLS on
+# the API and in FDB, network policies. Before installing, create the
+# Secrets dynafdb-master-key, dynafdb-api-tls and dynafdb-fdb-tls, give the
+# operator a certificate, and check the names marked "adapt".
 #   helm template prod deploy/k8s/dynafdb -f deploy/k8s/dynafdb/values-prod.yaml
 image:
-  repository: registry.example.com/dynafdb
-  tag: "0.1.0"
+  repository: ghcr.io/qneyrat/dynafdb   # tag: the chart's appVersion
 dynafdb:
   cell: prod
   auth: sigv4
   region: eu-west-1
   account: "000000000000"
+  masterKey:
+    secretName: dynafdb-master-key
+  networkPolicy:
+    enabled: true
+    adminFrom:                 # adapt: Prometheus, and the nodes if the CNI filters the probes
+      - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+        podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+    egress:
+      enabled: true            # DNS and FDB only; add S3 for export and import
 api:
+  tls:
+    secretName: dynafdb-api-tls
   hpa:
     enabled: true
     minReplicas: 3
@@ -35,6 +48,9 @@ worker:
     limits: {memory: 2Gi}
 fdb:
   version: 7.4.8
+  tls:
+    enabled: true
+    secretName: dynafdb-fdb-tls
   redundancyMode: double
   storageEngine: ssd-2
   faultDomainKey: kubernetes.io/hostname
@@ -47,7 +63,7 @@ fdb:
     storage: 6
     log: 4
     stateless: 6
-  storageClassName: fast-ssd
+  storageClassName: fast-ssd   # adapt: SSD, encrypted at rest
   storage:
     volumeSize: 512Gi
     resources:

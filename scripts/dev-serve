@@ -51,7 +51,7 @@ for n in $(env | sed -n 's/^\(DYNAFDB_[A-Za-z0-9_]*\)=.*/\1/p'); do
   if printenv "$n" >/dev/null; then envs="$envs -e $n"; fi
 done
 # shellcheck disable=SC2086 # $envs: -e NAME pairs, names only
-container exec -d $envs "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none -throttle=off $* >$log 2>&1" >/dev/null
+container exec -d $envs "$c" sh -c "exec $bin -listen 0.0.0.0:$port -cell dev -auth none -insecure -s3-buckets '*' -admin-pprof -throttle=off $* >$log 2>&1" >/dev/null
 ip=$(container ls | awk -v c="$c" '$1==c {split($6,a,"/"); print a[1]}')
 url=http://$ip:$port
 [ "$port" = 8000 ] && url=http://localhost:8000
