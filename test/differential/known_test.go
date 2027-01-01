@@ -46,6 +46,7 @@ func TestKnownWordings(t *testing.T) {
 		{"UpdateTimeToLive", "message", "TimeToLive is active on a different AttributeName", "TimeToLive is active on a different AttributeName: current AttributeName is x", "TimeToLive is already enabled"},
 		{"TransactWriteItems", "message", badPath, duplicate, "Transaction request cannot include more"},
 		{"TransactWriteItems", "message", emptyKey, duplicate, "The provided key element does not match the schema"},
+		{"TransactWriteItems", "message", badPath, emptyKey, "The provided key element does not match the schema"},
 		{"BatchWriteItem", "message", emptyKey, indexType, "The provided key element does not match the schema"},
 		{"PutItem", "message", emptyKey, badType, "The provided key element does not match the schema"},
 		{"PutItem", "message", msgIndexKeyType, badType, "The provided key element does not match the schema"},

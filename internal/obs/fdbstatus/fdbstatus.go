@@ -99,6 +99,15 @@ type Summary struct {
 	DiskFreeRatioMin     float64 `json:"disk_free_ratio_min"`
 	PartitionsCount      int64   `json:"partitions_count"`
 
+	// Backup of the whole cluster (fdbbackup: the operator's
+	// FoundationDBBackup). BackupRestorable: a running backup can be
+	// restored. BackupRestorableAge: seconds since the most recent moment it
+	// restores to, the data a loss of the cluster would cost now. The
+	// agents write this part of the document: once they are all dead it
+	// stays as they left it, so the age of their report is counted too.
+	BackupRestorable    bool    `json:"backup_restorable"`
+	BackupRestorableAge float64 `json:"backup_restorable_age_seconds"`
+
 	// Messages are the names of the cluster and client messages
 	// (unreachable_processes, storage_servers_error...), sorted, unique.
 	Messages []string `json:"messages,omitempty"`
@@ -210,6 +219,16 @@ type doc struct {
 			LeastSpaceLog     int64 `json:"least_operating_space_bytes_log_server"`
 			PartitionsCount   int64 `json:"partitions_count"`
 		} `json:"data"`
+		Layers struct {
+			Backup struct {
+				LastUpdated float64 `json:"last_updated"`
+				Tags        map[string]struct {
+					Running       bool    `json:"running_backup"`
+					Restorable    bool    `json:"running_backup_is_restorable"`
+					SecondsBehind float64 `json:"last_restorable_seconds_behind"`
+				} `json:"tags"`
+			} `json:"backup"`
+		} `json:"layers"`
 		Messages []message `json:"messages"`
 	} `json:"cluster"`
 }
@@ -292,6 +311,16 @@ func Parse(raw []byte) (*Summary, error) {
 		s.KVSizeBytes, s.DiskUsedBytes = dd.TotalKVSize, dd.TotalDiskUsed
 		s.LeastSpaceStorage, s.LeastSpaceLog = dd.LeastSpaceStorage, dd.LeastSpaceLog
 		s.PartitionsCount = dd.PartitionsCount
+		b := c.Layers.Backup
+		stale := max(0, float64(d.Client.Timestamp)-b.LastUpdated)
+		for _, t := range b.Tags {
+			if !t.Running || !t.Restorable {
+				continue
+			}
+			if age := t.SecondsBehind + stale; !s.BackupRestorable || age < s.BackupRestorableAge {
+				s.BackupRestorable, s.BackupRestorableAge = true, age
+			}
+		}
 		for _, m := range c.Messages {
 			msgs[m.Name] = true
 		}

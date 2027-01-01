@@ -1,0 +1,91 @@
+{{- if .Values.fdb.backup.enabled }}
+{{- $b := .Values.fdb.backup }}
+{{- $tls := default .Values.fdb.tls.secretName $b.tlsSecretName }}
+{{- if not (and $b.accountName $b.credentialsSecretName) }}
+{{- fail "fdb.backup.enabled needs fdb.backup.accountName and fdb.backup.credentialsSecretName" }}
+{{- end }}
+{{- if and (not $tls) (not (has "secure_connection=0" $b.urlParameters)) }}
+{{- fail "fdb.backup over TLS needs fdb.backup.tlsSecretName (or fdb.tls.secretName), whose ca.crt holds the object store's root CA" }}
+{{- end }}
+# Continuous backup of the whole FoundationDB cluster to an S3-compatible
+# store, run by the fdb-kubernetes-operator v2.x (docs/manual/backup.md at
+# tag v2.41.0): it deploys the agents and starts the backup. Restoring:
+# docs/ops.md.
+apiVersion: apps.foundationdb.org/v1beta2
+kind: FoundationDBBackup
+metadata:
+  name: {{ include "dynafdb.fdbClusterName" . }}
+  labels:
+    {{- include "dynafdb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: foundationdb-backup
+spec:
+  version: {{ .Values.fdb.version | quote }}
+  imageType: {{ .Values.fdb.imageType }}
+  clusterName: {{ include "dynafdb.fdbClusterName" . }}
+  backupState: {{ $b.state }}
+  backupMode: continuous
+  deletionPolicy: noop
+  agentCount: {{ $b.agentCount }}
+  snapshotPeriodSeconds: {{ int $b.snapshotPeriodSeconds }}
+  blobStoreConfiguration:
+    accountName: {{ $b.accountName | quote }}
+    bucket: {{ $b.bucket | quote }}
+    backupName: {{ default (include "dynafdb.fdbClusterName" .) $b.backupName | quote }}
+    {{- with $b.urlParameters }}
+    urlParameters:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- if $b.encryptionKeySecretName }}
+  encryptionKeyPath: /var/backup-key/key
+  {{- end }}
+  podTemplateSpec:
+    metadata:
+      labels:
+        {{- include "dynafdb.fdbBackupSelector" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsUser: 4059
+        runAsGroup: 4059
+        fsGroup: 4059
+      containers:
+        - name: foundationdb
+          env:
+            - name: FDB_BLOB_CREDENTIALS
+              value: /var/backup-credentials/credentials
+            {{- if $tls }}
+            {{- include "dynafdb.fdbTLSEnv" . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml $b.resources | nindent 12 }}
+          volumeMounts:
+            - name: backup-credentials
+              mountPath: /var/backup-credentials
+              readOnly: true
+            {{- if $tls }}
+            - name: fdb-tls
+              mountPath: /var/fdb-tls
+              readOnly: true
+            {{- end }}
+            {{- if $b.encryptionKeySecretName }}
+            - name: backup-key
+              mountPath: /var/backup-key
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: backup-credentials
+          secret:
+            secretName: {{ $b.credentialsSecretName }}
+            defaultMode: 0440
+        {{- if $tls }}
+        - name: fdb-tls
+          secret:
+            secretName: {{ $tls }}
+            defaultMode: 0440
+        {{- end }}
+        {{- if $b.encryptionKeySecretName }}
+        - name: backup-key
+          secret:
+            secretName: {{ $b.encryptionKeySecretName }}
+            defaultMode: 0440
+        {{- end }}
+{{- end }}

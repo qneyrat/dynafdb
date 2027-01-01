@@ -66,6 +66,8 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
       - name: go test -race
+        env:
+          DYNAFDB_REQUIRE_RESTORE: "1" # test/restore must not skip here
         run: go test -race -count=1 -timeout 35m ./...
 
       - name: FoundationDB status on failure
@@ -90,9 +92,10 @@ jobs:
           (cd "$d" && curl -fsSLO "$base/kubeconform-linux-amd64.tar.gz" && curl -fsSLO "$base/CHECKSUMS" \
             && sha256sum --ignore-missing -c CHECKSUMS && tar xzf kubeconform-linux-amd64.tar.gz kubeconform)
           curl -fsSLo "$d/fdb.yaml" "https://raw.githubusercontent.com/FoundationDB/fdb-kubernetes-operator/$FDB_OPERATOR_VERSION/config/crd/bases/apps.foundationdb.org_foundationdbclusters.yaml"
+          curl -fsSLo "$d/bk.yaml" "https://raw.githubusercontent.com/FoundationDB/fdb-kubernetes-operator/$FDB_OPERATOR_VERSION/config/crd/bases/apps.foundationdb.org_foundationdbbackups.yaml"
           curl -fsSLo "$d/sm.yaml" "https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/$PROMETHEUS_OPERATOR_VERSION/example/prometheus-operator-crd/monitoring.coreos.com_servicemonitors.yaml"
           python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y python3-yaml
-          python3 deploy/k8s/crd-schemas.py "$d/schemas" "$d/fdb.yaml" "$d/sm.yaml"
+          python3 deploy/k8s/crd-schemas.py "$d/schemas" "$d/fdb.yaml" "$d/bk.yaml" "$d/sm.yaml"
           KUBECONFORM=$d/kubeconform SCHEMAS=$d/schemas sh deploy/k8s/validate.sh "$d/out"
 
   image:

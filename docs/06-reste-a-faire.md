@@ -60,6 +60,7 @@ Trois tests passaient avant et ne passent plus :
 - [x] Corriger `docs/dev.md` : Local sert à aller vite, la suite mesurée tranche.
 - [x] Ce qui change le comportement, puis les messages, par famille. Il reste 9 tests en échec dans `test_expected_operand_types`, 28 dans `test_request_nesting_depth`, 6 dans `test_empty_expression`, aucun dans `test_expression_semantics` et `test_binary_base64`.
 - [x] `test/smoke.py` et `test/differential` : les écarts voulus sont écrits un par un. `smoke.py` : 31 étapes, aucun écart inattendu.
+- [ ] `test/differential` : avec une graine jamais essayée (`DIFF_SEED=90210`, 6 000 opérations, 2027-01-01), 9 familles d'écarts restent sans règle. Aucune ne touche aux données et aucune ne montre un défaut de dynafdb : 5 portent sur la capacité annoncée (clé d'index vide facturée par Local, lecture de la table comptée alors que l'index suffit, suppression d'un item absent dans une transaction), 4 sur l'erreur citée quand une requête en contient deux, dont une mesurée sur le service par ExtendDB (type d'une clé d'index avant la condition). Écrire leurs règles, puis essayer d'autres graines.
 
 Les 195 échecs restants :
 
@@ -93,9 +94,10 @@ Fait. `CreateTable`, `UpdateTable`, `ImportTable` et les restaurations vérifien
 
 ## Étape 4 : ne pas perdre de données (lot 2)
 
-- [ ] Sauvegarder le cluster entier. Le chart ne contient aucun `FoundationDBBackup`, et les backups de l'API vivent dans le même FDB que les tables.
-- [ ] Restaurer dans un cluster vide, comparer item par item, mesurer RPO et RTO.
-- [ ] Ajouter une alerte sur l'âge de la dernière sauvegarde : aucune des 17 alertes ne la couvre.
+- [x] Sauvegarder le cluster entier : `fdb.backup` dans le chart (`FoundationDBBackup`, chiffré). Validé contre les schémas de l'opérateur ; reste à l'essayer sur un vrai cluster et vers un vrai S3 (étape 5).
+- [x] Restaurer dans un cluster vide et comparer item par item : `test/restore`, en CI. Tables, index, stream, jetons, backup à la demande et PITR reviennent à une même écriture. 24 à 27 s d'écritures perdues, 23 à 29 s pour resservir, sur un petit cluster. Reste à mesurer sur un volume réel.
+- [x] Le test a montré une étape absente des docs de FDB et de l'opérateur lues pour ce travail : avancer la version du cluster restauré, sinon les consommateurs de streams sautent des enregistrements sans erreur ([ops.md](ops.md)).
+- [x] Alerte sur l'âge de la sauvegarde : `DynafdbFDBBackupStale`. Elle voit aussi la mort des agents, que `status json` cache.
 - [ ] Figer un jeu de données v1, relu en CI par chaque version suivante.
 - [ ] Refaire les 10 000 historiques de linéarisabilité et les scénarios de backup et d'export sur `release-v1`.
 - [ ] Relire une seconde fois le chemin d'écriture : la première revue y a trouvé des écritures perdues malgré des tests verts.

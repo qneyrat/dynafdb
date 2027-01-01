@@ -43,6 +43,12 @@ app.kubernetes.io/name: {{ include "dynafdb.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
+{{/* Labels of the backup agents, allowed in by the FDB NetworkPolicy. */}}
+{{- define "dynafdb.fdbBackupSelector" -}}
+app.kubernetes.io/name: {{ include "dynafdb.name" . }}-backup
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
 {{- define "dynafdb.selectorLabels" -}}
 {{ include "dynafdb.podSelector" .root }}
 app.kubernetes.io/component: {{ .component }}
