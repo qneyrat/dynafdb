@@ -283,6 +283,12 @@ var knownRules = []knownRule{
 		return r.Op.Target == "TransactWriteItems" && d.Path == "message" && errType(r.Oracle) == "ValidationException" &&
 			strings.HasPrefix(msg, msgEmptyIndexKey) && d.Ours == txn.MsgDuplicateItem
 	}},
+	{"TransactWriteItems with an empty index key and an Update that cannot apply: we find the first before any item is read (package txn doc.go), DynamoDB Local the second when it reads the items; both refuse the request", func(r Result, d Diff) bool {
+		msg, _ := d.Oracle.(string)
+		ours, _ := d.Ours.(string)
+		return r.Op.Target == "TransactWriteItems" && d.Path == "message" && errType(r.Oracle) == "ValidationException" && errType(r.Ours) == "ValidationException" &&
+			runTimeUpdateError(msg) && strings.HasPrefix(ours, msgEmptyIndexKey)
+	}},
 	{"TransactWriteItems with two actions on one item: DynamoDB Local evaluates first a failing ConditionCheck, and cancels, or an Update that cannot apply and fails with its message; we reject the request as documented (ValidationException)", func(r Result, d Diff) bool {
 		m, _ := r.Ours.(map[string]any)
 		if r.Op.Target != "TransactWriteItems" || m["message"] != txn.MsgDuplicateItem {

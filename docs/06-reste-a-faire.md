@@ -60,6 +60,7 @@ Trois tests passaient avant et ne passent plus :
 - [x] Corriger `docs/dev.md` : Local sert à aller vite, la suite mesurée tranche.
 - [x] Ce qui change le comportement, puis les messages, par famille. Il reste 9 tests en échec dans `test_expected_operand_types`, 28 dans `test_request_nesting_depth`, 6 dans `test_empty_expression`, aucun dans `test_expression_semantics` et `test_binary_base64`.
 - [x] `test/smoke.py` et `test/differential` : les écarts voulus sont écrits un par un. `smoke.py` : 31 étapes, aucun écart inattendu.
+- [ ] `test/differential` : avec une graine jamais essayée (`DIFF_SEED=90210`, 6 000 opérations, 2027-01-01), 9 familles d'écarts restent sans règle. Aucune ne touche aux données et aucune ne montre un défaut de dynafdb : 5 portent sur la capacité annoncée (clé d'index vide facturée par Local, lecture de la table comptée alors que l'index suffit, suppression d'un item absent dans une transaction), 4 sur l'erreur citée quand une requête en contient deux, dont une mesurée sur le service par ExtendDB (type d'une clé d'index avant la condition). Écrire leurs règles, puis essayer d'autres graines.
 
 Les 195 échecs restants :
 
