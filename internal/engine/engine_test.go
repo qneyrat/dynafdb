@@ -406,6 +406,64 @@ func TestMarkerGC(t *testing.T) {
 	}
 }
 
+// The markers the cell keeps (batch groups, CreateTable, DeleteTable) are
+// collected once old, and only then.
+func TestCellMarkerGC(t *testing.T) {
+	ctx := context.Background()
+	e, cat := newEngine(t)
+	createTable(t, cat, "one", false)
+	createTable(t, cat, "two", false)
+	for i := range 40 { // over several shards
+		it := types.Item{"pk": types.S(fmt.Sprint(i))}
+		if _, err := e.BatchWriteItem(ctx, &api.BatchWriteItemInput{RequestItems: map[string][]api.WriteRequest{
+			"one": {{PutRequest: &api.PutRequest{Item: it}}}, "two": {{PutRequest: &api.PutRequest{Item: it}}}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir, err := e.DB.Dir(ctx, "markers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func() int {
+		n, err := fdbx.Read(ctx, e.DB, func(tr fdb.ReadTransaction) (int, error) {
+			b, en := dir.FDBRangeKeys()
+			kvs, err := fdbx.ReadAll(tr, b.FDBKey(), en.FDBKey())
+			return len(kvs), err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	gc := func(ahead time.Duration) {
+		t.Helper()
+		e.MarkerGCNow = func() time.Time { return time.Now().Add(ahead) }
+		q, err := jobs.NewQueue(ctx, e.DB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := q.Enqueue(ctx, engine.KindMarkerGC, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		reg := jobs.NewRegistry()
+		reg.Register(engine.KindMarkerGC, e.MarkerGCHandler())
+		if n, err := (&jobs.Runner{Queue: q, Registry: reg}).RunOnce(ctx); err != nil || n != 1 {
+			t.Fatalf("gc run %d %v", n, err)
+		}
+	}
+	if n := count(); n != 42 {
+		t.Fatalf("%d markers, want 40 batches and 2 CreateTable", n)
+	}
+	gc(engine.MarkerTTL - time.Minute)
+	if n := count(); n != 42 {
+		t.Errorf("%d markers after an early GC, want 42", n)
+	}
+	gc(engine.MarkerTTL + time.Minute)
+	if n := count(); n != 0 {
+		t.Errorf("%d markers after the GC, want none", n)
+	}
+}
+
 // A non-idempotent write returning a 400 KB item: its marker spans several
 // FDB values, survives an unknown commit result and is collected whole.
 func TestLargeResponseMarker(t *testing.T) {

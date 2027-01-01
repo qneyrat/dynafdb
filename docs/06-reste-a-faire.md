@@ -99,8 +99,17 @@ Fait. `CreateTable`, `UpdateTable`, `ImportTable` et les restaurations vérifien
 - [x] Le test a montré une étape absente des docs de FDB et de l'opérateur lues pour ce travail : avancer la version du cluster restauré, sinon les consommateurs de streams sautent des enregistrements sans erreur ([ops.md](ops.md)).
 - [x] Alerte sur l'âge de la sauvegarde : `DynafdbFDBBackupStale`. Elle voit aussi la mort des agents, que `status json` cache.
 - [ ] Figer un jeu de données v1, relu en CI par chaque version suivante.
-- [ ] Refaire les 10 000 historiques de linéarisabilité et les scénarios de backup et d'export sur `release-v1`.
-- [ ] Relire une seconde fois le chemin d'écriture : la première revue y a trouvé des écritures perdues malgré des tests verts.
+- [x] Refaire les 10 000 historiques de linéarisabilité et le scénario de backup. Le scénario d'export vers un vrai S3 attend l'étape 5.
+- [x] Relire une seconde fois le chemin d'écriture (2027-01-01, deux relecteurs). Sept défauts prouvés par des tests, corrigés :
+  - Un commit à l'issue inconnue, puis une table supprimée avant la nouvelle tentative : un lot pouvait dire non appliquées des écritures qui l'étaient (les renvoyer effaçait des écritures plus récentes), un `DeleteTable` pouvait supprimer aussi la table recréée sous le même nom, un `CreateTable` pouvait faire revenir une table supprimée.
+  - `BatchExecuteStatement` : une instruction à bout de tentatives faisait échouer tout le lot, que le SDK renvoyait ; les instructions déjà appliquées l'étaient deux fois.
+  - PartiQL à bout de tentatives répondait 500 au lieu de 503 (introduit à l'étape 2).
+  - Une entrée de GSI plus longue que la limite de FoundationDB bloquait la création de l'index ; l'item est maintenant refusé, ou sauté s'il existait avant.
+  - Déplacement de table : jetons contenant un octet nul perdus.
+- [x] Tests de charge des relecteurs gardés : `test/stress` en CI, TTL et backups avec `DYNAFDB_STRESS=1`.
+- [ ] À plusieurs cellules (expérimental), une part d'un `BatchExecuteStatement` qui finit en 5xx fait encore échouer toute la requête (`internal/placement/multi.go`), après que les autres parts ont écrit.
+- [ ] À mesurer : l'export incrémental d'une table très modifiée lit jusqu'à 10 000 anciennes images une par une dans une transaction de 5 s (`filesStep`, `internal/export`) ; il pourrait ne jamais finir. Vu à la lecture, pas reproduit.
+- [ ] À borner : chaque stream ouvert depuis 24 h reste dans le descripteur de la table (100 Ko au plus) ; plusieurs centaines d'activations par jour pourraient le remplir. Vu à la lecture, pas reproduit.
 
 ## Étape 5 : un vrai cluster (lot 3)
 

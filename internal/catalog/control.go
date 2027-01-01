@@ -68,15 +68,15 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 	if t.Stream.Enabled {
 		t.Stream.Label = StreamLabel(now)
 	}
-	created, err := fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (*Table, error) {
+	// The marker answers a retry whose commit had an unknown result: by then
+	// the table may be there, or deleted again by another client.
+	var mine *Table
+	created, err := fdbx.RunIdempotent(ctx, c.db, ownMarker(c, &mine), func(tr fdb.Transaction) (*Table, error) {
 		cur, err := c.ReadForUpdate(tr, t.Name)
 		if err != nil {
 			return nil, err
 		}
 		if cur != nil {
-			if cur.ID == t.ID { // our own commit, retried after an unknown result
-				return cur, nil
-			}
 			return nil, TableExists(t.Name)
 		}
 		nt := t.Clone()
@@ -97,6 +97,7 @@ func (c *Catalog) CreateTable(ctx context.Context, in *api.CreateTableInput) (*a
 		if err := c.Save(tr, nt); err != nil {
 			return nil, err
 		}
+		mine = nt
 		return nt, nil
 	})
 	if err != nil {
@@ -183,22 +184,19 @@ func (c *Catalog) DeleteTable(ctx context.Context, in *api.DeleteTableInput) (*a
 	if err != nil {
 		return nil, err
 	}
-	var mine *Table // set once an attempt has marked the table
-	marked, err := fdbx.Run(ctx, c.db, func(tr fdb.Transaction) (*Table, error) {
+	// The marker answers a retry whose commit had an unknown result: by then
+	// the table may be dropped, and another one created under its name, which
+	// this request must not touch.
+	var mine *Table
+	marked, err := fdbx.RunIdempotent(ctx, c.db, ownMarker(c, &mine), func(tr fdb.Transaction) (*Table, error) {
 		cur, err := c.ReadForUpdate(tr, name)
 		if err != nil {
 			return nil, err
 		}
 		if cur == nil {
-			if mine != nil { // dropped meanwhile, after our marking
-				return mine, nil
-			}
 			return nil, TableNotFound(name)
 		}
 		if cur.Status == StatusDeleting {
-			if mine != nil && mine.ID == cur.ID {
-				return cur, nil
-			}
 			return nil, protocol.NewResourceInUseException("Attempt to change a resource which is still in use: Table is being deleted: " + name)
 		}
 		if cur.Status == StatusCreating { // a restore target (package backup)

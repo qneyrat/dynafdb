@@ -47,9 +47,13 @@ func (x *Executor) TokensOf(tr fdb.ReadTransaction, table string, begin []byte, 
 	}
 	var groups []group
 	for _, kv := range kvs {
-		if n := len(groups); n > 0 && bytes.HasPrefix(kv.Key, groups[n-1].key) && len(kv.Key) > len(groups[n-1].key) {
-			groups[n-1].rec.Pieces = append(groups[n-1].rec.Pieces, kv.Value)
-			continue
+		if n := len(groups); n > 0 {
+			// Not a mere prefix: the key of token "a\x00b" starts with the
+			// whole key of token "a".
+			if _, e := keys.ComponentRange(groups[n-1].key); bytes.Compare(kv.Key, e) < 0 {
+				groups[n-1].rec.Pieces = append(groups[n-1].rec.Pieces, kv.Value)
+				continue
+			}
 		}
 		tok, err := keys.DecodeTokenKey(x.space, kv.Key)
 		if err != nil {

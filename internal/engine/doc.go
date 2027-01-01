@@ -70,7 +70,9 @@
 // returning nothing): replayed after commit_unknown_result, such a write
 // can land after another client's write and undo it (decision D20, found
 // by test/linearizability). BatchWriteItem's groups (runGroup) have one
-// marker each, in the space of the group's first table. The marker is
+// marker each, kept by the cell (catalog.CellMarkerKey): a group writes
+// several tables, and the deletion of one clears what its space holds
+// (TestBatchMarkerOutlivesTable). The marker of a single write is
 // keys.MarkerKey(T, markerID), markerID = MarkerID(now): "t", the Unix
 // milliseconds in 16 hexadecimal digits, "-", a UUID, chosen once per
 // Write before the retry loop; it stores the response
@@ -79,7 +81,7 @@
 // response carries a large item. After commit_unknown_result the
 // stored response is returned and the write is not applied twice.
 // MarkerGCHandler (job KindMarkerGC, scheduled every MarkerGCEvery by the
-// items feature) clears, table after table, the time-ordered markers older
+// items feature) clears, for the cell then table after table, the time-ordered markers older
 // than MarkerTTL (10 min) with one ClearRange, then scans the others
 // (UUID IDs of the control plane and TTL, which sort before) a batch per
 // step and clears those whose stored time is older.

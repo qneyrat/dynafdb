@@ -224,8 +224,17 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 		return c != nil && *c
 	}
 	gate := capacity.GateFrom(ctx) // throttling, as for BatchGetItem and BatchWriteItem
+	// Once a statement has written, the request no longer fails as a whole:
+	// the SDKs send a request answered 5xx again, and the operation has no
+	// token, so that write would land twice. The statement at fault and
+	// those after it, which do not run, get the error instead.
+	wrote := false
+	var broken error
 	for i, en := range ents {
 		r := &out.Responses[i]
+		if en.err == nil && broken != nil {
+			en.err, en.named = broken, true
+		}
 		if en.err == nil && gate != nil {
 			kind, units := capacity.Read, 0.5
 			if consistent(i) {
@@ -252,7 +261,10 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 			st, c, err := x.Engine.PointReads(ctx, en.c.t, []types.Item{en.key}, consistent(i), 0)
 			if err != nil {
 				if _, ok := protocol.AsError(err); !ok {
-					return nil, err
+					if !wrote {
+						return nil, err
+					}
+					broken = err
 				}
 				r.Error = statementError(err)
 				continue
@@ -267,7 +279,10 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 		res, err := x.Engine.Write(ctx, engine.OriginFromContext(ctx, "BatchExecuteStatement"), en.op)
 		if err != nil {
 			if _, ok := protocol.AsError(err); !ok {
-				return nil, err
+				if !wrote {
+					return nil, err
+				}
+				broken = err
 			}
 			if res != nil {
 				failed[en.c.t.Name] += res.Consumed.Table
@@ -278,6 +293,7 @@ func (x *Executor) BatchExecuteStatement(ctx context.Context, in *api.BatchExecu
 			r.Error = statementError(err)
 			continue
 		}
+		wrote = true
 		add(res.Consumed)
 		if en.c.plan.Returning != "" && len(res.Attributes) > 0 {
 			r.Item = res.Attributes

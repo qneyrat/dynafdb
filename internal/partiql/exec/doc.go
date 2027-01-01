@@ -64,6 +64,13 @@
 //
 // # Batches and transactions
 //
+// BatchExecuteStatement answers an error of ours (a spent retry budget) for
+// the whole request only when no statement has written yet. After one has,
+// the statement at fault and those after it, which do not run, get
+// InternalServerError in Responses: the SDKs resend a request answered 5xx,
+// and the writes already made would be applied twice
+// (TestBatchStatementBudgetSpentAfterWrite).
+//
 // BatchExecuteStatement: all reads (point reads by full key, "Select
 // statements within BatchExecuteStatement must specify the primary key in
 // the where clause.") or all writes ("Read and write requests together in

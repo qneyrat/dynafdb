@@ -18,7 +18,10 @@ const (
 	// values of a multi-attribute GSI key add up to more than the limit;
 	// HASH or RANGE, the attributes present, the index, the limit, the
 	// size.
-	MsgIndexKeyAggregate         = "Aggregate size for %s key attributes %s of index %s has exceeded limit %d bytes, with actual size %d bytes"
+	MsgIndexKeyAggregate = "Aggregate size for %s key attributes %s of index %s has exceeded limit %d bytes, with actual size %d bytes"
+	// MsgEntryTooLarge has no counterpart on DynamoDB, which stores the
+	// item: the index, the size, MaxEntryKey.
+	MsgEntryTooLarge             = "One or more parameter values were invalid: the keys of the item and of index %s take %d bytes once encoded, over dynafdb's limit of %d (a 0x00 byte takes two)"
 	MsgIndexKeyEmptyBinaryUpdate = "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty binary value."
 )
 
@@ -42,8 +45,42 @@ const (
 //
 // The whole item is checked, not only the updated attributes: DynamoDB
 // rejects an update of an unrelated attribute on an item that violates a
-// GSI created after it was written. DELETING indexes are ignored.
-func (Hook) ValidateItem(t *catalog.Table, kind engine.WriteKind, item types.Item) error {
+// GSI created after it was written. DELETING indexes are ignored. Last, an
+// item whose entry key is over MaxEntryKey is refused: a limit of ours.
+func (h Hook) ValidateItem(t *catalog.Table, kind engine.WriteKind, item types.Item) error {
+	if err := h.validateKeys(t, kind, item); err != nil {
+		return err
+	}
+	return checkEntries(t, item)
+}
+
+// checkEntries refuses an item with an entry key over MaxEntryKey. Only a
+// GSI holds four key values, and only 0x00 bytes, two in a key, can bring
+// them there: most items are cleared by their sizes alone.
+func checkEntries(t *catalog.Table, item types.Item) error {
+	for _, ix := range t.GSIs {
+		if !Maintained(ix) {
+			continue
+		}
+		size := 0
+		for _, n := range append(ix.KeyNames(), t.KeySchema.PartitionKey, t.KeySchema.SortKey) {
+			size += types.ValueSize(item[n])
+		}
+		if 2*size+1024 <= MaxEntryKey { // prefix, hash, kinds, terminators: well under 1024
+			continue
+		}
+		key, ok, err := entryKey(t, ix, item)
+		if err != nil {
+			return err
+		}
+		if ok && len(key) > MaxEntryKey {
+			return keyErr(types.ReasonKeyTooLarge, fmt.Sprintf(MsgEntryTooLarge, ix.Name, len(key), MaxEntryKey), ix.KeyNames()[0])
+		}
+	}
+	return nil
+}
+
+func (Hook) validateKeys(t *catalog.Table, kind engine.WriteKind, item types.Item) error {
 	if err := checkTypes(t, kind, item); err != nil {
 		return err
 	}

@@ -598,12 +598,14 @@ func contended(err error) bool {
 }
 
 // groupMarker is the idempotency marker of one group of BatchWriteItem
-// (fdbx.RunIdempotent), in the space of the first write's table: replayed
-// after commit_unknown_result, the group would undo the writes committed
-// since (decision D20). It stores the consumed capacity of each write.
-func groupMarker(ws []batchWrite) fdbx.Marker[[]capacity.Consumed] {
+// (fdbx.RunIdempotent): replayed after commit_unknown_result, the group
+// would undo the writes committed since (decision D20). It is a marker of
+// the cell: in the space of one of its tables, it would go with that table,
+// and the group be taken for not committed although it wrote the others. It
+// stores the consumed capacity of each write.
+func (e *Engine) groupMarker() fdbx.Marker[[]capacity.Consumed] {
 	return fdbx.Marker[[]capacity.Consumed]{
-		Key:    keys.MarkerKey(ws[0].op.Table.Prefix, []byte(MarkerID(time.Now()))),
+		Key:    e.Catalog.CellMarkerKey(),
 		Encode: func(c []capacity.Consumed) ([]byte, error) { return json.Marshal(c) },
 		Decode: func(b []byte) ([]capacity.Consumed, error) {
 			var c []capacity.Consumed
@@ -629,7 +631,7 @@ func (e *Engine) runGroup(ctx context.Context, origin Origin, now time.Time, ws 
 	if len(ws) == 0 { // every write gated (throttling)
 		return nil, false, nil
 	}
-	m := groupMarker(ws)
+	m := e.groupMarker()
 	committing := false // an attempt got as far as its commit
 	res, err := fdbx.RunIdempotent(ctx, e.DB, m, func(tr fdb.Transaction) ([]capacity.Consumed, error) {
 		res, err := e.writeGroup(ctx, origin, now, tr, ws)

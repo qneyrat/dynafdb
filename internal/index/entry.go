@@ -3,6 +3,7 @@ package index
 import (
 	"github.com/qneyrat/dynafdb/internal/capacity"
 	"github.com/qneyrat/dynafdb/internal/catalog"
+	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/keys"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
@@ -48,7 +49,7 @@ func conformsAttr(item types.Item, name string, kind types.Kind, max int) bool {
 // conformsMulti is Conforms for a multi-attribute key: every HASH and
 // RANGE attribute conforms, and the HASH values add up to at most 2048
 // bytes, the RANGE values to at most 1024 (DynamoDB's aggregate limits,
-// which also keep the entry key within FoundationDB's key size).
+// but for what 0x00 bytes add, MaxEntryKey).
 func conformsMulti(ix *catalog.Index, item types.Item) bool {
 	for _, part := range []struct {
 		attrs []types.KeyAttr
@@ -70,8 +71,22 @@ func conformsMulti(ix *catalog.Index, item types.Item) bool {
 
 // EntryKey returns the FoundationDB key of item's entry in ix (keys.LSIKey
 // or keys.GSIKey: a pointer to the base item, with an empty value), or
-// ok=false when the item has no entry (sparse index, or Conforms is false).
+// ok=false when the item has no entry (sparse index, Conforms is false, or
+// the key would be over MaxEntryKey).
 func EntryKey(t *catalog.Table, ix *catalog.Index, item types.Item) (key []byte, ok bool, err error) {
+	key, ok, err = entryKey(t, ix, item)
+	if err != nil || !ok || len(key) > MaxEntryKey {
+		return nil, false, err
+	}
+	return key, true, nil
+}
+
+// MaxEntryKey is the largest entry key: FoundationDB's limit, less some
+// room for the bounds of the ranges built from a key.
+const MaxEntryKey = fdbx.MaxKeySize - 16
+
+// entryKey is EntryKey whatever the key's size.
+func entryKey(t *catalog.Table, ix *catalog.Index, item types.Item) (key []byte, ok bool, err error) {
 	if !Conforms(ix, item) {
 		return nil, false, nil
 	}

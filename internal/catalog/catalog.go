@@ -58,6 +58,8 @@ type Catalog struct {
 	cfg    Config
 	meta   subspace.Subspace
 	tables directory.DirectorySubspace
+	// markers is the prefix of the cell's idempotency markers (idem.go).
+	markers []byte
 
 	// Jobs, when set, receives the background part of DeleteTable (so a
 	// crash between the two transactions is finished by a worker).
@@ -119,7 +121,11 @@ func New(ctx context.Context, db *fdbx.DB, cfg Config) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Catalog{db: db, cfg: cfg, meta: meta, tables: tables, cache: cacheState{entries: map[string]*Table{}}}, nil
+	markers, err := db.Dir(ctx, "markers")
+	if err != nil {
+		return nil, err
+	}
+	return &Catalog{db: db, cfg: cfg, meta: meta, tables: tables, markers: markers.Bytes(), cache: cacheState{entries: map[string]*Table{}}}, nil
 }
 
 // DB returns the database the catalog lives in.
