@@ -73,3 +73,35 @@ func TestParsePartial(t *testing.T) {
 		t.Error("bad JSON accepted")
 	}
 }
+
+// The backup section of a 7.4.8 cluster (values read on 2027-01-01, other
+// fields cut): while the agents run, then 75 s after they were killed. FDB
+// leaves their last report in place.
+func TestParseBackup(t *testing.T) {
+	const tag = `{"current_status":"is differential","last_restorable_seconds_behind":17.5,"running_backup":true,"running_backup_is_restorable":true}`
+	doc := func(now, tags string) []byte {
+		return []byte(`{"client":{"timestamp":` + now + `},"cluster":{"processes":{},"layers":{"_valid":true,"backup":{"instances_running":1,"last_updated":1798838076.5,"paused":false,"tags":{` + tags + `}}}}}`)
+	}
+	for _, c := range []struct {
+		name       string
+		raw        []byte
+		restorable bool
+		age        float64
+	}{
+		{"running", doc("1798838077", `"default":`+tag), true, 18},
+		{"agents dead", doc("1798838151", `"default":`+tag), true, 92},
+		{"client clock behind", doc("1798838000", `"default":`+tag), true, 17.5},
+		{"most recent of two", doc("1798838077", `"a":{"last_restorable_seconds_behind":900,"running_backup":true,"running_backup_is_restorable":true},"default":`+tag), true, 18},
+		{"first snapshot not done", doc("1798838077", `"default":{"current_status":"is in progress","running_backup":true,"running_backup_is_restorable":false}`), false, 0},
+		{"stopped", doc("1798838077", `"default":{"last_restorable_seconds_behind":17.5,"running_backup":false,"running_backup_is_restorable":false}`), false, 0},
+		{"never any", []byte(`{"client":{"timestamp":1798838077},"cluster":{"processes":{},"layers":{"_valid":true}}}`), false, 0},
+	} {
+		s, err := Parse(c.raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.BackupRestorable != c.restorable || s.BackupRestorableAge != c.age {
+			t.Errorf("%s: %v, %v s; want %v, %v s", c.name, s.BackupRestorable, s.BackupRestorableAge, c.restorable, c.age)
+		}
+	}
+}

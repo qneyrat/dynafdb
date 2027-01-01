@@ -17,6 +17,7 @@ Première version. Une région, une cellule, un cluster FoundationDB 7.4, sur Ku
 - Les réponses suivent le vrai DynamoDB, plus DynamoDB Local : ordre des contrôles, types et textes d'erreur. Un client qui lit ces textes peut voir la différence.
 - `CreateTable` et `UpdateTable` refusent ce que dynafdb ne fait pas, au lieu de l'ignorer : `ResourcePolicy`, une clé KMS cliente, les index vectoriels.
 - Pendant une mise à jour progressive, un `NextToken` PartiQL de l'ancienne version ne sert pas dans la nouvelle. Une transaction PartiQL rejouée avec son `ClientRequestToken` et `ReturnConsumedCapacity` peut être refusée (`IdempotentParameterMismatch`).
+- La sauvegarde du cluster entier (`fdb.backup` dans le chart) est à activer : sans elle, rien ne survit à la perte de FoundationDB.
 
 Limites connues :
 

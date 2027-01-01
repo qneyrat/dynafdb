@@ -2,8 +2,9 @@
 # FDB double redundancy, ssd-2, 6 storage + 4 log + 6 stateless processes
 # on distinct hosts; API from 3 to 20 pods on CPU; 2 workers; SigV4, TLS on
 # the API and in FDB, network policies. Before installing, create the
-# Secrets dynafdb-master-key, dynafdb-api-tls and dynafdb-fdb-tls, give the
-# operator a certificate, and check the names marked "adapt".
+# Secrets dynafdb-master-key, dynafdb-api-tls, dynafdb-fdb-tls and the three
+# of fdb.backup, give the operator a certificate and the backup
+# credentials, and check the names marked "adapt".
 #   helm template prod deploy/k8s/dynafdb -f deploy/k8s/dynafdb/values-prod.yaml
 image:
   repository: ghcr.io/qneyrat/dynafdb   # tag: the chart's appVersion
@@ -51,6 +52,14 @@ fdb:
   tls:
     enabled: true
     secretName: dynafdb-fdb-tls
+  backup:
+    enabled: true
+    accountName: AKEXAMPLE@s3.eu-west-1.amazonaws.com   # adapt, with its bucket, in another failure domain
+    bucket: dynafdb-prod-backups
+    urlParameters: ["region=eu-west-1"]
+    credentialsSecretName: dynafdb-fdb-backup
+    tlsSecretName: dynafdb-fdb-backup-tls
+    encryptionKeySecretName: dynafdb-fdb-backup-key
   redundancyMode: double
   storageEngine: ssd-2
   faultDomainKey: kubernetes.io/hostname

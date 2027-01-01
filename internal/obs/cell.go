@@ -116,6 +116,8 @@ func (o *Obs) WatchCell(cfg CellConfig) *CellPoller {
 	c.desc("fdb_least_operating_space_bytes", "Least operating space of a storage or log server.", "role")
 	c.desc("fdb_disk_free_bytes_min", "Smallest free disk space of a process.")
 	c.desc("fdb_disk_free_ratio_min", "Smallest free/total disk ratio of a process.")
+	c.desc("fdb_backup_restorable", "A running backup of the whole cluster (fdbbackup) can be restored (1) or not (0).")
+	c.desc("fdb_backup_restorable_age_seconds", "Seconds since the most recent moment a running backup of the whole cluster restores to.")
 	c.desc("fdb_status_messages", "Messages of the status document (1 each, by name).", "name")
 
 	c.desc("jobs", "Background jobs in the queue by kind and status (finished jobs are kept 24 h).", "kind", "status")
@@ -213,6 +215,10 @@ func (c *cellCollector) Collect(ch chan<- prometheus.Metric) {
 			g("fdb_least_operating_space_bytes", float64(st.LeastSpaceLog), "log")
 			g("fdb_disk_free_bytes_min", float64(st.DiskFreeBytesMin))
 			g("fdb_disk_free_ratio_min", st.DiskFreeRatioMin)
+			g("fdb_backup_restorable", b2f(st.BackupRestorable))
+			if st.BackupRestorable {
+				g("fdb_backup_restorable_age_seconds", st.BackupRestorableAge)
+			}
 		}
 	}
 	if s.jobsOK {

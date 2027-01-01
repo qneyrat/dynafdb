@@ -50,6 +50,14 @@ groups:
         annotations:
           summary: An FDB process has less than 15% free disk
           runbook: docs/observability.md#dynafdbfdbdisklow
+      - alert: DynafdbFDBBackupStale
+        # Remove it where losing the whole cluster is acceptable.
+        expr: max(dynafdb_fdb_backup_restorable) == 0 or min(dynafdb_fdb_backup_restorable_age_seconds) > 900
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: The loss of the FDB cluster would lose more than 15 minutes of writes, or everything
+          runbook: docs/observability.md#dynafdbfdbbackupstale
       - alert: DynafdbNotReady
         expr: dynafdb_ready == 0
         for: 2m

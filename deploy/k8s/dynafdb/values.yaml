@@ -231,6 +231,35 @@ fdb:
   sidecarResources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: 100m, memory: 128Mi}
+  # Continuous backup of the whole cluster to an S3-compatible store
+  # (FoundationDBBackup, run by the operator). Without it nothing survives
+  # the loss of the cluster: the backups of the DynamoDB API (CreateBackup,
+  # PITR) live in the same FoundationDB. Restoring: docs/ops.md, tested by
+  # test/restore. The operator runs fdbbackup itself: its pod needs the
+  # same credentials and CA (FDB_BLOB_CREDENTIALS, FDB_TLS_*).
+  backup:
+    enabled: false
+    # Running, Paused, or Stopped: agents only, to restore into this cluster.
+    state: Running
+    accountName: ""            # <access key>@<host>[:<port>], as in the credentials file
+    bucket: fdb-backups
+    backupName: ""             # default: the cluster's name
+    urlParameters: []          # e.g. ["region=eu-west-1"]; secure_connection=0 without TLS
+    # Secret with a key "credentials": {"accounts": {"<access key>@<host>": {"secret": "<secret key>"}}}
+    credentialsSecretName: ""
+    # tls.crt, tls.key and ca.crt of the agents, for the cluster and the
+    # store alike: ca.crt must hold both root CAs. Default: fdb.tls.secretName.
+    tlsSecretName: ""
+    # Secret with a key "key", 32 random bytes: the files are encrypted
+    # (AES-256-GCM) before they leave. Keep a copy outside the cluster.
+    encryptionKeySecretName: ""
+    # A restore replays the changes written since the last full copy: a
+    # short period restores faster and writes more.
+    snapshotPeriodSeconds: 86400
+    agentCount: 2
+    resources:
+      requests: {cpu: 500m, memory: 1Gi}
+      limits: {memory: 2Gi}
   # Service account and Role for the FDB pods (as in the operator samples).
   serviceAccount:
     create: true

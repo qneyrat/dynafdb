@@ -93,9 +93,10 @@ Fait. `CreateTable`, `UpdateTable`, `ImportTable` et les restaurations vérifien
 
 ## Étape 4 : ne pas perdre de données (lot 2)
 
-- [ ] Sauvegarder le cluster entier. Le chart ne contient aucun `FoundationDBBackup`, et les backups de l'API vivent dans le même FDB que les tables.
-- [ ] Restaurer dans un cluster vide, comparer item par item, mesurer RPO et RTO.
-- [ ] Ajouter une alerte sur l'âge de la dernière sauvegarde : aucune des 17 alertes ne la couvre.
+- [x] Sauvegarder le cluster entier : `fdb.backup` dans le chart (`FoundationDBBackup`, chiffré). Validé contre les schémas de l'opérateur ; reste à l'essayer sur un vrai cluster et vers un vrai S3 (étape 5).
+- [x] Restaurer dans un cluster vide et comparer item par item : `test/restore`, en CI. Tables, index, stream, jetons, backup à la demande et PITR reviennent à une même écriture. 24 à 27 s d'écritures perdues, 23 à 29 s pour resservir, sur un petit cluster. Reste à mesurer sur un volume réel.
+- [x] Le test a montré une étape absente des docs de FDB et de l'opérateur lues pour ce travail : avancer la version du cluster restauré, sinon les consommateurs de streams sautent des enregistrements sans erreur ([ops.md](ops.md)).
+- [x] Alerte sur l'âge de la sauvegarde : `DynafdbFDBBackupStale`. Elle voit aussi la mort des agents, que `status json` cache.
 - [ ] Figer un jeu de données v1, relu en CI par chaque version suivante.
 - [ ] Refaire les 10 000 historiques de linéarisabilité et les scénarios de backup et d'export sur `release-v1`.
 - [ ] Relire une seconde fois le chemin d'écriture : la première revue y a trouvé des écritures perdues malgré des tests verts.

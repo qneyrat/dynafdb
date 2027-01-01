@@ -31,6 +31,11 @@ spec:
         - podSelector:
             matchLabels:
               {{- include "dynafdb.podSelector" . | nindent 14 }}
+        {{- if .Values.fdb.backup.enabled }}
+        - podSelector:
+            matchLabels:
+              {{- include "dynafdb.fdbBackupSelector" . | nindent 14 }}
+        {{- end }}
         {{- with $np.extraFrom }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

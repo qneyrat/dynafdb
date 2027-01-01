@@ -168,7 +168,40 @@ Changement de version mineure (7.4 → 8.0) : incompatible, tous les processus r
 
 ## Sauvegarde
 
-Les backups par table (CreateBackup, PITR) sont faits par dynafdb lui-même, dans FDB (décision D14, à confirmer ; `internal/backup`) : ils ne protègent pas d'une perte du cluster. Pour ça, le seul filet est la sauvegarde du cluster FDB entier (`FoundationDBBackup` de l'opérateur, agents de backup vers un stockage objet), qui restaure toutes les cellules d'un coup à un instant donné. Non testé avec dynafdb.
+Les backups de l'API (CreateBackup, PITR) sont faits par dynafdb lui-même, dans FDB (décision D14, à confirmer ; `internal/backup`) : ils ne protègent pas d'une perte du cluster. Pour ça, il faut la sauvegarde du cluster FDB entier, `fdb.backup` dans le chart : un `FoundationDBBackup` de l'opérateur, dont les agents copient en continu vers un stockage de type S3. Elle restaure toutes les cellules d'un coup, backups de l'API et historique PITR compris.
+
+À mettre en place :
+
+- Le bucket dans un autre domaine de panne que le cluster, avec une règle de rétention : ni l'opérateur ni dynafdb ne suppriment les vieux fichiers (`fdbbackup expire` le fait).
+- Trois secrets : les identifiants du stockage, les certificats (`ca.crt` doit contenir la CA du cluster **et** celle du stockage), la clé de chiffrement des fichiers. L'opérateur lance lui-même `fdbbackup` : son pod a besoin des mêmes fichiers, aux mêmes chemins.
+- Hors du cluster, une copie de la clé de chiffrement et de la clé maîtresse de dynafdb. Sans la première, la sauvegarde ne se lit pas ; sans la seconde, aucune clé d'accès ne marche.
+- L'alerte `DynafdbFDBBackupStale` ([observability.md](observability.md)).
+
+Mesuré par `test/restore` sur un petit cluster d'un seul processus (2027-01-01, FDB 7.4.8) : 24 à 27 s d'écritures perdues, service rendu en 23 à 29 s. Le temps de restauration dépend du volume : le mesurer sur le vôtre. Le chart est validé contre les schémas de l'opérateur, pas encore essayé sur un vrai cluster Kubernetes, ni vers un vrai S3.
+
+### Restaurer après la perte du cluster
+
+1. Arrêter dynafdb : aucun pod ne doit toucher le nouveau cluster avant la fin. Un serveur qui démarre crée sa cellule, et `fdbrestore` refuse une base non vide. Installer avec `api.hpa.enabled=false`, `api.replicas=0`, `worker.replicas=0`.
+2. Créer un cluster FDB vide, avec `fdb.backup.state=Stopped` (les agents servent à restaurer) et un `fdb.backup.backupName` **nouveau** : le nouveau cluster ne doit pas écrire dans la sauvegarde de l'ancien.
+3. Depuis un pod d'agents, trouver la sauvegarde puis la restaurer. Sans `-v`, elle revient au dernier instant possible.
+
+   ```sh
+   fdbbackup list -b 'blobstore://<clé>@<hôte>/?bucket=<bucket>'
+   fdbbackup describe -d '<URL>'
+   fdbrestore start --dest-cluster-file "$FDB_CLUSTER_FILE" -r '<URL>' --encryption-key-file /var/backup-key/key -w
+   ```
+
+4. **Avancer la version du cluster** d'un jour au-delà de la version que `fdbrestore` affiche (« Restored to version N ») :
+
+   ```sh
+   fdbcli --exec "advanceversion $((N + 86400000000))"
+   ```
+
+   Ne pas sauter cette étape. Les numéros de séquence des streams sont des versions FDB, et l'ancien cluster était allé plus loin que sa dernière sauvegarde. Un consommateur arrivé jusque-là ne verrait pas les premiers enregistrements du nouveau cluster, sans aucune erreur (60 sur 60 dans le test). Si la sauvegarde avait plus d'un jour de retard, ajouter 86 400 000 000 par jour. Les lectures attendent ensuite une dizaine de secondes, une fois.
+5. Remettre les pods dynafdb, attendre `/readyz`, contrôler `dynafdbctl status` et quelques tables.
+6. Passer `fdb.backup.state` à `Running` et vérifier que l'alerte se tait.
+
+Ce qui est perdu : les écritures faites après le dernier instant sauvegardé, y compris celles déjà lues dans un stream. Une transaction de cette période renvoyée avec son `ClientRequestToken` s'applique de nouveau, ce qui est voulu. Les tables globales (`-peer-regions`, expérimental) ne sont pas couvertes : l'autre région a pu garder des écritures que celle-ci a perdues.
 
 ## Runbooks
 

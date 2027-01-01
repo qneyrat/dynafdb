@@ -7,9 +7,10 @@
 #   KUBECONFORM=/path/kubeconform SCHEMAS=/path/schemas deploy/k8s/validate.sh out
 #
 # SCHEMAS holds the JSON schemas of the CRDs, named <kind>_<version>.json
-# (foundationdbcluster_v1beta2.json, servicemonitor_v1.json). They are made
+# (foundationdbcluster_v1beta2.json, foundationdbbackup_v1beta2.json, servicemonitor_v1.json). They are made
 # with deploy/k8s/crd-schemas.py from:
 #   fdb-kubernetes-operator v2.41.0, config/crd/bases/apps.foundationdb.org_foundationdbclusters.yaml
+#     and apps.foundationdb.org_foundationdbbackups.yaml
 #   prometheus-operator v0.80.1, example/prometheus-operator-crd/monitoring.coreos.com_servicemonitors.yaml
 #
 # Nothing here talks to a cluster: KUBECONFIG points to /dev/null and no

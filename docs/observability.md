@@ -53,6 +53,12 @@ Le ratekeeper bride les transactions pour une autre raison que la charge (`reaso
 
 Un processus FDB a moins de 15 % de disque libre. FDB refuse les écritures sous son seuil d'espace de fonctionnement. Agrandir les volumes ou ajouter des processus storage ; une `DeleteTable` libère l'espace en arrière-plan (`ClearRange`).
 
+### DynafdbFDBBackupStale
+
+Aucune sauvegarde restaurable du cluster entier ne tourne (`dynafdb_fdb_backup_restorable` à 0), ou la plus récente s'arrête à plus de 15 min (`dynafdb_fdb_backup_restorable_age_seconds`). Perdre le cluster maintenant perdrait ces écritures. `fdbbackup status` dans un pod FDB : agents absents ou en pause, erreurs d'accès au stockage objet (clé, bucket, CA), première copie pas finie. Côté Kubernetes : le `FoundationDBBackup` et le déploiement `<cluster>-backup-agents`.
+
+Ne pas se fier à `last_restorable_seconds_behind` de `status json` : il garde sa dernière valeur quand les agents sont morts. La métrique y ajoute l'âge de ce rapport.
+
 ### DynafdbNotReady
 
 Un pod répond 503 sur `/readyz` depuis 2 min. Le texte de la réponse donne la raison : délai dépassé (FDB injoignable depuis ce pod : réseau, fichier cluster périmé), erreur du catalogue, ou `draining` (arrêt en cours qui ne finit pas). Si tous les pods sont concernés, voir DynafdbFDBUnavailable : le Service n'a alors plus d'endpoint et les clients voient des erreurs de connexion plutôt que des 503.
