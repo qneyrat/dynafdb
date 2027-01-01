@@ -37,7 +37,7 @@ RUN set -eux; \
     mkdir /fdb; dpkg-deb -x "/tmp/$f" /fdb; rm "/tmp/$f"
 
 # --- build ---
-FROM golang:1.26.12-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS build
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 COPY --from=fdb /fdb/usr/include/foundationdb /usr/include/foundationdb
 COPY --from=fdb /fdb/usr/lib/libfdb_c.so /usr/lib/libfdb_c.so
 RUN ldconfig
