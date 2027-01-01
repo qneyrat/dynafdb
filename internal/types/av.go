@@ -22,6 +22,14 @@ const (
 	KindM
 )
 
+// KindRefused is the kind of a PartiQL parameter that was read and refused
+// for its content: S is the message. The statement fails when it is reached
+// (package partiql/exec), not the whole request; no such value goes further.
+const KindRefused Kind = 255
+
+// Refused is a parameter refused with a message.
+func Refused(message string) AV { return AV{Kind: KindRefused, S: message} }
+
 // String returns the DynamoDB type descriptor ("S", "N", "SS", "BOOL", ...).
 func (k Kind) String() string {
 	switch k {
@@ -63,15 +71,17 @@ func KindFromString(s string) Kind {
 // N and NS hold canonical decimal strings (see package number).
 type AV struct {
 	Kind Kind
-	S    string
-	N    string
-	B    []byte
-	SS   []string
-	NS   []string
-	BS   [][]byte
-	BOOL bool
-	L    []AV
-	M    map[string]AV
+	// textOrder is set by TextOrder: how an NS is listed when encoded.
+	textOrder bool
+	S         string
+	N         string
+	B         []byte
+	SS        []string
+	NS        []string
+	BS        [][]byte
+	BOOL      bool
+	L         []AV
+	M         map[string]AV
 }
 
 // Item is a DynamoDB item: attribute name to value.

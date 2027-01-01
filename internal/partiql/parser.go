@@ -34,6 +34,8 @@ type parser struct {
 	i      int
 	params int
 	depth  int // nesting of the recursive descent (see enter)
+	// brackets counts the path steps in brackets being read.
+	brackets int
 	// semantic refusals met while parsing, reported after a successful parse
 	// in the order the service reports them (see Parse).
 	alias *Pos
@@ -521,14 +523,9 @@ func (p *parser) updateClauses(st *Statement) {
 				}
 			}
 		case isWord(t, "remove"):
+			// One path (ExtendDB suite; DynamoDB Local takes a list).
 			p.next()
-			for {
-				path := p.simplePath()
-				st.Clauses = append(st.Clauses, UpdateClause{Remove: true, Path: path, Pos: t.pos})
-				if !p.acceptPunct(",") {
-					break
-				}
-			}
+			st.Clauses = append(st.Clauses, UpdateClause{Remove: true, Path: p.simplePath(), Pos: t.pos})
 		default:
 			if n == 0 {
 				p.fail("expected SET or REMOVE")
@@ -563,7 +560,9 @@ func (p *parser) simplePath() *Node {
 			if isPunct(p.peek(), "*") {
 				p.fail(msgSimpleComponent)
 			}
+			p.brackets++
 			b := p.expr()
+			p.brackets--
 			p.expectPunct("]")
 			// A step in brackets of a simple path is a name or a literal
 			// (the service's parser), checked after its bracket.
@@ -813,7 +812,9 @@ func (p *parser) postfix(n *Node) *Node {
 				continue
 			}
 			p.enter()
+			p.brackets++
 			x := p.expr()
+			p.brackets--
 			p.leave()
 			p.expectPunct("]")
 			n = addStep(n, Step{Pos: t.pos, Bracket: x})
@@ -954,8 +955,10 @@ func (p *parser) word(t token) *Node {
 			p.i--
 			p.fromFirstStmt0()
 			return &Node{Kind: KOther, Pos: t.pos, Name: l}
+		case "set":
+			p.fail(msgSimplePath)
 		case "exec", "execute":
-			p.fail("Unexpected term")
+			p.execWord()
 		case "values":
 			if !isPunct(p.peek(), "(") {
 				p.fail("Expected LEFT_PAREN for row value constructor")
@@ -1001,9 +1004,28 @@ func (p *parser) word(t token) *Node {
 	return &Node{Kind: KIdent, Pos: t.pos, Name: t.text}
 }
 
+// execWord refuses EXEC inside an expression, by what follows it (ExtendDB
+// suite, measured on Amazon DynamoDB).
+func (p *parser) execWord() {
+	t := p.peek()
+	switch {
+	case p.brackets > 0 && isPunct(t, "("):
+		p.fail("Expected RIGHT_BRACKET")
+	case p.brackets > 0:
+		p.fail("Unexpected term")
+	case t.kind == tPunct && isOperatorPunct(t.text):
+		p.fail("Keyword " + t.text + " only expected at the top level in the query")
+	case isPunct(t, ")"):
+		p.fail("Expected RIGHT_PAREN")
+	case isWord(t, "from"):
+		p.fail("Expected FROM after SELECT list")
+	}
+	p.fail("Unexpected term")
+}
+
 func (p *parser) call(t token) *Node {
-	p.expectPunct("(")
-	n := &Node{Kind: KCall, Pos: t.pos, Name: t.text}
+	paren := p.expectPunct("(")
+	n := &Node{Kind: KCall, Pos: t.pos, OpPos: paren.pos, Name: t.text}
 	l := strings.ToLower(t.text)
 	switch l {
 	case "count":
@@ -1031,6 +1053,9 @@ func (p *parser) call(t token) *Node {
 	}
 	if isWord(p.peek(), "distinct") || isWord(p.peek(), "all") {
 		p.next()
+		if isPunct(p.peek(), ")") {
+			p.fail("Unexpected keyword")
+		}
 	}
 	n.Kids = p.seq(")")
 	return n

@@ -43,9 +43,14 @@ func AppendJSON(dst []byte, a AV) ([]byte, error) {
 	case KindB:
 		dst = appendBase64(dst, a.B)
 	case KindSS, KindNS:
-		v := byteOrder(a.SS)
+		v := a.SS
 		if a.Kind == KindNS {
-			v = numericOrder(a.NS)
+			v = a.NS
+		}
+		if a.Kind == KindSS || a.textOrder {
+			v = byteOrder(v)
+		} else {
+			v = numericOrder(v)
 		}
 		dst = append(dst, '[')
 		for i, s := range v {
@@ -94,8 +99,8 @@ func AppendJSON(dst []byte, a AV) ([]byte, error) {
 }
 
 // numericOrder returns the members of a number set in ascending numeric
-// order (exact decimal comparison), as DynamoDB lists them in every item it
-// returns (measured on Amazon DynamoDB by the ExtendDB suite,
+// order (exact decimal comparison), as DynamoDB lists them in the items it
+// returns, but for those of TextOrder (measured on Amazon DynamoDB by the ExtendDB suite,
 // tests/test_number_set_order.py; DynamoDB Local does the same). The set
 // itself is not changed. A member that does not parse keeps its place
 // relative to the others (stable sort, such members compare equal).
@@ -124,6 +129,60 @@ func numericOrder(ns []string) []string {
 		out[i] = ns[j]
 	}
 	return out
+}
+
+// TextOrder returns it with its number sets listed in the order of their text
+// ("10" before "9") when encoded, as DynamoDB lists them in the answers of
+// PartiQL and in stream records (same suite). it is not changed.
+func TextOrder(it Item) Item {
+	for _, v := range it {
+		if hasNumberSet(v) {
+			return textOrder(it)
+		}
+	}
+	return it
+}
+
+func hasNumberSet(a AV) bool {
+	switch a.Kind {
+	case KindNS:
+		return len(a.NS) > 1
+	case KindL:
+		return slices.ContainsFunc(a.L, hasNumberSet)
+	case KindM:
+		for _, v := range a.M {
+			if hasNumberSet(v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func textOrder[M ~map[string]AV](m M) M {
+	out := make(M, len(m))
+	for k, v := range m {
+		out[k] = avTextOrder(v)
+	}
+	return out
+}
+
+func avTextOrder(a AV) AV {
+	if !hasNumberSet(a) {
+		return a
+	}
+	switch a.Kind {
+	case KindNS:
+		a.textOrder = true
+	case KindL:
+		a.L = slices.Clone(a.L)
+		for i, v := range a.L {
+			a.L[i] = avTextOrder(v)
+		}
+	case KindM:
+		a.M = textOrder(a.M)
+	}
+	return a
 }
 
 // byteOrder returns the members of a string set sorted by their bytes

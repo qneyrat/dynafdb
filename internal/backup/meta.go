@@ -179,7 +179,7 @@ type SSE struct {
 }
 
 // RestoreExtName is the key of RestoreExt in catalog.Table.Ext; SSEExtName
-// holds the SSE setting of a restored table.
+// that of the SSE setting of a table restored by an earlier version.
 const (
 	RestoreExtName = "backup.restore"
 	SSEExtName     = "backup.sse"
@@ -224,6 +224,9 @@ func parseBackupARN(arn, account string) (table, id string, fault arnFault) {
 		return "", "", arnInvalid
 	}
 	table, id = res[len("table/"):i], res[i+len("/backup/"):]
+	if !strings.ContainsAny(table, "/ ") && !namePattern.MatchString(table) { // U+0000 (measured)
+		return "", "", arnInvalid
+	}
 	if utf16Len(id) < 3 || strings.ContainsAny(id, "*?") {
 		return "", "", arnInvalid
 	}

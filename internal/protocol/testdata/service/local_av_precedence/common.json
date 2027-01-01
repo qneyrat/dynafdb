@@ -1,0 +1,9 @@
+[
+  {"case":"delete_bad_key_missing_table","type":"ValidationException","message":"Supplied AttributeValue is empty, must contain exactly one of the supported datatypes","why":"the service reports the invalid value before it looks the table or the index up"},
+  {"case":"get_bad_key_missing_table","type":"ValidationException","message":"Supplied AttributeValue is empty, must contain exactly one of the supported datatypes","why":"the service reports the invalid value before it looks the table or the index up"},
+  {"case":"put_eav_missing_table","type":"ValidationException","message":"ExpressionAttributeValues contains invalid value: Supplied AttributeValue is empty, must contain exactly one of the supported datatypes for key :v","why":"the service reports the invalid value before it looks the table or the index up"},
+  {"case":"put_missing_table","type":"ValidationException","message":"Supplied AttributeValue is empty, must contain exactly one of the supported datatypes","why":"the service reports the invalid value before it looks the table or the index up"},
+  {"case":"query_bad_eav_bad_index","type":"ValidationException","message":"ExpressionAttributeValues contains invalid value: Supplied AttributeValue is empty, must contain exactly one of the supported datatypes for key :v","why":"the service reports the invalid value before it looks the table or the index up"},
+  {"case":"scan_bad_esk_missing_table","type":"ValidationException","message":"Supplied AttributeValue is empty, must contain exactly one of the supported datatypes","why":"the service reports the invalid value before it looks the table or the index up"},
+  {"case":"update_bad_eav_missing_table","type":"ValidationException","message":"ExpressionAttributeValues contains invalid value: Supplied AttributeValue is empty, must contain exactly one of the supported datatypes for key :v","why":"the service reports the invalid value before it looks the table or the index up"}
+]

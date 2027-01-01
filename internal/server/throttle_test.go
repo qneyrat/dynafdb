@@ -32,6 +32,7 @@ import (
 type throttlePod struct {
 	client *dynamodb.Client
 	srv    *server.Server
+	url    string
 }
 
 func newThrottlePod(t *testing.T, db *fdbx.DB, cfg throttle.Config) *throttlePod {
@@ -50,7 +51,7 @@ func newThrottlePod(t *testing.T, db *fdbx.DB, cfg throttle.Config) *throttlePod
 	// Before fdbtest's cleanup (LIFO): stop the heartbeat, which removes
 	// the pod's key, then the HTTP server.
 	t.Cleanup(func() { hs.Close(); cancel(); srv.Throttler().Wait() })
-	return &throttlePod{client: newClient(hs.URL, "x", "x"), srv: srv}
+	return &throttlePod{client: newClient(hs.URL, "x", "x"), srv: srv, url: hs.URL}
 }
 
 func provisionedTable(t *testing.T, c *dynamodb.Client, name string, r, w int64, gsi *ddb.ProvisionedThroughput) {
@@ -194,7 +195,9 @@ func TestThrottleGSIHTTP(t *testing.T) {
 func TestThrottleBatchUnprocessed(t *testing.T) {
 	ctx := context.Background()
 	db := fdbtest.Open(t)
-	p := newThrottlePod(t, db, throttle.Config{BurstSeconds: 2})
+	// The clock stands still: no bucket refills between two requests.
+	now := time.Now()
+	p := newThrottlePod(t, db, throttle.Config{BurstSeconds: 2, Now: func() time.Time { return now }})
 	c := p.client
 	provisionedTable(t, c, "tbl", 5, 5, nil)
 	provisionedTable(t, c, "big", 1000, 1000, nil)
@@ -216,17 +219,10 @@ func TestThrottleBatchUnprocessed(t *testing.T) {
 	if got := len(out.UnprocessedItems["tbl"]); got != 20 {
 		t.Fatalf("%d unprocessed, want 20", got)
 	}
-	// Nothing left: the whole request is refused (the refill between two
-	// requests, 5 units/s, may first let one more write through).
+	// Nothing left: the whole request is refused.
 	var pe *ddb.ProvisionedThroughputExceededException
-	for i := 0; ; i++ {
-		out, err := batch("tbl")
-		if errors.As(err, &pe) {
-			break
-		}
-		if err != nil || i == 3 || len(out.UnprocessedItems["tbl"]) < 24 {
-			t.Fatalf("batch on an empty bucket: %v, %d unprocessed", err, len(out.UnprocessedItems["tbl"]))
-		}
+	if out, err := batch("tbl"); !errors.As(err, &pe) {
+		t.Fatalf("batch on an empty bucket: %v, %v", out, err)
 	}
 	// Two tables, one throttled: its requests come back unprocessed, the
 	// other table's are written.
@@ -234,8 +230,8 @@ func TestThrottleBatchUnprocessed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.UnprocessedItems["tbl"]) < 11 || len(out.UnprocessedItems["big"]) != 0 {
-		t.Fatalf("unprocessed %d %d, want 12 (or 11) and 0", len(out.UnprocessedItems["tbl"]), len(out.UnprocessedItems["big"]))
+	if len(out.UnprocessedItems["tbl"]) != 12 || len(out.UnprocessedItems["big"]) != 0 {
+		t.Fatalf("unprocessed %d %d, want 12 and 0", len(out.UnprocessedItems["tbl"]), len(out.UnprocessedItems["big"]))
 	}
 
 	// BatchGetItem: 0.5 unit per eventually consistent key, 5 units: 10

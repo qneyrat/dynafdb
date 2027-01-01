@@ -2,6 +2,7 @@ package txn
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
@@ -15,19 +16,16 @@ import (
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
-// responseOverhead is what DynamoDB Local adds per Get to the response
-// size it checks against 4 MB (a missing item counts this alone).
-const responseOverhead = 4
-
 type getAction struct {
 	t    *catalog.Table
 	key  types.Item
 	proj *engine.Projector
 }
 
-// prepareGet validates a TransactGetItems request in DynamoDB Local's
-// order: the list, then each Get in turn (members, table, projection, key,
-// duplicates).
+// prepareGet validates a TransactGetItems request: the list, the members and
+// the projection of every Get, every table, then the Gets in order against
+// their key schema (a key that does not fit it, a nested path into the key,
+// an empty key), and last the duplicates.
 func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput) ([]getAction, error) {
 	switch {
 	case len(in.TransactItems) == 0:
@@ -35,8 +33,15 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 	case len(in.TransactItems) > MaxItems:
 		return nil, validation(MsgItemsTooMany)
 	}
+	var c protocol.Constraints
+	engine.AddReturnConstraints(&c, in.ReturnConsumedCapacity, nil)
+	if err := c.Err(); err != nil {
+		return nil, err
+	}
+	if err := checkGetNames(in.TransactItems); err != nil {
+		return nil, err
+	}
 	acts := make([]getAction, len(in.TransactItems))
-	seen := make(map[string]bool, len(acts))
 	for i, it := range in.TransactItems {
 		g := it.Get
 		switch {
@@ -47,33 +52,46 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 		case g.Key == nil:
 			return nil, validation(MsgGetKeyNull)
 		}
-		t, err := x.Engine.Catalog.Get(ctx, *g.TableName)
+		names := g.ExpressionAttributeNames
+		if g.ProjectionExpression == nil {
+			names = nil // ignored, as in TransactWriteItems
+		}
+		var err error
+		if acts[i].proj, err = engine.ParseReadProjection(g.ProjectionExpression, nil, names); err != nil {
+			return nil, err
+		}
+	}
+	for i, it := range in.TransactItems {
+		g := it.Get
+		t, err := x.Engine.TableForRequest(ctx, g.TableName)
 		if err != nil {
 			return nil, err
 		}
-		proj, err := engine.PrepareProjection(t, g.ProjectionExpression, nil, g.ExpressionAttributeNames)
-		if err != nil {
-			return nil, err
-		}
-		if err := types.ValidateKey(g.Key, t.KeySchema); err != nil {
-			// DynamoDB Local answers TransactionCanceledException with the
-			// key message and no reasons; we keep its type with a
-			// well-formed list. A key value of a non-key type, an empty
-			// string or binary, or an oversized value is a plain
-			// ValidationException there (found by test/differential).
-			reasons := noneReasons(len(acts))
-			msg := err.Error()
-			if te, ok := err.(*types.Error); ok {
-				msg = te.ClientMessage()
-				if te.Reason == types.ReasonKeyInvalidType || te.Reason == types.ReasonKeyTooLarge || te.Reason == types.ReasonKeyEmpty {
-					return nil, validation(msg)
-				}
+		acts[i].t = t
+	}
+	for i, it := range in.TransactItems {
+		t := acts[i].t
+		// The first fault is the only reason, except an empty key, a plain
+		// ValidationException.
+		err := types.TransactKeyError(it.Get.Key, t.KeySchema, false)
+		var te *types.Error
+		if !types.IsKeySchemaFault(err) {
+			if perr := acts[i].proj.CheckKeyPaths(t); perr != nil {
+				err = perr
+			} else if errors.As(err, &te) && te.Reason == types.ReasonKeyEmpty {
+				return nil, validation(te.ClientMessage())
 			}
-			reasons[i] = protocol.CancellationReason{Code: CodeValidationError, Message: msg}
+		}
+		if err != nil {
+			reasons := noneReasons(len(acts))
+			reasons[i] = protocol.CancellationReason{Code: CodeValidationError, Message: clientMessage(err)}
 			return nil, canceled(reasons)
 		}
-		key := types.KeyOf(g.Key, t.KeySchema)
-		id, err := itemID(t, key)
+		acts[i].key = types.KeyOf(it.Get.Key, t.KeySchema)
+	}
+	seen := make(map[string]bool, len(acts))
+	for _, a := range acts {
+		id, err := itemID(a.t, a.key)
 		if err != nil {
 			return nil, err
 		}
@@ -81,14 +99,31 @@ func (x *Executor) prepareGet(ctx context.Context, in *api.TransactGetItemsInput
 			return nil, validation(MsgDuplicateItem)
 		}
 		seen[id] = true
-		acts[i] = getAction{t: t, key: key, proj: proj}
 	}
 	return acts, nil
 }
 
 // TransactGetItems reads up to 100 items of one or more tables in one
 // FoundationDB read transaction: every item is read at the same version.
+// An item of which the projection keeps nothing is left out, as an absent one
+// (ExtendDB suite, tests/test_transaction_operations.py).
 func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItemsInput) (*api.TransactGetItemsOutput, error) {
+	out, err := x.ReadPartiQL(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	for i, r := range out.Responses {
+		if len(r.Item) == 0 {
+			out.Responses[i].Item = nil
+		}
+	}
+	return out, nil
+}
+
+// ReadPartiQL is TransactGetItems for the SELECT members of an
+// ExecuteTransaction: an item of which the projection keeps nothing is an
+// empty Item.
+func (x *Executor) ReadPartiQL(ctx context.Context, in *api.TransactGetItemsInput) (*api.TransactGetItemsOutput, error) {
 	acts, err := x.prepareGet(ctx, in)
 	if err != nil {
 		return nil, err
@@ -136,15 +171,14 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 	size := 0
 	for i, a := range acts {
 		s := stored[i]
-		size += responseOverhead
 		if s.Item != nil {
 			it := a.proj.Apply(s.Item)
 			if it == nil {
 				it = types.Item{}
 			}
 			resp.Responses[i].Item = it
-			size += types.ItemSize(it)
 		}
+		size += readSize(resp.Responses[i].Item)
 		j, ok := pos[a.t.Name]
 		if !ok {
 			j = len(consumed)
@@ -154,7 +188,7 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 		consumed[j].AddTable(capacity.Transactional(capacity.ReadUnits(s.Size, true)))
 	}
 	if size > MaxPayload {
-		return nil, validationf(MsgResponseTooLarge, size)
+		return nil, validation(MsgResponseTooLarge)
 	}
 	created := make(map[string]time.Time, len(consumed))
 	for _, a := range acts {
@@ -163,7 +197,7 @@ func (x *Executor) TransactGetItems(ctx context.Context, in *api.TransactGetItem
 	oldestFirst(consumed, created)
 	for _, c := range consumed {
 		capacity.Record(ctx, capacity.Read, c)
-		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+		if cc := engine.TransactionCapacity(c, in.ReturnConsumedCapacity, capacity.Read); cc != nil {
 			resp.ConsumedCapacity = append(resp.ConsumedCapacity, *cc)
 		}
 	}

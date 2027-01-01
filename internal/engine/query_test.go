@@ -223,7 +223,7 @@ func TestScanSegments(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = e.Scan(ctx, &api.ScanInput{TableName: api.Ptr("segs"), Segment: api.Ptr(int32((seg + 1) % 4)), TotalSegments: api.Ptr(int32(4)), ExclusiveStartKey: key})
-	wantMessage(t, err, engine.MsgStartKeySegment)
+	wantMessage(t, err, fmt.Sprintf(engine.MsgStartKeySegment, 4, (seg+1)%4))
 	_ = tb
 }
 
@@ -306,22 +306,22 @@ func TestQueryIndexFetchBudget(t *testing.T) {
 	}
 }
 
-// An empty key value in a Query on an index gets the index wording, with
-// IndexName and IndexKey, also for the table's partition key and for
-// binary values (DynamoDB Local; found by test/differential).
+// An empty key value in a Query on an index gets the wording of the table
+// (Amazon DynamoDB, ExtendDB suite, tests/test_legacy_condition_parity.py;
+// DynamoDB Local has its own, with IndexName and IndexKey).
 func TestQueryIndexEmptyKeyValue(t *testing.T) {
 	ctx := context.Background()
 	e, cat := newEngine(t)
 	createIndexedTable(t, cat, "ixempty", api.ProjectionTypeAll)
-	const msg = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty "
+	const msg = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty "
 	for _, c := range []struct {
 		index, kc string
 		v         types.Values
 		want      string
 	}{
-		{"byg", "g = :v", types.Values{":v": types.S("")}, msg + "string value. IndexName: byg, IndexKey: g"},
+		{"byg", "g = :v", types.Values{":v": types.S("")}, msg + "string value. Key: g"},
 		{"byg", "g = :v AND sk > :w", types.Values{":v": types.S("x"), ":w": types.N("1")}, ""},
-		{"", "pk = :v", types.Values{":v": types.S("")}, "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty string value. Key: pk"},
+		{"", "pk = :v", types.Values{":v": types.S("")}, msg + "string value. Key: pk"},
 	} {
 		in := &api.QueryInput{TableName: api.Ptr("ixempty"), KeyConditionExpression: api.Ptr(c.kc), ExpressionAttributeValues: c.v}
 		if c.index != "" {

@@ -61,14 +61,24 @@ type Table struct {
 	// NextIndexNum numbers indexes (Index.Num) without reuse.
 	NextIndexNum uint64 `json:"nextIndexNum"`
 
-	Billing            Billing                    `json:"billing"`
-	OnDemand           *OnDemand                  `json:"onDemand,omitempty"`
-	Stream             Stream                     `json:"stream"`
-	TTL                TTL                        `json:"ttl"`
-	Tags               []Tag                      `json:"tags,omitempty"`
-	DeletionProtection bool                       `json:"deletionProtection"`
-	TableClass         string                     `json:"tableClass,omitempty"`
-	Ext                map[string]json.RawMessage `json:"ext,omitempty"`
+	Billing            Billing   `json:"billing"`
+	OnDemand           *OnDemand `json:"onDemand,omitempty"`
+	Stream             Stream    `json:"stream"`
+	TTL                TTL       `json:"ttl"`
+	Tags               []Tag     `json:"tags,omitempty"`
+	DeletionProtection bool      `json:"deletionProtection"`
+	TableClass         string    `json:"tableClass,omitempty"`
+	// Warm is the highest warm throughput asked for or reached; use
+	// WarmThroughput, which has the floor of the billing mode too.
+	Warm *Warm `json:"warm,omitempty"`
+	// SSE is "KMS" for a table created or updated with SSESpecification
+	// Enabled. It is only reported (SSEDescription): nothing more is
+	// encrypted (doc.go).
+	SSE string `json:"sse,omitempty"`
+	// ClassChanges are the dates of the table class changes of the last 30
+	// days (updateClass).
+	ClassChanges []time.Time                `json:"classChanges,omitempty"`
+	Ext          map[string]json.RawMessage `json:"ext,omitempty"`
 }
 
 // AttributeDefinition is one entry of AttributeDefinitions.
@@ -98,6 +108,7 @@ type Index struct {
 	Read        int64     `json:"read,omitempty"`  // GSI provisioned RCU
 	Write       int64     `json:"write,omitempty"` // GSI provisioned WCU
 	OnDemand    *OnDemand `json:"onDemand,omitempty"`
+	Warm        *Warm     `json:"warm,omitempty"` // see IndexWarmThroughput
 	CreatedAt   time.Time `json:"createdAt"`
 }
 

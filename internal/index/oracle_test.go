@@ -16,6 +16,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/fdbx"
 	"github.com/qneyrat/dynafdb/internal/index"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -62,7 +63,7 @@ func loadOracle(t *testing.T) *oracle {
 // them with the PutItem messages (doc.go).
 var localAccepts = map[string]string{
 	"ixv1/l 1025":           types.MsgIndexKeyTooLarge,
-	"ixv2/l2 big, l1 wrong": types.MsgIndexKeyTooLarge,
+	"ixv2/l2 big, l1 wrong": types.IndexKeyTypeError("l1", types.KindS, types.KindN, "lone").Message,
 }
 
 func errInfo(err error) (string, string) {
@@ -82,6 +83,7 @@ func TestOracleValidate(t *testing.T) {
 	for _, name := range []string{"ixv1", "ixv2", "ixv3"} {
 		e.createTable(t, o.Tables[name])
 	}
+	service := servicetest.Load(t, "validate")
 	for _, c := range o.Validate {
 		_, err := e.call(ctx, c.Op, c.Request)
 		label := c.Table + "/" + c.Name
@@ -91,12 +93,15 @@ func TestOracleValidate(t *testing.T) {
 			}
 			continue
 		}
-		if c.Status == 200 {
-			if err != nil {
-				t.Errorf("%s %s: got %v, DynamoDB Local accepts", c.Op, label, err)
-			}
-		} else if code, msg := errInfo(err); err == nil || code != c.Type || msg != c.Message {
-			t.Errorf("%s %s:\n got  %v\n want %s: %s", c.Op, label, err, c.Type, c.Message)
+		var local, ours servicetest.Answer
+		if c.Status != 200 {
+			local = servicetest.Answer{Type: c.Type, Message: c.Message}
+		}
+		if err != nil {
+			ours.Type, ours.Message = errInfo(err)
+		}
+		if diff, _ := service.Check(c.Op+" "+label, local, ours); diff != "" {
+			t.Errorf("%s %s:\n%s", c.Op, label, diff)
 		}
 		if err == nil {
 			// Leave the next case an empty key, as the generator did.

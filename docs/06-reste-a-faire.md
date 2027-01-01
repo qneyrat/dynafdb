@@ -9,8 +9,8 @@ Les phases P0 à P6 sont codées. La sécurité (S1 à S14) l'est aussi en grand
 Trois constats ne figuraient dans aucun document :
 
 1. `release-v1` n'existe que sur le Mac : ni poussée, ni passée en CI.
-2. La conformité de 5 895 / 5 895 ne compte que les tests qui passent sur DynamoDB Local. Sur les 7 907 autres, 4 930 échouent chez nous.
-3. DynamoDB a une recherche vectorielle depuis le 5 août 2026. dynafdb ne l'a pas, et `CreateTable` accepte `VectorIndexes` sans rien dire.
+2. La conformité de 5 895 / 5 895 ne comptait que les tests qui passent sur DynamoDB Local. Sur les 7 907 autres, 4 930 échouaient chez nous. L'étape 2 (branche `service-conformance`) en laisse 195 en échec.
+3. DynamoDB a une recherche vectorielle depuis le 5 août 2026. dynafdb ne l'a pas ; `CreateTable` acceptait `VectorIndexes` sans rien dire, il le refuse depuis l'étape 3.
 
 ## Étape 1 : mettre le code à l'abri
 
@@ -26,9 +26,9 @@ Sortie : `main` contient tout, CI verte.
 
 Faisable tout de suite, sans compte AWS ni cluster.
 
-D13 dit que le vrai service tranche. `docs/dev.md` dit pourtant d'interroger Local et de copier son message, et le code suit Local. La suite ExtendDB contient des attentes mesurées sur le service : on peut déjà s'en servir.
+D13 dit que le vrai service tranche. Le code suivait pourtant Local. La suite ExtendDB contient des attentes mesurées sur le service : c'est sur elle qu'on s'aligne.
 
-Résultats gardés dans `tmp/conformance` (passage du 22/12, avant les corrections de la revue) :
+Point de départ (passage du 22/12, avant les corrections de la revue) :
 
 | | Tests |
 |---|---:|
@@ -43,30 +43,53 @@ Premier tri des 4 930, fait sur le texte des erreurs :
 - environ 158 : l'appel échoue chez nous ; une partie seulement sont des requêtes que le service accepte ;
 - 28 : le test ne démarre pas, faute de configuration ou de table ; 15 portent sur `SearchVectors`.
 
-Une partie est hors périmètre ou propre à ExtendDB. Le nombre d'écarts réels n'est pas connu.
+Résultats du 30/12/2026 sur `service-conformance` (serveur frais `-auth signed`, `JOBS=8`) :
 
-- [ ] Refaire le passage sur `release-v1`.
-- [ ] Ajouter à `conformance.py` une seconde note, « service », avec une liste d'exclusions justifiées une par une. Publier les deux notes dans le README.
-- [ ] Corriger `docs/dev.md` : Local sert à aller vite, la suite mesurée tranche.
-- [ ] Traiter d'abord ce qui change le comportement : requêtes acceptées à tort, requêtes refusées à tort. Exemple : un `ClientRequestToken` rejoué avec un placeholder renommé répond `IdempotentParameterMismatchException`, alors que la suite attend un succès.
-- [ ] Puis les messages, par famille : `test_expected_operand_types` (215), `test_request_nesting_depth` (212), `test_empty_expression` (198), `test_expression_semantics` (178), `test_binary_base64` (158). Une même cause en couvre souvent beaucoup.
-- [ ] Adapter `test/smoke.py` et `test/differential`, qui comparent à Local.
+| Note | Avant l'étape | Maintenant |
+|---|---:|---:|
+| Service : tous les tests, moins les ignorés et les exclus | 8 869 passés, 4 936 en échec ou en erreur, sans exclusion | **13 551 / 13 746** (98,6 %), 76 exclus |
+| Local : les tests qui passent sur DynamoDB Local | 5 895 / 5 895 | **5 894 / 5 895** |
+
+Trois tests passaient avant et ne passent plus :
+
+- `test_transaction_vector_index_refused` est ignoré : sa table demande `VectorIndexes`, que `CreateTable` refuse désormais (étape 3). C'est celui qui manque à la note Local. Accepté le 2027-01-01 : mieux vaut refuser un index qui ne servirait à rien.
+- `test_base64_missing_padding` et `test_tag_lsi_gsi` (Alternator) attendent le contraire de ce que la suite ExtendDB a mesuré sur le service. Ils échouent aussi sur Local.
+
+- [x] Refaire le passage.
+- [x] Seconde note, « service », dans `conformance.py`, avec ses exclusions justifiées ligne à ligne (`test/conformance/excluded`). Les deux notes sont dans le README.
+- [x] Corriger `docs/dev.md` : Local sert à aller vite, la suite mesurée tranche.
+- [x] Ce qui change le comportement, puis les messages, par famille. Il reste 9 tests en échec dans `test_expected_operand_types`, 28 dans `test_request_nesting_depth`, 6 dans `test_empty_expression`, aucun dans `test_expression_semantics` et `test_binary_base64`.
+- [x] `test/smoke.py` et `test/differential` : les écarts voulus sont écrits un par un. `smoke.py` : 31 étapes, aucun écart inattendu.
+
+Les 195 échecs restants :
+
+- 44 demandent un contrôle des signatures. Avec `-auth sigv4` ils passent ; 5 autres tests échouent alors, parce qu'on ne lit pas plus de 64 Kio d'un corps non signé (S6).
+- 41 sont marqués xfail strict pour un défaut d'ExtendDB : ils passent chez nous, ce que pytest compte en échec.
+- 28 attendent le texte d'ExtendDB pour une faute de type, pas celui du service.
+- 82 autres, pas tous relus un par un :
+  - [ ] Une table reste `UPDATING` le temps d'un changement de capacité, de classe ou de stream, et refuse alors un autre changement de capacité ; chez nous elle est tout de suite `ACTIVE` (`test_update_table_status`, 11). `WarmThroughput` après un changement de capacité (4), limite des changements de classe (1).
+  - [ ] « Invalid operator used in KeyConditionExpression » : on ajoute l'opérateur, comme Local ; la suite ExtendDB ne l'attend pas (8 tests, dans trois fichiers).
+  - [ ] Pages de GetRecords coupées à 512 Kio (`test_streams_page_bytes`, 2).
+  - [ ] Relire le reste, dont une partie suit les textes d'ExtendDB (`_is_real_dynamodb`).
+- [ ] Suivre la note « service » en CI.
+- [ ] La mesurer sur le vrai DynamoDB (étape 6) : la suite dit ce qu'ExtendDB a relevé, pas ce qu'on a vu nous-mêmes. 28 des 76 exclus portent « not verifiable here ».
 
 Sortie : plus aucune requête acceptée ou refusée à tort sans explication, et une note « service » suivie en CI.
 
 ## Étape 3 : ne plus ignorer une demande en silence
 
-Dans le mode à une cellule, `CreateTable` et `UpdateTable` ne lisent pas ces membres :
+Fait. `CreateTable`, `UpdateTable`, `ImportTable` et les restaurations vérifient ces membres comme le service, puis :
 
-| Membre | Risque | Proposition pour la v1 |
-|---|---|---|
-| `ResourcePolicy` | Le client croit sa table protégée | Refuser |
-| `SSESpecification` avec KMS | Le client croit ses données chiffrées avec sa clé | Refuser |
-| `VectorIndexes`, `VectorIndexUpdates` | L'index n'existe pas | Refuser |
-| `WarmThroughput` | Aucun effet | Accepter, documenter |
+| Membre | Réponse |
+|---|---|
+| `ResourcePolicy` | Refusé (`ValidationException`, « not supported by dynafdb ») |
+| `SSESpecification` avec `KMSMasterKeyId` | Refusé |
+| `SSESpecification` sans clé cliente | Accepté, rendu dans `SSEDescription` ; dynafdb ne chiffre rien lui-même (D12) |
+| `VectorIndexes`, `VectorIndexUpdates` | Refusés (R3) |
+| `WarmThroughput` | Accepté, vérifié et rendu ; aucun effet sur la capacité |
 
-- [ ] Appliquer ce tableau, avec un test qui échoue si un membre du modèle n'est ni lu, ni refusé, ni documenté.
-- [ ] Vérifier que ces refus ne cassent pas la note Local.
+- [x] `TestNoMemberIsDroppedSilently` (`internal/catalog`) échoue si un membre du modèle n'est ni lu, ni refusé, ni documenté comme ignoré.
+- [ ] Hors d'un groupe de régions, les membres des tables globales restent ignorés (D15) : `ReplicaUpdates`, `MultiRegionConsistency`, `GlobalTableWitnessUpdates`, `DisassociationProtectionEnabled`, `GlobalTableSourceArn`, `GlobalTableSettingsReplicationMode`.
 
 ## Étape 4 : ne pas perdre de données (lot 2)
 

@@ -9,8 +9,11 @@ package number
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // advParseDeviations are adversarial inputs where we deliberately differ from
@@ -23,6 +26,7 @@ func TestAdversarialParseGolden(t *testing.T) {
 	if len(rows) < 400 {
 		t.Fatalf("golden too small: %d rows", len(rows))
 	}
+	service := servicetest.Load(t, "adv_parse")
 	for _, r := range rows {
 		d, err := Parse(r.In)
 		if dev, ok := advParseDeviations[r.In]; ok {
@@ -42,8 +46,12 @@ func TestAdversarialParseGolden(t *testing.T) {
 			t.Errorf("Parse(%q): oracle answered %s: %s", r.In, *r.Code, *r.Msg)
 		default:
 			var ne *Error
-			if !errors.As(err, &ne) || ne.Message != *r.Msg {
+			if !errors.As(err, &ne) {
 				t.Errorf("Parse(%q) = %v, %v; oracle error %q", r.In, d, err, *r.Msg)
+				continue
+			}
+			if diff, _ := service.Check(r.In, message(serviceText(*r.Msg, r.In)), message(ne.Message)); diff != "" {
+				t.Errorf("Parse(%q):\n%s", r.In, diff)
 			}
 		}
 	}
@@ -55,12 +63,16 @@ func TestAdversarialArithGolden(t *testing.T) {
 	if len(rows) < 300 {
 		t.Fatalf("golden too small: %d rows", len(rows))
 	}
-	for _, r := range rows {
+	service := servicetest.Load(t, "adv_arith")
+	for i, r := range rows {
+		key := fmt.Sprintf("#%d %s %s %s", i, r.A, r.Op, r.B)
 		a := MustParse(r.A)
 		if r.Msg != nil && strings.HasPrefix(*r.Msg, eavPrefix) {
-			want := strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v")
-			if _, err := Parse(r.B); err == nil || err.Error() != want {
-				t.Errorf("Parse(%q) = %v, oracle %q", r.B, err, want)
+			want := serviceText(strings.TrimSuffix(strings.TrimPrefix(*r.Msg, eavPrefix), " for key :v"), r.B)
+			if _, err := Parse(r.B); err == nil {
+				t.Errorf("Parse(%q) accepted, oracle %q", r.B, want)
+			} else if diff, _ := service.Check(key, message(want), message(err.Error())); diff != "" {
+				t.Errorf("Parse(%q):\n%s", r.B, diff)
 			}
 			continue
 		}
@@ -82,8 +94,10 @@ func TestAdversarialArithGolden(t *testing.T) {
 			}
 			continue
 		}
-		if err == nil || err.Error() != *r.Msg {
-			t.Errorf("%s %s %s = %v, %v; oracle %s: %q", r.A, r.Op, r.B, got, err, *r.Code, *r.Msg)
+		if err == nil {
+			t.Errorf("%s = %v; oracle %q", key, got, *r.Msg)
+		} else if diff, _ := service.Check(key, message(serviceText(*r.Msg, "")), message(err.Error())); diff != "" {
+			t.Errorf("%s:\n%s", key, diff)
 		}
 	}
 }

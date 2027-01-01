@@ -19,7 +19,8 @@
 //
 // Decoding stores numbers in canonical form (number.Parse then Canonical) and
 // keeps set and list order. Encoding sorts map keys and item attributes,
-// writes number sets in ascending numeric order and string sets in byte
+// writes number sets in ascending numeric order (TextOrder: in the order of
+// their text) and string sets in byte
 // order (Amazon DynamoDB, measured by the ExtendDB suite, and DynamoDB
 // Local), keeps the order of binary sets (Local sorts them by signed bytes,
 // unverified on the real service), writes nil L, M and B as [], {} and "", a
@@ -27,29 +28,45 @@
 //
 // Decoding first reads the whole JSON, then validates. Reading fails with an
 // *Error of Code CodeSerialization and Reason ReasonSyntax on malformed JSON,
-// on a member of the wrong JSON type ({"S":1}, {"BOOL":"true"}, {"SS":"a"}),
-// on invalid base64, and on a null BS element. Member names other than the ten
-// type names are ignored, and a member whose value is null counts as absent
-// ({"X":"a"} and {"S":null} are therefore empty values). With duplicate
-// members or attribute names the last value wins, at the position of the
-// first.
+// on a member of the wrong JSON type ({"S":1}, {"BOOL":1}, {"SS":"a"}; texts:
+// WrongJSONType) and on invalid base64, whichever comes first in the JSON.
+// Member names other than the ten type names are ignored, and a member whose
+// value is null counts as absent ({"X":"a"} and {"S":null} are therefore empty
+// values). With duplicate members or attribute names the last value wins, at
+// the position of the first.
 //
-// Validation then walks the value depth first, attributes and list elements
-// in document order, and stops at the first error. Within one value the
+// # Two readers
+//
+// The service has two readers of a request (protocol.Unmarshal). The first
+// one takes base64 without its "=" padding (DecodeBase64) and no string for a
+// BOOL or a NULL, and stops at an unknown member, a null member and a null
+// set element, even in a value that is otherwise valid. The older one, which reads the bodies the first refuses,
+// needs the padding, reads some texts that are not base64 as bytes
+// (DecodeBase64Older) and some strings as a boolean (ParseBool). ReadBody
+// reads with one of them; UnmarshalJSON, ParseAV, ParseItem and ParseValues
+// try both. ParseFileItem reads the rows of an import, strictly.
+//
+// # Validation
+//
+// Validation then walks the value depth first, list elements in order and the
+// entries of a map or an item in the order of a Java HashMap (package
+// javamap), and stops at the first error. Within one value the
 // checks run in this order, whatever the member order in the JSON:
 //
-//  1. N parses (number package messages: MsgNotANumber, MsgPrecision, ...);
-//  2. SS: not empty (MsgEmptySS), no duplicates, then no null member
-//     (MsgNullSSMember); the duplicate message echoes the list as Java prints
+//  1. SS: not empty (MsgEmptySS), no null member (MsgNullSSMember), then no
+//     duplicates; the duplicate message echoes the list as Java prints
 //     it: "One or more parameter values were invalid: Input collection [a,
-//     b, a] contains duplicates" (null members shown as null);
-//  3. NS: not empty (MsgEmptyNS), then element by element: parses (a null
-//     element is MsgNotANumber), not numerically equal to an earlier one
+//     b, a] contains duplicates.";
+//  2. N parses (number package messages: MsgNotANumber, MsgPrecision, ...);
+//  3. NS: not empty (MsgEmptyNS), then element by element: not null
+//     (MsgNullNSMember), parses, not numerically equal to an earlier one
 //     ("1" and "1.0" are duplicates: MsgDuplicatesNS);
-//  4. BS: not empty (MsgEmptyBS), no duplicate bytes (MsgDuplicatesBS);
-//  5. M: entries in order: value not null (MsgNullValue + ": <name> is
+//  4. BS: not empty (MsgEmptyBS), no null member (MsgNullBSMember), no
+//     duplicate bytes (the message lists them in base64);
+//  5. M: entry by entry: value not null (MsgNullValue + ": <name> is
 //     null", even for the name ""), value valid (recursively), then name
-//     not empty (MsgEmptyName): {"":{}} is MsgEmptyValue, {"":{"S":"a"}} is
+//     not empty (MsgEmptyName) and at most MaxAttributeName bytes
+//     (MsgNameTooLarge): {"":{}} is MsgEmptyValue, {"":{"S":"a"}} is
 //     MsgEmptyName. Item attributes follow the same order;
 //  6. L: elements in order: not null (MsgNullValue alone), valid;
 //  7. NULL is not false (MsgNullNotTrue);
@@ -58,7 +75,7 @@
 // An L or M is rejected with MsgNesting when it would be the 32nd level of
 // nesting of an item attribute (MaxNesting = 31 L/M around each other; a
 // scalar may sit inside the 31st). The check happens when the walk reaches
-// that container, so an earlier error in document order wins.
+// that container, so an error met earlier wins.
 //
 // Empty strings and binaries are allowed everywhere except in keys,
 // including inside sets (DynamoDB Local accepts {"SS":[""]}).
@@ -71,7 +88,12 @@
 // Values.UnmarshalJSON records the entry in Error.Key, and
 // Error.ClientMessage picks the right form; a plain map[string]AV decoded by
 // encoding/json loses the key. Serialization errors are never wrapped and
-// carry no Key.
+// carry no Key. An invalid number is not wrapped either (service). Error.Untyped
+// marks a value that has no readable type (null, none, several, unknown, or a
+// null beside one): the
+// service answers such a body with older checks (protocol.OlderChecks), which
+// wrap every fault, and reports an untyped entry before the others,
+// each group in the order of the map.
 //
 // AV.UnmarshalJSON and Values reject a JSON null value with MsgNullValue and
 // allow one more nesting level than items (32): DynamoDB Local accepts such
@@ -91,16 +113,18 @@
 // KeyOf extracts the primary key of an item. ValidateKey checks a Key
 // parameter, ValidateItemKey the key attributes of a PutItem item; both run
 // after the values were decoded and validated, so value errors come first.
-// Order: for Key only, the attribute count must equal the schema's
-// (MsgKeyCount, even when one attribute is also missing); then the partition
-// key, then the sort key: present (MsgKeyMissing), S, N or B
-// (MsgKeyInvalidType for SS, NULL, L, M, ...), the declared type
-// (MsgKeyTypeMismatch), not an empty string or binary ("One or more
-// parameter values are not valid. The AttributeValue for a key attribute
-// cannot contain an empty string value. Key: pk", "empty binary value" for
-// B), and at most MaxPartitionKeySize (2048) bytes for the partition key or
-// MaxSortKeySize (1024) for the sort key, UTF-8 length for S
-// (MsgKeyTooLarge, one message for both; testdata/keysize.json). The
+// Order: for Key only, the attribute count must equal the schema's; then the
+// partition key, then the sort key: present, of the declared type, not an
+// empty string or binary ("One or more parameter values are not valid. The
+// AttributeValue for a key attribute cannot contain an empty string value.
+// Key: pk", "empty binary value" for B), and at most MaxPartitionKeySize
+// (2048) bytes for the partition key (MsgHashKeyTooLarge) or MaxSortKeySize
+// (1024) for the sort key (MsgRangeKeyTooLarge), UTF-8 length for S. The
+// service, measured by the ExtendDB suite, answers MsgKeySchema for a Key of
+// another shape or type than the schema, and names the attribute of an item
+// to put ("Missing the key sk in the item", "Type mismatch for key sk
+// expected: S actual: N"); DynamoDB Local has other texts
+// (testdata/keysize.json, golden_test.go). The
 // partition key is checked completely before the sort key: an oversized
 // partition key wins over a missing or mistyped sort key.
 //
@@ -113,14 +137,8 @@
 // like ExpressionAttributeValues). The request layer still owns a few
 // context answers, listed in contexts_test.go and testdata/misc.json:
 //
-//   - transactions: an empty key and MsgKeyInvalidType stay plain
-//     ValidationExceptions; MsgKeyTypeMismatch becomes a
-//     TransactionCanceledException, "Transaction cancelled, please refer
-//     cancellation reasons for specific reasons [ValidationError]" in
-//     TransactWriteItems and with the MsgKeyTypeMismatch text in
-//     TransactGetItems; MsgKeyTooLarge is cancelled the same way in
-//     TransactWriteItems and stays a plain ValidationException in
-//     TransactGetItems;
+//   - transactions: a key of another type than declared, or too large, is a
+//     TransactionCanceledException in TransactWriteItems (package txn);
 //   - ExclusiveStartKey: an empty key is wrapped ("The query can return at
 //     most one row and cannot be restarted. The provided starting key is
 //     invalid: " + message), a key of the wrong or an invalid type is "Type
@@ -128,14 +146,15 @@
 //   - a Query key condition does not check key sizes either (ignore
 //     ReasonKeyTooLarge there).
 //
-// Secondary index keys of a written item are not checked here; DynamoDB
-// Local's answers (testdata/misc.json) are MsgIndexKeyTooLarge above 2048
-// bytes for an index partition key or 1024 for an index sort key,
-// MsgIndexKeyTypeMismatch for another type than declared, and for an empty
+// Secondary index keys of a written item are not checked here (packages
+// index and engine): MsgIndexKeyTooLarge above 2048 bytes for an index
+// partition key or 1024 for an index sort key, IndexKeyTypeError or
+// MsgIndexKeyComputed for another type than declared, and for an empty
 // string MsgIndexKeyEmptyPut + "IndexName: gall, IndexKey: g" in PutItem,
 // MsgIndexKeyEmptyUpdate in UpdateItem. In PutItem a too large LSI key wins
 // over an empty GSI key whatever the attribute order; UpdateItem reports the
-// empty key first and lets an oversized or mistyped LSI sort key through.
+// empty key first; DynamoDB Local lets it store an oversized or mistyped LSI
+// sort key.
 //
 // ValidateItemSize checks the 400 KB limit with MsgItemTooLarge. In PutItem
 // it runs after value validation and before ValidateItemKey, so a too large
@@ -191,23 +210,18 @@
 // # Known deviations from DynamoDB Local
 //
 //   - DynamoDB Local coerces JSON numbers and booleans: {"S":1} stores "1",
-//     {"N":1.50} stores 1.5, {"BOOL":"true"} and {"BOOL":1} store true,
-//     {"SS":[1,2]} stores ["1","2"]. We reject them as SerializationException
-//     (the SDKs never send them).
+//     {"N":1.50} stores 1.5, {"BOOL":1} stores true, {"SS":[1,2]} stores
+//     ["1","2"]. The service, and we, answer a SerializationException.
 //   - DynamoDB Local answers 500 InternalFailure for invalid base64, for a
-//     value that is not a JSON object and for a null BS element; we answer
-//     SerializationException. Base64 must be padded standard base64;
-//     surrounding whitespace is ignored as in DynamoDB Local, but concatenated
-//     padded groups ("AQ==AQ==", accepted by DynamoDB Local) are rejected.
-//     The wording of these serialization messages is ours, not DynamoDB's.
+//     value that is not a JSON object and for a null BS element, ignores
+//     whitespace around base64 and reads concatenated padded groups
+//     ("AQ==AQ=="); we do as the service does (tests/test_binary_base64.py of
+//     the ExtendDB suite).
 //   - A lone UTF-16 surrogate escape ("\ud800") decodes to U+FFFD (3 bytes).
 //     DynamoDB Local counts it as 1 byte ("?" in Java's UTF-8: a key of 2048
 //     lone surrogates is accepted, we reject it as too large) and answers 500
 //     InternalFailure for one in an attribute name (testdata/misc.json).
 //   - DynamoDB Local answers 500 InternalFailure for an attribute name or map
 //     key longer than 50000 bytes (its JSON parser's limit); we accept names
-//     of any length (real DynamoDB documents 64 KB).
-//   - DynamoDB Local's key type error is "One or more parameter values were
-//     invalid: Type mismatch for key"; real DynamoDB is reported to add
-//     " <name> expected: S actual: N". We copy DynamoDB Local.
+//     up to MaxAttributeName, as the service (MsgNameTooLarge above).
 package types

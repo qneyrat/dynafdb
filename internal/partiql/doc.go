@@ -9,7 +9,7 @@
 //	st, err := partiql.Parse(text)                       // *SyntaxError
 //	plan, err := partiql.Analyze(st, params, opts)       // *Error (ValidationException)
 //	key, cond, err := partiql.WriteKey(plan.Cond, ks, …) // UPDATE, DELETE, EXISTS
-//	rp, err := partiql.PlanRead(plan.Cond, keys)          // SELECT: key reads or scan
+//	rp, err := partiql.PlanRead(plan.Cond, keys, plan.OrderBy, plan.Folded) // SELECT: key reads or scan
 //
 // Parse (lexer.go, parser.go) builds a generic tree (ast.go): every node
 // keeps the 1-based line:column:length of its token, as many messages name
@@ -58,6 +58,7 @@
 // # Order of the checks (Analyze; measured on DynamoDB Local, and the
 // ExtendDB suite's rules where Local agrees)
 //
+//  0. (Parse) a number whose exponent or scale passes 32 bits does not lex;
 //  1. statement kind: DDL, bare expressions and EXISTS outside a
 //     transaction ("Unsupported operation: X", "EXISTS can only be used
 //     in ExecuteTransaction write requests.");
@@ -91,13 +92,19 @@
 // values only "Key ...: Key pk", a second value "Multiple conditions on same
 // key", then the mandatory equality and the key types, sort key first); other
 // paths into keys are refused later by the engine ("Key: pk"). PlanRead
-// splits a WHERE at ORs naming a key and at INs on a key (values sorted),
-// reads every disjunct by key when each has one partition key equality and at
-// most one sort key condition (a key compared with another attribute by an
-// operator of a key condition stays in the filter, other predicates on a key
-// make the whole statement a scan), checks the key value types (sort key
-// first), refuses more than 50 reads ("Too many decomposed read operations for
-// a given query.") and a key attribute in the filter of a read by key.
+// splits a WHERE at the ORs holding a predicate on a key attribute and at
+// the INs on one, and reads every disjunct by key when each has one
+// partition key equality and at most one sort key condition (a key compared
+// with another attribute by an operator of a key condition stays in the
+// filter, other predicates on a key make the whole statement a scan). A key
+// condition compared with a boolean still reads by key. The reads go by
+// partition key value, then by the low bound of their sort key condition;
+// ORDER BY reverses them. In order, it refuses: a path into a key attribute
+// tested against values, the ORDER BY terms, a key value of another type
+// (sort key first), an ORDER BY without the partition key over several
+// partitions, reads that overlap, more than 50 reads ("Too many decomposed
+// read operations for a given query."). A key attribute in the filter of a
+// read by key is refused when that read is made (Disjunct.FilterKey).
 //
 // # Semantics
 //
@@ -141,9 +148,15 @@
 //     primary key" (Local: "Variable reference n").
 //   - A key attribute in the filter of a read by key is refused ("Filter
 //     Expression can only contain non-primary key attributes"), one key
-//     for the whole filter (the sort key, the partition key of a global
-//     index); Local reads and filters. A path into a key attribute tested
+//     for the whole filter (the partition key of a global index, else the
+//     sort key); Local reads and filters. A path into a key attribute tested
 //     against values in a read by key is "Key sk" (Local: "Key: sk").
+//   - The order of the reads, the overlaps and ORDER BY (PlanRead): Local
+//     reads the disjuncts as written and reads an item twice.
+//   - A literal holds 31 levels of lists and maps, a parameter 32 (the
+//     item then refuses it, engine.WriteOp.TooDeep).
+//   - A number whose magnitude passes 32 bits (1e2147483647) is an
+//     underflow (number.Magnitude32).
 //   - The rules come from DynamoDB Local's answers and from the ExtendDB
 //     suite's tests (tmp/extenddb, Apache-2.0) that pass on DynamoDB
 //     Local; no code was copied from ExtendDB.

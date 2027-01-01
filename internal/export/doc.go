@@ -112,13 +112,7 @@
 // # Imports
 //
 // ImportTable validates the request: model constraints; the table name
-// with the service's own length sentence; the checks whose answers
-// ExtendDB measured on DynamoDB and that DynamoDB Local's CreateTable words
-// differently (index name and capacity unit constraints with their
-// tableCreationParameters paths, PAY_PER_REQUEST throughput, duplicate
-// index, INCLUDE without NonKeyAttributes, undefined key attributes: all
-// 18 measured rows replayed by TestImportMeasuredParameters; their
-// relative order is ours); then CreateTable's own checks
+// with the service's own length sentence; then CreateTable's own checks
 // (catalog.ValidateCreate, "tableCreationParameters." put before the
 // member paths but keySchema). Then, in one transaction, it creates the table
 // CREATING (catalog.CreateTx), records the import and enqueues KindList.
@@ -186,8 +180,7 @@
 // DynamoDB Local implements none of these operations
 // (UnknownOperationException, probed 2026-12-22). Measured by ExtendDB on
 // the service and copied: the ImportTable parameter answers above, the
-// row semantics, ItemValidationError, and "This action is only supported
-// by accounts that match the resource owner’s account." for a TableArn of
+// row semantics, ItemValidationError, and AccessDeniedException for a TableArn of
 // another account. From the API reference pages read 2026-12-22
 // (ExportTableToPointInTime, ImportTable, ListExports, ListImports,
 // CsvOptions; the answers themselves not verified): the exception names,

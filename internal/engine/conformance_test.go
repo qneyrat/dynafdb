@@ -96,8 +96,8 @@ func js(v any) string {
 	return string(b)
 }
 
-// UpdateItem's statement limit (expr.Update.StatementSize): checked before
-// the condition is parsed, whatever the item holds.
+// UpdateItem's statement limit (expr.Update.StatementSize): checked after the
+// expressions, with the table, whatever the item holds.
 func TestConfUpdateStatementSize(t *testing.T) {
 	const tooLarge = "Item size to update has exceeded the maximum allowed size"
 	put := func(item map[string]any) string {
@@ -117,7 +117,8 @@ func TestConfUpdateStatementSize(t *testing.T) {
 		{"held, one more", "UpdateItem", upd("SET c = if_not_exists(c, :v)", map[string]any{":v": sv(409600)}, nil), tooLarge},
 		{"value used twice", "UpdateItem", upd("SET c = if_not_exists(c, :v), d = if_not_exists(d, :v)", map[string]any{":v": sv(204800)}, nil), tooLarge},
 		{"value used twice, at limit", "UpdateItem", upd("SET c = if_not_exists(c, :v), d = if_not_exists(d, :v)", map[string]any{":v": sv(204799)}, nil), ""},
-		{"before the condition", "UpdateItem", upd("SET c = if_not_exists(c, :v)", map[string]any{":v": sv(409600)}, map[string]any{"ConditionExpression": "c <>"}), tooLarge},
+		{"after the condition", "UpdateItem", upd("SET c = if_not_exists(c, :v)", map[string]any{":v": sv(409600)}, map[string]any{"ConditionExpression": "c <>"}),
+			`1 validation error detected: Invalid ConditionExpression: Syntax error; token: "<EOF>", near: "<>"`},
 		{"before a missing operand", "UpdateItem", upd("SET c = if_not_exists(c, :v), e = f + :one", map[string]any{":v": sv(409600), ":one": map[string]any{"N": "1"}}, nil), tooLarge},
 		{"DELETE counts nothing", "UpdateItem", upd("DELETE s :v", map[string]any{":v": map[string]any{"SS": []string{s(409600)}}}, nil), ""},
 		{"legacy PUT", "UpdateItem", js(map[string]any{"TableName": "conf", "Key": map[string]any{"pk": map[string]any{"S": "a"}},
@@ -240,8 +241,8 @@ func TestConfQueryFarBound(t *testing.T) {
 		{"pk = :p AND sk BETWEEN :lo AND :hi", map[string]string{":lo": "s1", ":hi": "s3"}, true, "s3", predicate},
 		{"pk = :p AND sk BETWEEN :lo AND :hi", map[string]string{":lo": "s1", ":hi": "s3"}, false, "s1", predicate},
 		{"pk = :p AND sk BETWEEN :lo AND :hi", map[string]string{":lo": "s1", ":hi": "s3"}, true, "s1", ""},
-		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, true, "s3", ""}, // empty page, as on DynamoDB Local
-		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, false, "s3", ""},
+		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, true, "s3", engine.MsgStartKeyExclusive}, // DynamoDB Local: an empty page
+		{"pk = :p AND sk = :v", map[string]string{":v": "s3"}, false, "s3", engine.MsgStartKeyExclusive},
 	} {
 		_, err := query(c.kce, c.vals, 10, c.forward, c.esk)
 		got := ""
@@ -286,9 +287,54 @@ func TestConfBatchGetProjectionMix(t *testing.T) {
 		{"names without expression first", "BatchGetItem", bg(map[string]any{
 			"conf":  map[string]any{"Keys": []any{key("a")}, "ExpressionAttributeNames": map[string]string{"#x": "x"}, "AttributesToGet": []string{"pk"}},
 			"other": map[string]any{"Keys": []any{key("b")}, "ProjectionExpression": "pk"}}), noExpr},
-		{"key count", "BatchGetItem", bg(map[string]any{"conf": map[string]any{"Keys": keys(101)}}), tooMany},
+		{"projection before the key count", "BatchGetItem", bg(map[string]any{
+			"conf":  map[string]any{"Keys": keys(51), "ProjectionExpression": "#y"},
+			"other": map[string]any{"Keys": keys(50)}}), "Invalid ProjectionExpression: An expression attribute name used in the document path is not defined; attribute name: #y"},
+		{"key count before the tables", "BatchGetItem", bg(map[string]any{
+			"conf":   map[string]any{"Keys": keys(51)},
+			"absent": map[string]any{"Keys": keys(50)}}), tooMany},
+		{"key count of a table", "BatchGetItem", bg(map[string]any{"conf": map[string]any{"Keys": keys(101)}, "other": map[string]any{"Keys": []any{}}}),
+			"2 validation errors detected: Value at 'RequestItems.conf.member.Keys' failed to satisfy constraint: Member must have length less than or equal to 100; " +
+				"Value at 'RequestItems.other.member.Keys' failed to satisfy constraint: Member must have length greater than or equal to 1"},
 	}
 	runConfCases(t, nil, cases)
+}
+
+// BatchWriteItem: the numbers of tables and of requests per table, then every
+// body, then the number of requests, then the tables.
+func TestConfBatchWriteCounts(t *testing.T) {
+	const (
+		tooMany = "Too many items requested for the BatchWriteItem call"
+		most    = "Member must have length less than or equal to 25"
+		perList = "Map value must satisfy constraint: [" + most + ", Member must have length greater than or equal to 1]"
+	)
+	puts := func(n int, attrs ...string) []any {
+		out := make([]any, n)
+		for i := range out {
+			item := map[string]any{"pk": map[string]any{"S": strings.Repeat("k", i+1)}}
+			for _, a := range attrs {
+				item[a] = map[string]any{"S": "v"}
+			}
+			out[i] = map[string]any{"PutRequest": map[string]any{"Item": item}}
+		}
+		return out
+	}
+	bw := func(ri map[string]any) string { return js(map[string]any{"RequestItems": ri}) }
+	quoted := func(n int) string { return strings.TrimSuffix(strings.Repeat("WriteRequest, ", n), ", ") }
+	tables, value := map[string]any{}, ""
+	for c := 'a'; c <= 'z'; c++ {
+		tables["absent-"+string(c)] = puts(1)
+		value += "absent-" + string(c) + "=[WriteRequest], "
+	}
+	runConfCases(t, nil, []confCase{
+		{"a list too long and an empty one", "BatchWriteItem", bw(map[string]any{"conf": puts(26), "absent": []any{}}),
+			"1 validation error detected: Value '{absent=[], conf=[" + quoted(26) + "]}' at 'requestItems' failed to satisfy constraint: " + perList},
+		{"tables", "BatchWriteItem", bw(tables),
+			"1 validation error detected: Value '{" + strings.TrimSuffix(value, ", ") + "}' at 'requestItems' failed to satisfy constraint: " + most},
+		{"total before the tables", "BatchWriteItem", bw(map[string]any{"conf": puts(13), "absent": puts(13)}), tooMany},
+		{"a body before the total", "BatchWriteItem", bw(map[string]any{"conf": puts(13, strings.Repeat("a", 65536)), "absent": puts(13)}),
+			"Attribute name is too large, must be less than 65536 bytes"},
+	})
 }
 
 // Legacy conditions: operand types, ConditionalOperator in the mixing
@@ -299,6 +345,7 @@ func TestConfLegacyConditions(t *testing.T) {
 		withoutE = "ConditionalOperator cannot be used without Filter or Expected"
 		tooLarge = "Item size has exceeded the maximum allowed size"
 		mixPrefx = "Can not use both expression and non-expression parameters in the same request: Non-expression parameters: "
+		prefix   = "1 validation error detected: "
 	)
 	str := func(v string) map[string]any { return map[string]any{"S": v} }
 	num := map[string]any{"N": "1"}
@@ -335,12 +382,12 @@ func TestConfLegacyConditions(t *testing.T) {
 			"Expected": map[string]any{"x": map[string]any{"Exists": false}}, "AttributeUpdates": map[string]any{"x": map[string]any{"Action": "PUT", "Value": str("q")}},
 			"UpdateExpression": "SET x = :v", "ConditionExpression": "attribute_exists(x)", "ExpressionAttributeValues": map[string]any{":v": str("q")}}),
 			mixPrefx + "{AttributeUpdates, Expected, ConditionalOperator} Expression parameters: {UpdateExpression, ConditionExpression}"},
-		{"empty Expected with operator", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{}, "ConditionalOperator": "AND"}), withoutE},
+		{"empty Expected with operator", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{}, "ConditionalOperator": "AND"}), prefix + withoutE},
 		{"empty Expected", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{}}), ""},
 		{"AttributeValueList without an operator", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{"a": map[string]any{"Exists": true, "AttributeValueList": []any{str("x")}}}}),
-			"One or more parameter values were invalid: AttributeValueList can only be used with a ComparisonOperator for Attribute: a"},
+			prefix + "One or more parameter values were invalid: AttributeValueList can only be used with a ComparisonOperator for Attribute: a"},
 		{"AttributeValueList and Value", "PutItem", js(map[string]any{"TableName": "conf", "Item": key, "Expected": map[string]any{"a": map[string]any{"Value": str("x"), "AttributeValueList": []any{str("x")}}}}),
-			"One or more parameter values were invalid: Value and AttributeValueList cannot be used together for Attribute: a"},
+			prefix + "One or more parameter values were invalid: Value and AttributeValueList cannot be used together for Attribute: a"},
 		{"Expected at the limit", "DeleteItem", js(map[string]any{"TableName": "conf", "Key": key, "Expected": big}), "The conditional request failed"},
 		{"Expected over the limit", "DeleteItem", js(map[string]any{"TableName": "conf", "Key": key,
 			"Expected": map[string]any{"vv": big["v"]}}), tooLarge},
@@ -348,8 +395,8 @@ func TestConfLegacyConditions(t *testing.T) {
 	runConfCases(t, nil, cases)
 }
 
-// Nested paths into secondary index keys: conditions (table keys, then
-// index keys), then UpdateExpression operands; local index keys first.
+// Nested paths into secondary index keys, and values of the wrong type for
+// them, in the service's order (keypaths.go).
 func TestConfIndexKeyPaths(t *testing.T) {
 	const create = `{"TableName":"conf","BillingMode":"PAY_PER_REQUEST",` +
 		`"AttributeDefinitions":[{"AttributeName":"pk","AttributeType":"S"},{"AttributeName":"sk","AttributeType":"S"},` +
@@ -362,11 +409,18 @@ func TestConfIndexKeyPaths(t *testing.T) {
 	upd := func(rest string) string { return `{"TableName":"conf",` + key + `,` + rest + `}` }
 	cases := []confCase{
 		{"operands, local index first", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(gk.x, :v), m = if_not_exists(lsk.x, :v)","ExpressionAttributeValues":{":v":{"S":"q"}}`), scalar + "IndexKey: lsk"},
-		{"list index", "UpdateItem", upd(`"UpdateExpression":"SET n = gk[0]"`), scalar + "IndexKey: gk"},
-		{"condition first", "UpdateItem", upd(`"UpdateExpression":"SET n = lsk.x","ConditionExpression":"attribute_exists(gk.x)"`), scalar + "IndexKey: gk"},
-		{"put condition", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"}},"ConditionExpression":"attribute_exists(gk.x)"}`, scalar + "IndexKey: gk"},
+		{"list index", "UpdateItem", upd(`"UpdateExpression":"SET n = gk[0]"`), scalar + "Key: gk"},
+		{"condition first", "UpdateItem", upd(`"UpdateExpression":"SET n = lsk.x","ConditionExpression":"attribute_exists(gk.x)"`), scalar + "Key: gk"},
+		{"put condition", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"}},"ConditionExpression":"attribute_exists(gk.x)"}`, scalar + "Key: gk"},
 		{"put condition, table key first", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"}},"ConditionExpression":"attribute_exists(gk.x) AND attribute_exists(pk.x)"}`, scalar + "Key: pk"},
-		{"delete condition", "DeleteItem", `{"TableName":"conf",` + key + `,"ConditionExpression":"lsk[0] = :v","ExpressionAttributeValues":{":v":{"S":"q"}}}`, scalar + "IndexKey: lsk"},
+		{"delete condition", "DeleteItem", `{"TableName":"conf",` + key + `,"ConditionExpression":"lsk[0] = :v","ExpressionAttributeValues":{":v":{"S":"q"}}}`, scalar + "Key: lsk"},
+		{"function of the table key", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(sk.x, :v)","ExpressionAttributeValues":{":v":{"S":"q"}}`), ""},
+		{"function of the partition key, a local index", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(pk.x, :v)","ExpressionAttributeValues":{":v":{"S":"q"}}`), scalar + "IndexKey: pk"},
+		{"index type before the paths", "UpdateItem", upd(`"UpdateExpression":"SET gk = :n, m = gk.x","ConditionExpression":"attribute_exists(pk.x)","ExpressionAttributeValues":{":n":{"N":"1"}}`),
+			"One or more parameter values were invalid: Type mismatch for Index Key gk Expected: S Actual: N IndexName: gx1"},
+		{"index type of a computed value", "UpdateItem", upd(`"UpdateExpression":"SET gk = list_append(m, :l)","ConditionExpression":"attribute_exists(zz)","ExpressionAttributeValues":{":l":{"L":[]}}`),
+			"One or more parameter values were invalid: Type mismatch for Index Key gk Expected: S Actual: L IndexName: gx1"},
+		{"index type known from the item, condition first", "UpdateItem", upd(`"UpdateExpression":"SET lsk = if_not_exists(nope, :n)","ConditionExpression":"attribute_exists(zz)","ExpressionAttributeValues":{":n":{"N":"1"}}`), "The conditional request failed"},
 		{"top-level index keys", "UpdateItem", upd(`"UpdateExpression":"SET n = if_not_exists(lsk, :v), m = if_not_exists(gk, :v)","ConditionExpression":"attribute_not_exists(gk)","ExpressionAttributeValues":{":v":{"S":"q"}}`), ""},
 	}
 	runConfCasesOn(t, create, nil, cases)
@@ -399,41 +453,40 @@ func TestConfExpressionSizes(t *testing.T) {
 	runConfCases(t, nil, cases)
 }
 
-// UpdateItem of a key attribute: DynamoDB Local evaluates the condition
-// first (ConditionalCheckFailedException, with the old item for
-// ReturnValuesOnConditionCheckFailure ALL_OLD), and answers the
-// ValidationException only when the condition holds or there is none.
-// Probed on DynamoDB Local, 2026-12-21.
-func TestConfUpdateKeyAfterCondition(t *testing.T) {
+// UpdateItem of a key attribute is refused before the item is read, whatever
+// the condition: the service refuses it even before a condition whose paths
+// are wrong (ExtendDB suite, tests/test_key_attribute_paths.py). DynamoDB
+// Local evaluates the condition first, and answered the cases whose
+// condition fails with ConditionalCheckFailedException (probed 2026-12-21).
+func TestConfUpdateKeyBeforeCondition(t *testing.T) {
 	const (
-		ccf    = "The conditional request failed"
 		keyPK  = "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key"
 		keySK  = "One or more parameter values were invalid: Cannot update attribute sk. This attribute is part of the key"
 		keyTbl = `"TableName":"conf","Key":{"pk":{"S":"a"},"sk":{"S":"b"}}`
 	)
 	setup := []confCase{{"seed", "PutItem", `{"TableName":"conf","Item":{"pk":{"S":"a"},"sk":{"S":"b"},"x":{"N":"1"}}}`, ""}}
 	cases := []confCase{
-		{"condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
+		{"condition would fail", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, keyPK},
 		{"condition holds", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"x = :one","ExpressionAttributeValues":{":v":{"S":"z"},":one":{"N":"1"}}}`, keyPK},
-		{"missing item, condition fails", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ConditionExpression":"attribute_exists(pk)","ExpressionAttributeValues":{":v":{"S":"z"}}}`, ccf},
+		{"missing item, condition fails", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ConditionExpression":"attribute_exists(pk)","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keySK},
 		{"no condition", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
 		{"missing item, no condition", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"SET sk = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keySK},
-		{"REMOVE, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"REMOVE sk","ConditionExpression":"x = :two","ExpressionAttributeValues":{":two":{"N":"2"}}}`, ccf},
-		{"legacy, Expected fails", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"2"}}}}`, ccf},
+		{"REMOVE, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"REMOVE sk","ConditionExpression":"x = :two","ExpressionAttributeValues":{":two":{"N":"2"}}}`, keySK},
+		{"legacy, Expected fails", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"2"}}}}`, keyPK},
 		{"legacy, Expected holds", "UpdateItem", `{` + keyTbl + `,"AttributeUpdates":{"pk":{"Value":{"S":"q"},"Action":"PUT"}},"Expected":{"x":{"Value":{"N":"1"}}}}`, keyPK},
-		{"both keys, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET sk = :v, pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, ccf},
+		{"both keys, condition fails", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET sk = :v, pk = :v","ConditionExpression":"x = :two","ExpressionAttributeValues":{":v":{"S":"z"},":two":{"N":"2"}}}`, keyPK},
 		{"run-time error first", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = x + :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`,
-			"Invalid UpdateExpression: Incorrect operand type for operator or function; operator or function: +, operand type: S"},
+			"1 validation error detected: Invalid UpdateExpression: Incorrect operand type for operator or function; operator or function: +, operand type: S"},
 		{"nested key path", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk.leaf = :v","ExpressionAttributeValues":{":v":{"S":"z"}}}`, keyPK},
 		{"DELETE of the wrong type", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"DELETE pk :s","ExpressionAttributeValues":{":s":{"SS":["a"]}}}`, keyPK},
 		{"ADD of the wrong type, missing item", "UpdateItem", `{"TableName":"conf","Key":{"pk":{"S":"nope"},"sk":{"S":"b"}},"UpdateExpression":"ADD sk :n","ExpressionAttributeValues":{":n":{"N":"4"}}}`, keySK},
 		{"item-dependent type error", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = pk + :n","ExpressionAttributeValues":{":v":{"S":"z"},":n":{"N":"1"}}}`, keyPK},
 		{"missing operand", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v, y = nope + :n","ExpressionAttributeValues":{":v":{"S":"z"},":n":{"N":"1"}}}`, keyPK},
-		{"ALL_OLD", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"attribute_not_exists(x)","ExpressionAttributeValues":{":v":{"S":"z"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD"}`, ccf},
+		{"ALL_OLD", "UpdateItem", `{` + keyTbl + `,"UpdateExpression":"SET pk = :v","ConditionExpression":"attribute_not_exists(x)","ExpressionAttributeValues":{":v":{"S":"z"}},"ReturnValuesOnConditionCheckFailure":"ALL_OLD"}`, keyPK},
 	}
 	runConfCasesOn(t, confCreateSK, setup, cases)
 
-	// The ALL_OLD failure carries the item, as Local does.
+	// The ALL_OLD failure of an update that is allowed carries the item.
 	ctx := context.Background()
 	e, cat := newEngine(t)
 	var in api.CreateTableInput
@@ -446,7 +499,7 @@ func TestConfUpdateKeyAfterCondition(t *testing.T) {
 	if _, err := callConf(ctx, e, "PutItem", []byte(setup[0].body)); err != nil {
 		t.Fatal(err)
 	}
-	_, err := callConf(ctx, e, "UpdateItem", []byte(cases[len(cases)-1].body))
+	_, err := callConf(ctx, e, "UpdateItem", []byte(strings.Replace(cases[len(cases)-1].body, "SET pk", "SET y", 1)))
 	pe, ok := protocol.AsError(err)
 	if !ok || pe.Name() != "ConditionalCheckFailedException" || pe.Extra["Item"] == nil {
 		t.Fatalf("ALL_OLD: %v %+v", err, pe)

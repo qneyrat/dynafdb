@@ -1,0 +1,6 @@
+[
+  {"case":"#288 key pk = :v AND sk > :w AND pk = :v","type":"ValidationException","message":"Invalid KeyConditionExpression: KeyConditionExpressions must only contain one condition per key","why":"key conditions as the service checks and words them (comments of KeyLeaves and CheckKeyLeaves)"},
+  {"case":"#289 key pk = :v AND sk.a = :w","type":"ValidationException","message":"Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes","why":"key conditions as the service checks and words them (comments of KeyLeaves and CheckKeyLeaves)"},
+  {"case":"#290 key pk = :v AND sk[0] = :w","type":"ValidationException","message":"Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes","why":"key conditions as the service checks and words them (comments of KeyLeaves and CheckKeyLeaves)"},
+  {"case":"#291 key pk.a = :v","type":"ValidationException","message":"Invalid KeyConditionExpression: KeyConditionExpressions cannot have conditions on nested attributes","why":"key conditions as the service checks and words them (comments of KeyLeaves and CheckKeyLeaves)"}
+]

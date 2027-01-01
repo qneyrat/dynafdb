@@ -81,6 +81,12 @@ func canonicalURI(u *url.URL) string {
 	return escape(p, false)
 }
 
+// signatureParameter carries the signature of a presigned URL, which cannot
+// sign itself. The service leaves it out beside an Authorization header too
+// (ExtendDB suite, tests/test_presigned_query_with_header.py); nothing here
+// reads it.
+const signatureParameter = "X-Amz-Signature"
+
 func canonicalQuery(raw string) string {
 	if raw == "" {
 		return ""
@@ -94,6 +100,9 @@ func canonicalQuery(raw string) string {
 		k, v, _ := strings.Cut(part, "=")
 		if uk, err := url.QueryUnescape(k); err == nil {
 			k = uk
+		}
+		if k == signatureParameter {
+			continue
 		}
 		if uv, err := url.QueryUnescape(v); err == nil {
 			v = uv

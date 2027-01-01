@@ -54,7 +54,7 @@ func run() error {
 		cell        = flag.String("cell", fdbx.DefaultCell, "cell: root directory [\"dynafdb\", cell]")
 		region      = flag.String("region", "us-east-1", "region in ARNs")
 		account     = flag.String("account", "000000000000", "account ID in ARNs")
-		endpoint    = flag.String("endpoint", "", "address returned by DescribeEndpoints (default dynamodb.<region>.amazonaws.com)")
+		endpoint    = flag.String("endpoint", "", "address returned by DescribeEndpoints (default the address the client used)")
 		auth        = flag.String("auth", server.AuthSigV4, "authentication: sigv4 (keys and rights from dynafdbctl keys create, signatures scoped to -region), signed (a signature is required, any key accepted, as DynamoDB Local) or none")
 		roles       = flag.String("roles", "api,worker", "comma-separated roles: api, worker")
 		workers     = flag.Int("worker-concurrency", 4, "tasks run at once by the worker role")

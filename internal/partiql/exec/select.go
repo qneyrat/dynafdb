@@ -2,11 +2,11 @@ package exec
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"sort"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +15,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/expr"
 	"github.com/qneyrat/dynafdb/internal/partiql"
+	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -24,6 +25,7 @@ func sprintf(format string, a ...any) string { return fmt.Sprintf(format, a...) 
 type selected struct {
 	items    []types.Item
 	next     *string
+	last     types.Item // LastEvaluatedKey
 	consumed capacity.Consumed
 }
 
@@ -43,25 +45,36 @@ func readKeys(t *catalog.Table, ix *catalog.Index) partiql.ReadKeys {
 	return k
 }
 
-// pageToken is the NextToken of a SELECT: the read (disjunct) to resume and
-// the key it resumes after. Its encoding follows DynamoDB Local's (base64
-// JSON); clients must treat it as opaque.
+// pageToken is the NextToken of a SELECT: the reads (disjuncts, by position
+// in read order; 0 for a scan) the page left, in order, each with the key it
+// resumes after. Request is the hash of the statement and its parameters.
+// Its form is DynamoDB Local's (base64 JSON); clients must treat it as
+// opaque.
 type pageToken struct {
-	CreationTime float64                    `json:"creationTime"`
-	Keys         map[string]json.RawMessage `json:"opIndexToExclusiveNextKey"`
-	Version      string                     `json:"version"`
+	CreationTime float64    `json:"creationTime"`
+	Request      string     `json:"request"`
+	Left         []leftRead `json:"left"`
+	Version      string     `json:"version"`
 }
 
-func encodeToken(i int, key types.Item) (*string, error) {
-	var raw json.RawMessage = []byte("null")
-	if key != nil {
-		b, err := json.Marshal(key)
-		if err != nil {
-			return nil, err
-		}
-		raw = b
-	}
-	b, err := json.Marshal(pageToken{CreationTime: float64(time.Now().UnixMilli()) / 1000, Keys: map[string]json.RawMessage{strconv.Itoa(i): raw}, Version: "V1"})
+type leftRead struct {
+	Read  int        `json:"read"`
+	Start types.Item `json:"exclusiveNextKey,omitzero"`
+}
+
+const tokenVersion = "V2"
+
+// requestID identifies a statement and its parameters in a NextToken.
+func requestID(statement string, params []types.AV) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%d:%s", len(statement), statement)
+	b, _ := json.Marshal(params)
+	h.Write(b)
+	return base64.RawStdEncoding.EncodeToString(h.Sum(nil)[:18])
+}
+
+func encodeToken(request string, left []leftRead) (*string, error) {
+	b, err := json.Marshal(pageToken{CreationTime: float64(time.Now().UnixMilli()) / 1000, Request: request, Left: left, Version: tokenVersion})
 	if err != nil {
 		return nil, err
 	}
@@ -69,214 +82,317 @@ func encodeToken(i int, key types.Item) (*string, error) {
 	return &s, nil
 }
 
-func decodeToken(s string) (int, types.Item, error) {
+// decodeToken reads a NextToken of a statement of n reads.
+func decodeToken(s, request string, n int) ([]leftRead, error) {
 	b, err := base64.StdEncoding.DecodeString(s)
 	if err != nil {
-		return 0, nil, validation(MsgInvalidToken)
+		return nil, validation(MsgInvalidToken)
 	}
 	var tok pageToken
-	if err := json.Unmarshal(b, &tok); err != nil || tok.Version != "V1" || len(tok.Keys) != 1 {
-		return 0, nil, validation(MsgInvalidToken)
+	if err := json.Unmarshal(b, &tok); err != nil || tok.Version != tokenVersion || len(tok.Left) == 0 {
+		return nil, validation(MsgInvalidToken)
 	}
-	for k, raw := range tok.Keys {
-		i, err := strconv.Atoi(k)
-		if err != nil || i < 0 {
-			return 0, nil, validation(MsgInvalidToken)
-		}
-		if string(raw) == "null" {
-			return i, nil, nil
-		}
-		it, err := types.ParseItem(raw)
-		if err != nil {
-			return 0, nil, validation(MsgInvalidToken)
-		}
-		return i, it, nil
+	if tok.Request != request {
+		return nil, validation(MsgTokenRequest)
 	}
-	return 0, nil, validation(MsgInvalidToken)
+	seen := make(map[int]bool, len(tok.Left))
+	for _, l := range tok.Left {
+		if l.Read < 0 || l.Read >= n || seen[l.Read] {
+			return nil, validation(MsgInvalidToken)
+		}
+		seen[l.Read] = true
+	}
+	return tok.Left, nil
 }
 
-// orderReads checks ORDER BY and orders the key reads: the partitions by
-// the partition key when it is a term, the sort key direction otherwise.
-func orderReads(p *partiql.Plan, rp *partiql.ReadPlan, k partiql.ReadKeys) (bool, error) {
-	if len(p.OrderBy) == 0 {
-		return false, nil
+// visitOrder puts the reads a page left in the order the next page visits
+// them: by read number modulo a bucket count, 16 doubled while the list holds
+// more than three quarters of it, and in list order within a bucket (a
+// java.util.HashMap keyed on the number; ExtendDB suite, measured on Amazon
+// DynamoDB, whose first page follows the read order).
+func visitOrder(left []leftRead) []leftRead {
+	buckets := 16
+	for len(left) > buckets/4*3 {
+		buckets *= 2
 	}
-	if p.Cond == nil {
-		return false, validation(partiql.MsgOrderByWhere)
-	}
-	for _, o := range p.OrderBy {
-		if o.Name == "" {
-			return false, validation(sprintf("%s at %s", partiql.MsgOrderByPath, o.Node.Pos))
-		}
-		if o.Name != k.Partition && o.Name != k.Sort {
-			// "Attribute": ExtendDB suite, measured on Amazon DynamoDB
-			// (DynamoDB Local: "Variable reference").
-			return false, validation(sprintf("Attribute %s in ORDER BY clause must be part of the primary key", o.Name))
-		}
-	}
-	if rp.Scan {
-		return false, validation(partiql.MsgOrderByHash)
-	}
-	// Without a sort key term, the items of a partition come in
-	// descending sort key order, whatever the direction of the partition
-	// key term (ExtendDB suite, measured on Amazon DynamoDB; DynamoDB
-	// Local reads them ascending).
-	reverse := k.Sort != ""
-	for _, o := range p.OrderBy {
-		if o.Name == k.Sort && k.Sort != "" {
-			reverse = false
-		}
-	}
-	for _, o := range p.OrderBy {
-		switch o.Name {
-		case k.Partition:
-			desc := o.Desc
-			sort.SliceStable(rp.Disjuncts, func(i, j int) bool {
-				c := compareAV(rp.Disjuncts[i].Key.PartitionValue, rp.Disjuncts[j].Key.PartitionValue)
-				if desc {
-					return c > 0
-				}
-				return c < 0
-			})
-		case k.Sort:
-			reverse = o.Desc
-		}
-	}
-	return reverse, nil
+	out := slices.Clone(left)
+	slices.SortStableFunc(out, func(a, b leftRead) int { return a.Read%buckets - b.Read%buckets })
+	return out
 }
 
-func compareAV(a, b types.AV) int {
-	if a.Kind != b.Kind {
-		return int(a.Kind) - int(b.Kind)
-	}
-	return expr.CompareScalars(a, b)
-}
-
-// pageVisits is the most key reads one page of a SELECT makes (DynamoDB
-// Local: pk IN [...] with 11 values gives 10 items, then 1).
+// pageVisits is the most key reads one page of a SELECT makes.
 const pageVisits = 10
 
-// selectPage reads one page of a SELECT.
-func (x *Executor) selectPage(ctx context.Context, c *compiled, consistent bool, limit int, token *string) (*selected, error) {
+// selectRead is one read of a SELECT: a scan, a partition (or a part of one),
+// or, with point, one item by its full primary key.
+type selectRead struct {
+	engine.RangeRead
+	point types.Item
+	// refusal fails the read when it is made: the page goes on with the
+	// others.
+	refusal error
+}
+
+// selectPage reads one page of a SELECT. request identifies the statement in
+// its NextToken.
+func (x *Executor) selectPage(ctx context.Context, c *compiled, consistent bool, limit int, token *string, request string) (*selected, error) {
 	t, ix, p := c.t, c.ix, c.plan
 	if ix != nil && ix.Global && consistent {
 		return nil, validation(msgGSIConsistent)
 	}
 	k := readKeys(t, ix)
-	rp, err := partiql.PlanRead(p.Cond, k)
+	rp, err := partiql.PlanRead(p.Cond, k, p.OrderBy, p.Folded)
 	if err != nil {
 		return nil, clientError(err)
 	}
-	if p.Cond != nil {
+	if p.Cond != nil && !filterRefused(rp) {
 		if err := engine.CheckReadKeyPaths(t, ix, p.Cond); err != nil {
 			return nil, err
 		}
 	}
-	reverse, err := orderReads(p, rp, k)
+	reads, err := x.planReads(c, rp, consistent)
 	if err != nil {
 		return nil, err
 	}
-	fetch := false
-	if ix != nil && ix.Projection.Type != catalog.ProjectAll {
-		// DynamoDB Local refuses a filter on unprojected attributes of a
-		// read by key only beside a select list; SELECT * filters.
-		if !rp.Scan && p.Projection != nil {
-			for _, d := range rp.Disjuncts {
-				if d.Filter != nil {
-					if err := engine.CheckFilterProjected(t, ix, d.Filter); err != nil {
-						return nil, err
-					}
-				}
-			}
+	var list []leftRead
+	if token == nil {
+		for i := range reads {
+			list = append(list, leftRead{Read: i})
 		}
-		var missing []string
-		seen := map[string]bool{}
-		for _, pr := range p.Projection {
-			n := pr.Path[0].Name
-			if !seen[n] && !ix.Projects(t, n) {
-				missing = append(missing, n)
-			}
-			seen[n] = true
-		}
-		if rp.Scan && rp.Filter != nil && !ix.Global {
-			for _, n := range filterNames(rp.Filter) {
-				if !ix.Projects(t, n) {
-					fetch = true
-				}
-			}
-		}
-		if len(missing) > 0 {
-			if ix.Global {
-				return nil, validation(sprintf("One or more parameter values were invalid: Global secondary index %s does not project [%s]", ix.Name, strings.Join(missing, ", ")))
-			}
-			fetch = true
-		}
-	}
-	start, startKey := 0, types.Item(nil)
-	if token != nil {
-		if start, startKey, err = decodeToken(*token); err != nil {
+	} else {
+		if list, err = decodeToken(*token, request, len(reads)); err != nil {
 			return nil, err
 		}
+		list = visitOrder(list)
 	}
-	out := &selected{items: []types.Item{}, consumed: capacity.Consumed{TableName: t.Name}}
-	reads := []engine.RangeRead{}
-	if rp.Scan {
-		reads = append(reads, engine.RangeRead{Table: t, Index: ix, Filter: rp.Filter, Consistent: consistent, Fetch: fetch})
-	} else {
-		for _, d := range rp.Disjuncts {
-			reads = append(reads, engine.RangeRead{Table: t, Index: ix, Key: d.Key, Filter: d.Filter, Reverse: reverse, Consistent: consistent, Fetch: fetch})
+	return x.readPage(ctx, c, reads, list, limit, consistent, request)
+}
+
+// filterRefused reports whether every read of rp is refused for a key
+// attribute in its filter.
+func filterRefused(rp *partiql.ReadPlan) bool {
+	for _, d := range rp.Disjuncts {
+		if d.FilterKey == "" {
+			return false
 		}
 	}
-	if start > len(reads) {
-		return nil, validation(MsgInvalidToken)
+	return !rp.Scan
+}
+
+// planReads turns a read plan into reads, with the refusals of a select list
+// or a filter that an index does not project.
+func (x *Executor) planReads(c *compiled, rp *partiql.ReadPlan, consistent bool) ([]selectRead, error) {
+	t, ix, p := c.t, c.ix, c.plan
+	base := engine.RangeRead{Table: t, Index: ix, Filter: rp.Filter, Reverse: rp.Reverse, Consistent: consistent}
+	reads := []selectRead{{RangeRead: base}}
+	if !rp.Scan {
+		reads = make([]selectRead, len(rp.Disjuncts))
+		for i, d := range rp.Disjuncts {
+			r := selectRead{RangeRead: base}
+			r.Key, r.Filter = d.Key, d.Filter
+			r.point = pointOf(t, ix, d.Key)
+			r.refusal = readRefusal(&d)
+			reads[i] = r
+		}
 	}
-	left := limit
-	visits := 0
-	for i := start; i < len(reads); i++ {
-		if visits == pageVisits {
-			if out.next, err = encodeToken(i, nil); err != nil {
+	if ix == nil || ix.Projection.Type == catalog.ProjectAll {
+		return reads, nil
+	}
+	// Reads by key whose filters all name attributes the index does not
+	// project are refused, ahead of the select list; beside another read,
+	// such a filter tests the index rows (ExtendDB suite).
+	if !rp.Scan {
+		var refusal error
+		for i := range reads {
+			err := engine.CheckFilterProjected(t, ix, reads[i].Filter)
+			if err == nil {
+				refusal = nil
+				break
+			}
+			if refusal == nil {
+				refusal = err
+			}
+		}
+		if refusal != nil {
+			return nil, refusal
+		}
+	}
+	var missing []string
+	seen := map[string]bool{}
+	for _, pr := range p.Projection {
+		n := pr.Path[0].Name
+		if !seen[n] && !ix.Projects(t, n) {
+			missing = append(missing, n)
+		}
+		seen[n] = true
+	}
+	if len(missing) > 0 {
+		if ix.Global {
+			return nil, validation(sprintf("One or more parameter values were invalid: Global secondary index %s does not project [%s]", ix.Name, strings.Join(missing, ", ")))
+		}
+		for i := range reads {
+			reads[i].Fetch = true
+		}
+	}
+	return reads, nil
+}
+
+// readRefusal is the refusal of a read by key found when it is made: a key
+// value past its size limit, the partition key's first, then a key
+// attribute in its filter.
+func readRefusal(d *partiql.Disjunct) error {
+	if err := keySizeError(d.Key); err != nil {
+		return err
+	}
+	if d.FilterKey != "" {
+		return clientError(partiql.FilterKeyError(d.FilterKey))
+	}
+	return nil
+}
+
+// keySizeError refuses a key condition with a value past its size limit.
+func keySizeError(kc *expr.KeyCondition) error {
+	if keySize(kc.PartitionValue) > types.MaxPartitionKeySize {
+		return validation(engine.MsgHashKeyTooLarge)
+	}
+	if kc.Sort != nil {
+		for _, v := range kc.Sort.Values {
+			if keySize(v) > types.MaxSortKeySize {
+				return validation(engine.MsgRangeKeysTooLarge)
+			}
+		}
+	}
+	return nil
+}
+
+func isKeySizeError(err error) bool {
+	pe, ok := protocol.AsError(err)
+	return ok && (pe.Message == engine.MsgHashKeyTooLarge || pe.Message == engine.MsgRangeKeysTooLarge)
+}
+
+func keySize(v types.AV) int {
+	switch v.Kind {
+	case types.KindS:
+		return len(v.S)
+	case types.KindB:
+		return len(v.B)
+	}
+	return 0
+}
+
+// pointOf is the primary key a key condition names in full on the table,
+// nil otherwise.
+func pointOf(t *catalog.Table, ix *catalog.Index, kc *expr.KeyCondition) types.Item {
+	if ix != nil {
+		return nil
+	}
+	ks := t.KeySchema
+	key := types.Item{ks.PartitionKey: kc.PartitionValue}
+	if ks.HasSortKey() {
+		if kc.Sort == nil || kc.Sort.Op != expr.KeyEQ {
+			return nil
+		}
+		key[ks.SortKey] = kc.Sort.Values[0]
+	}
+	return key
+}
+
+// readPage makes the reads of list, in order: at most pageVisits of them, up
+// to limit items (an item read by its full key counts even when it does not
+// exist) and 1 MB. The page leaves the reads it visited and did not end, then
+// those it did not visit. A read that is refused takes a visit and is left;
+// when a page visits no other, the request gets the refusal of the last of
+// them in read order (ExtendDB suite, measured on Amazon DynamoDB).
+func (x *Executor) readPage(ctx context.Context, c *compiled, reads []selectRead, list []leftRead, limit int, consistent bool, request string) (*selected, error) {
+	out := &selected{items: []types.Item{}, consumed: capacity.Consumed{TableName: c.t.Name}}
+	var (
+		left    []leftRead
+		lastKey types.Item
+		refused = -1
+		made    bool
+	)
+	room := engine.PageBytes
+	units := limit
+	i := 0
+visits:
+	for i < len(list) && i < pageVisits && room > 0 && (limit == 0 || units > 0) {
+		r := &reads[list[i].Read]
+		if r.refusal != nil {
+			refused = max(refused, list[i].Read)
+			left = append(left, list[i])
+			i++
+			continue
+		}
+		made = true
+		if r.point != nil {
+			// The run of items read by key is read at once.
+			var keys []types.Item
+			j := i
+			for ; j < len(list) && j < pageVisits && (limit == 0 || j-i < units); j++ {
+				q := &reads[list[j].Read]
+				if q.point == nil || q.refusal != nil {
+					break
+				}
+				keys = append(keys, q.point)
+			}
+			st, consumed, err := x.Engine.PointReads(ctx, c.t, keys, consistent, room)
+			if err != nil {
 				return nil, err
 			}
-			return out, nil
-		}
-		visits++
-		r := reads[i]
-		if i == start {
-			r.Start = startKey
-		}
-		r.Limit = left
-		if r.Start != nil && r.Key != nil && !sameKeyValue(r.Start[r.Key.PartitionKey], r.Key.PartitionValue) {
-			// A NextToken key of another partition: this read is done
-			// (DynamoDB Local answers an empty page).
-			if err := x.checkStart(&r); err != nil {
-				return nil, err
+			sumConsumed(&out.consumed, consumed)
+			for n, s := range st {
+				room -= s.Size
+				lastKey = keys[n]
+				if f := reads[list[i+n].Read].Filter; s.Item != nil && (f == nil || expr.Eval(f, s.Item)) {
+					out.items = append(out.items, project(s.Item, c.plan.Projection))
+				}
+			}
+			i += len(st)
+			units -= len(st)
+			if len(st) < len(keys) {
+				break visits
 			}
 			continue
 		}
-		pg, err := x.Engine.ReadRange(ctx, &r)
+		q := r.RangeRead
+		q.Start, q.Limit, q.Bytes = list[i].Start, units, room
+		if q.Start != nil && q.Key != nil && !types.Equal(q.Start[q.Key.PartitionKey], q.Key.PartitionValue) {
+			return nil, validation(MsgInvalidToken)
+		}
+		pg, err := x.Engine.ReadRange(ctx, &q)
 		if err != nil {
 			return nil, err
 		}
 		sumConsumed(&out.consumed, pg.Consumed)
 		for _, it := range pg.Items {
-			out.items = append(out.items, project(it, p.Projection))
+			out.items = append(out.items, project(it, c.plan.Projection))
 		}
-		if limit > 0 {
-			left -= pg.Scanned
+		room -= pg.Bytes
+		units -= pg.Scanned
+		if pg.LastRead != nil {
+			lastKey = pg.LastRead
 		}
 		if pg.LastKey != nil {
-			if out.next, err = encodeToken(i, pg.LastKey); err != nil {
-				return nil, err
+			left = append(left, leftRead{Read: list[i].Read, Start: pg.LastKey})
+			if room <= 0 {
+				out.last = pg.LastKey
 			}
-			return out, nil
+			i++
+			break
 		}
-		if limit > 0 && left <= 0 {
-			if i+1 < len(reads) {
-				if out.next, err = encodeToken(i+1, nil); err != nil {
-					return nil, err
-				}
-			}
-			return out, nil
+		i++
+	}
+	if !made && refused >= 0 {
+		return nil, reads[refused].refusal
+	}
+	left = append(left, list[i:]...)
+	if limit > 0 && len(out.items) == limit {
+		out.last = lastKey
+	}
+	if len(left) > 0 {
+		var err error
+		if out.next, err = encodeToken(request, left); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
@@ -337,60 +453,4 @@ func resolve(it types.Item, p expr.Path) (types.AV, bool) {
 		}
 	}
 	return v, true
-}
-
-// filterNames lists the top-level attributes a condition reads.
-func filterNames(c expr.Condition) []string {
-	var out []string
-	var op func(o expr.Operand)
-	var cond func(c expr.Condition)
-	op = func(o expr.Operand) {
-		switch o := o.(type) {
-		case *expr.PathOperand:
-			out = append(out, o.Path[0].Name)
-		case *expr.FuncOperand:
-			for _, x := range o.Args {
-				op(x)
-			}
-		case *expr.CondOperand:
-			cond(o.Cond)
-		}
-	}
-	cond = func(c expr.Condition) {
-		switch c := c.(type) {
-		case *expr.AndCondition:
-			cond(c.Left)
-			cond(c.Right)
-		case *expr.OrCondition:
-			cond(c.Left)
-			cond(c.Right)
-		case *expr.NotCondition:
-			cond(c.Cond)
-		case *expr.CompareCondition:
-			op(c.Left)
-			op(c.Right)
-		case *expr.BetweenCondition:
-			op(c.Value)
-			op(c.Low)
-			op(c.High)
-		case *expr.InCondition:
-			op(c.Value)
-			for _, x := range c.List {
-				op(x)
-			}
-		case *expr.FuncCondition:
-			for _, x := range c.Args {
-				op(x)
-			}
-		}
-	}
-	cond(c)
-	return out
-}
-
-func sameKeyValue(a, b types.AV) bool { return types.Equal(a, b) }
-
-// checkStart validates a NextToken key without reading.
-func (x *Executor) checkStart(r *engine.RangeRead) error {
-	return engine.CheckStartKey(r.Table, r.Index, r.Start)
 }

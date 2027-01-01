@@ -2,18 +2,23 @@
 // Item, with DynamoDB's validation rules and check order (see doc.go).
 //
 // Decoding runs in two passes, like DynamoDB: the JSON is first read into a
-// loose tree (syntax, JSON types and base64 are checked there and fail with
-// CodeSerialization), then the tree is validated depth first, in document
-// order, and converted to AV.
+// loose tree (syntax, JSON types and base64 are checked there, in document
+// order, and fail with CodeSerialization), then the tree is validated depth
+// first and converted to AV, the entries of a map in the order of a Java
+// HashMap (package javamap).
+//
+// The first pass is done by one of two readers (see doc.go, "Two readers").
 
 package types
 
 import (
-	"encoding/base64"
+	"errors"
+	"slices"
 	"strconv"
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/qneyrat/dynafdb/internal/javamap"
 	"github.com/qneyrat/dynafdb/internal/number"
 )
 
@@ -22,11 +27,46 @@ import (
 // (a scalar may sit at level 32). DynamoDB documents it as "32 levels".
 const MaxNesting = 31
 
+// MaxAttributeName is the longest attribute name or map key, in bytes of UTF-8
+// (the service, measured by the ExtendDB suite,
+// tests/test_attribute_name_limit_on_update.py; DynamoDB Local bounds only
+// the names of ExpressionAttributeNames).
+const MaxAttributeName = 65535
+
+// TooDeep reports whether v nests more than MaxNesting lists and maps.
+func TooDeep(v AV) bool { return deeper(v, MaxNesting) }
+
+func deeper(v AV, n int) bool {
+	if v.Kind != KindL && v.Kind != KindM {
+		return false
+	}
+	if n == 0 {
+		return true
+	}
+	for _, x := range v.L {
+		if deeper(x, n-1) {
+			return true
+		}
+	}
+	for _, x := range v.M {
+		if deeper(x, n-1) {
+			return true
+		}
+	}
+	return false
+}
+
 // standaloneNesting is the limit applied by AV.UnmarshalJSON to a value that
 // is not inside an item (ExpressionAttributeValues): DynamoDB Local accepts one
 // more level there and only rejects the resulting item later, with
 // MsgNestingShort.
 const standaloneNesting = MaxNesting + 1
+
+// maxReadNesting is the nesting down to which a value past the limit is still
+// read, so that a member of the wrong JSON type in it is reported first, as
+// the service does (measured 100 levels down). Deeper, only the syntax is
+// checked: this bounds the recursion.
+const maxReadNesting = 1000
 
 // maxSkipDepth bounds the recursion when skipping unknown JSON members, like
 // encoding/json's own limit.
@@ -35,8 +75,27 @@ const maxSkipDepth = 10000
 // UnmarshalJSON decodes and validates one attribute value as found in
 // ExpressionAttributeValues and other places outside an item. JSON null is
 // rejected with ReasonNullValue. On error *a is left unchanged.
-func (a *AV) UnmarshalJSON(data []byte) error {
-	v, err := ParseAV(data)
+func (a *AV) UnmarshalJSON(data []byte) error { return eitherReader(a.ReadBody, data) }
+
+// UnmarshalJSON decodes and validates an item or a key. JSON null leaves a
+// nil Item. On error *it is left unchanged.
+func (it *Item) UnmarshalJSON(data []byte) error { return eitherReader(it.ReadBody, data) }
+
+// eitherReader reads data with the first reader, then with the older one when
+// the first cannot read it.
+func eitherReader(read func([]byte, bool) error, data []byte) error {
+	err := read(data, false)
+	if te, ok := err.(*Error); ok && te.Code == CodeSerialization {
+		return read(data, true)
+	}
+	return err
+}
+
+// ReadBody is UnmarshalJSON with one reader, the older one or the first: a
+// request is read again as a whole with the older one when the first cannot
+// read one of its values (package protocol).
+func (a *AV) ReadBody(data []byte, older bool) error {
+	v, err := parseAV(data, older, false)
 	if err != nil {
 		return err
 	}
@@ -44,10 +103,9 @@ func (a *AV) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// UnmarshalJSON decodes and validates an item or a key. JSON null leaves a
-// nil Item. On error *it is left unchanged.
-func (it *Item) UnmarshalJSON(data []byte) error {
-	v, err := ParseItem(data)
+// ReadBody is AV.ReadBody for an item or a key.
+func (it *Item) ReadBody(data []byte, older bool) error {
+	v, err := parseItem(data, older)
 	if err != nil {
 		return err
 	}
@@ -56,8 +114,17 @@ func (it *Item) UnmarshalJSON(data []byte) error {
 }
 
 // ParseAV is AV.UnmarshalJSON as a function. Errors are *Error.
-func ParseAV(data []byte) (AV, error) {
-	p := parser{data: data}
+func ParseAV(data []byte) (a AV, err error) {
+	err = a.UnmarshalJSON(data)
+	return a, err
+}
+
+// ReadParameter reads a parameter of a PartiQL statement, always with the
+// older reader's base64, and its numbers with number.ParseParameter.
+func ReadParameter(data []byte) (AV, error) { return parseAV(data, true, true) }
+
+func parseAV(data []byte, older, parameter bool) (AV, error) {
+	p := parser{data: data, older: older}
 	p.ws()
 	if p.isNull() {
 		if err := p.end(); err != nil {
@@ -65,40 +132,65 @@ func ParseAV(data []byte) (AV, error) {
 		}
 		return AV{}, nullValueErr("", false)
 	}
-	n, err := p.node(0, standaloneNesting)
+	n, err := p.node(0, standaloneNesting, false)
 	if err != nil {
 		return AV{}, err
 	}
 	if err := p.end(); err != nil {
 		return AV{}, err
 	}
-	return build(n, 0, standaloneNesting)
+	av, err := javaFirst(func(b builder) (AV, error) {
+		b.parameter = parameter
+		return b.build(n, 0, standaloneNesting)
+	})
+	if err != nil {
+		return AV{}, markUntyped(err, []wentry{{node: n}})
+	}
+	return av, nil
 }
 
 // ParseItem is Item.UnmarshalJSON as a function. Errors are *Error.
-func ParseItem(data []byte) (Item, error) {
-	p := parser{data: data}
+func ParseItem(data []byte) (it Item, err error) {
+	err = it.UnmarshalJSON(data)
+	return it, err
+}
+
+// ParseFileItem reads an item of a file (ImportTable), which neither reader of
+// requests reads: base64 is padded and valid, a BOOL is a JSON boolean, a null
+// member of a BS is a serialization error.
+func ParseFileItem(data []byte) (Item, error) {
+	return (&parser{data: data, file: true}).item()
+}
+
+func parseItem(data []byte, older bool) (Item, error) {
+	return (&parser{data: data, older: older}).item()
+}
+
+func (p *parser) item() (Item, error) {
 	p.ws()
 	if p.isNull() {
 		return nil, p.end()
 	}
-	ents, err := p.entries(0, MaxNesting)
+	ents, err := p.entries(0, MaxNesting, false)
 	if err != nil {
 		return nil, err
 	}
 	if err := p.end(); err != nil {
 		return nil, err
 	}
-	it := make(Item, len(ents))
-	if err := buildEntries(ents, it, 0, MaxNesting); err != nil {
-		return nil, err
+	it, err := javaFirst(func(b builder) (Item, error) {
+		it := make(Item, len(ents))
+		return it, buildEntries(b, ents, it, 0, MaxNesting)
+	})
+	if err != nil {
+		return nil, markUntyped(err, ents)
 	}
 	return it, nil
 }
 
 // Values is a map of standalone attribute values, such as
-// ExpressionAttributeValues. Its UnmarshalJSON validates entries in document
-// order like AV.UnmarshalJSON and records the entry name in Error.Key, so
+// ExpressionAttributeValues. Its UnmarshalJSON validates entries like
+// AV.UnmarshalJSON and records the entry name in Error.Key, so
 // Error.ClientMessage gives DynamoDB's ExpressionAttributeValues wording.
 type Values map[string]AV
 
@@ -108,21 +200,20 @@ type Values map[string]AV
 // with a zero AV: DynamoDB checks the placeholder keys of
 // ExpressionAttributeValues before their values in the single-item
 // operations ('ExpressionAttributeValues contains invalid key: Syntax
-// error; key: "b"' wins over an empty value of another entry, DynamoDB
-// Local; engine.PrecheckItem reads the names).
-func (v *Values) UnmarshalJSON(data []byte) error {
-	m, err := ParseValues(data)
+// error; key: "b"' wins over an empty value of another entry;
+// Engine.PrecheckItem reads the names).
+func (v *Values) UnmarshalJSON(data []byte) error { return eitherReader(v.ReadBody, data) }
+
+// ReadBody is AV.ReadBody for the entries.
+func (v *Values) ReadBody(data []byte, older bool) error {
+	m, ents, err := parseValues(data, older)
 	if err != nil {
 		if te, ok := err.(*Error); ok && te.Code == CodeValidation {
-			p := parser{data: data}
-			p.ws()
-			if ents, perr := p.entries(0, standaloneNesting); perr == nil {
-				keys := make(Values, len(ents))
-				for _, e := range ents {
-					keys[e.name] = AV{}
-				}
-				*v = keys
+			keys := make(Values, len(ents))
+			for _, e := range ents {
+				keys[e.name] = AV{}
 			}
+			*v = keys
 		}
 		return err
 	}
@@ -138,40 +229,111 @@ func (v Values) MarshalJSON() ([]byte, error) {
 	return appendMap(nil, v)
 }
 
-// ParseValues is Values.UnmarshalJSON as a function. Validation errors are
-// *Error with Key set to the faulty entry (an entry whose value is null fails
-// with MsgNullValue without a name); serialization errors, found while
-// reading, have no Key.
+// ParseValues is Values.UnmarshalJSON as a function, but for the names left
+// on an error. Validation errors are *Error with Key set to the faulty entry
+// (an entry whose value is null fails with MsgNullValue without a name);
+// serialization errors, found while reading, have no Key.
 func ParseValues(data []byte) (Values, error) {
-	p := parser{data: data}
+	var v Values
+	if err := v.UnmarshalJSON(data); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func parseValues(data []byte, older bool) (Values, []wentry, error) {
+	p := parser{data: data, older: older}
 	p.ws()
 	if p.isNull() {
-		return nil, p.end()
+		return nil, nil, p.end()
 	}
-	ents, err := p.entries(0, standaloneNesting)
+	ents, err := p.entries(0, standaloneNesting, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := p.end(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	vals := make(Values, len(ents))
-	for _, e := range ents {
-		if e.node == nil {
-			err := nullValueErr("", false)
-			err.Key = e.name
-			return nil, err
-		}
-		av, err := build(e.node, 0, standaloneNesting)
-		if err != nil {
-			if e2, ok := err.(*Error); ok { // always: build only returns fresh *Error values
-				e2.Key = e.name
+	vals, err := javaFirst(func(b builder) (Values, error) {
+		ents := b.order(ents)
+		// An entry that is not of one type is reported before the faults of the
+		// others (the service, measured by the ExtendDB suite,
+		// tests/test_query_value_shapes.py).
+		if b.java {
+			for _, e := range ents {
+				if e.node != nil && untyped(e.node) {
+					if _, err := b.build(e.node, 0, standaloneNesting); err != nil {
+						return nil, inEntry(err, e.name)
+					}
+				}
 			}
-			return nil, err
 		}
-		vals[e.name] = av
+		vals := make(Values, len(ents))
+		for _, e := range ents {
+			if e.node == nil {
+				return nil, inEntry(nullValueErr("", false), e.name)
+			}
+			av, err := b.build(e.node, 0, standaloneNesting)
+			if err != nil {
+				return nil, inEntry(err, e.name)
+			}
+			vals[e.name] = av
+		}
+		return vals, nil
+	})
+	if err != nil {
+		return nil, ents, markUntyped(err, ents)
 	}
-	return vals, nil
+	return vals, ents, nil
+}
+
+// NumberFault returns the error of the first N or NS element of a well-formed
+// attribute value that is not a number, at any depth: ParseAV does not look
+// under the nesting limit. nil when there is none.
+func NumberFault(data []byte) *Error {
+	p := parser{data: data}
+	e, _ := p.numberFault(0).(*Error)
+	return e
+}
+
+func (p *parser) numberFault(depth int) error {
+	p.ws()
+	if depth > maxSkipDepth || p.peek() != '{' {
+		return p.skip(depth)
+	}
+	return p.object(func(member string) error {
+		check := func() error {
+			if p.ws(); p.peek() != '"' {
+				return p.skip(depth)
+			}
+			s, err := p.str()
+			if err == nil {
+				if _, err = number.Parse(s); err != nil {
+					err = numberErr(err)
+				}
+			}
+			return err
+		}
+		switch c := p.peek(); {
+		case member == "N":
+			return check()
+		case member == "NS" && c == '[':
+			return p.array(check)
+		case member == "L" && c == '[':
+			return p.array(func() error { return p.numberFault(depth + 1) })
+		case member == "M" && c == '{':
+			return p.object(func(string) error { return p.numberFault(depth + 1) })
+		}
+		return p.skip(depth)
+	})
+}
+
+// inEntry names the entry an error of build, a fresh *Error, is about.
+func inEntry(err error, key string) error {
+	if te, ok := err.(*Error); ok {
+		te.Key = key
+	}
+	return err
 }
 
 // wstr is a set element that may be JSON null.
@@ -190,12 +352,14 @@ type wentry struct {
 // wnode is one attribute value as read from JSON, before validation.
 type wnode struct {
 	present uint16 // bit k set when member Kind(k) was given a non-null value
+	unknown bool   // a member that names no Kind
 	deepL   bool   // L beyond the nesting limit: contents skipped
 	deepM   bool   // M beyond the nesting limit: contents skipped
 	s, n    string
 	b       []byte
 	ss, ns  []wstr
 	bs      [][]byte
+	bsNull  bool // bs has a null element
 	null    bool
 	boolean bool
 	l       []*wnode
@@ -205,9 +369,19 @@ type wnode struct {
 func (n *wnode) has(k Kind) bool { return n.present&(1<<k) != 0 }
 
 type parser struct {
-	data []byte
-	i    int
+	data  []byte
+	i     int
+	older bool // the older reader
+	file  bool // ParseFileItem
 }
+
+// first reports whether p is the first reader of requests, which stops at an
+// unknown member, a null member and a null set element.
+func (p *parser) first() bool { return !p.older && !p.file }
+
+// errOlderReader makes the caller read the value again with the older reader.
+// It never leaves the server: that reader takes whatever stopped the first.
+var errOlderReader = syntaxErr("a value for the older reader")
 
 func (p *parser) ws() {
 	for p.i < len(p.data) {
@@ -343,14 +517,18 @@ func (p *parser) array(fn func() error) error {
 // entries reads an item or map object. Duplicate names keep the position of
 // their first occurrence and the value of the last one (DynamoDB Local).
 // depth is the number of L/M enclosing the values.
-func (p *parser) entries(depth, max int) ([]wentry, error) {
+// entry says the object is itself an entry of a map or a list.
+func (p *parser) entries(depth, max int, entry bool) ([]wentry, error) {
+	if c := p.peek(); c != '{' {
+		return nil, syntaxErr(WrongJSONContainer(c, entry))
+	}
 	var ents []wentry
 	var index map[string]int
 	err := p.object(func(name string) error {
 		var n *wnode
 		if !p.isNull() {
 			var err error
-			if n, err = p.node(depth, max); err != nil {
+			if n, err = p.node(depth, max, true); err != nil {
 				return err
 			}
 		}
@@ -386,18 +564,27 @@ func lookup(ents []wentry, index map[string]int, name string) (int, bool) {
 }
 
 // node reads one attribute value object. depth is the number of L/M that
-// enclose it; its own L or M is level depth+1.
-func (p *parser) node(depth, max int) (*wnode, error) {
-	if p.peek() != '{' {
-		return nil, p.errAt("expected an AttributeValue object")
+// enclose it; its own L or M is level depth+1. entry says it is an entry of a
+// map or a list.
+func (p *parser) node(depth, max int, entry bool) (*wnode, error) {
+	if c := p.peek(); c != '{' {
+		return nil, syntaxErr(WrongJSONContainer(c, entry))
 	}
 	n := &wnode{}
 	err := p.object(func(member string) error {
 		k := KindFromString(member)
 		if k == KindInvalid {
+			if p.first() {
+				return errOlderReader
+			}
+			n.unknown = true
 			return p.skip(0)
 		}
 		if p.isNull() {
+			if p.first() {
+				return errOlderReader
+			}
+			n.unknown = true
 			n.present &^= 1 << k
 			return nil
 		}
@@ -406,10 +593,7 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 		n.deepM = n.deepM && k != KindM
 		switch k {
 		case KindS, KindN, KindB:
-			if p.peek() != '"' {
-				return wrongType(member)
-			}
-			s, err := p.str()
+			s, err := p.scalar(k)
 			if err != nil {
 				return err
 			}
@@ -419,35 +603,39 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 			case KindN:
 				n.n = s
 			default:
-				b, err := decodeBase64(s)
-				if err != nil {
+				if n.b, err = p.base64(s); err != nil {
 					return err
 				}
-				n.b = b
 			}
 		case KindSS, KindNS, KindBS:
-			if p.peek() != '[' {
-				return wrongType(member)
+			if c := p.peek(); c != '[' {
+				return syntaxErr(WrongJSONContainer(c, false))
 			}
 			var elems []wstr
 			var bins [][]byte
+			n.bsNull = n.bsNull && k != KindBS
 			err := p.array(func() error {
 				if p.isNull() {
+					if p.first() {
+						return errOlderReader
+					}
 					if k == KindBS {
-						return syntaxErr("Binary set contains a null member")
+						if p.file {
+							return syntaxErr("null binary set element")
+						}
+						n.bsNull = true
+						bins = append(bins, nil)
+						return nil
 					}
 					elems = append(elems, wstr{null: true})
 					return nil
 				}
-				if p.peek() != '"' {
-					return wrongType(member)
-				}
-				s, err := p.str()
+				s, err := p.scalar(k)
 				if err != nil {
 					return err
 				}
 				if k == KindBS {
-					b, err := decodeBase64(s)
+					b, err := p.base64(s)
 					if err != nil {
 						return err
 					}
@@ -469,9 +657,9 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 				n.bs = bins
 			}
 		case KindBOOL, KindNULL:
-			v, ok := p.boolean()
-			if !ok {
-				return wrongType(member)
+			v, err := p.lenientBoolean()
+			if err != nil {
+				return err
 			}
 			if k == KindBOOL {
 				n.boolean = v
@@ -479,13 +667,22 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 				n.null = v
 			}
 		case KindL:
-			if p.peek() != '[' {
-				return wrongType(member)
+			if c := p.peek(); c != '[' {
+				return syntaxErr(WrongJSONContainer(c, false))
 			}
 			if depth+1 > max {
 				n.deepL = true
 				n.l = nil
-				return p.skip(0)
+				if p.file || depth >= maxReadNesting {
+					return p.skip(0)
+				}
+				return p.array(func() error {
+					if p.isNull() {
+						return nil
+					}
+					_, err := p.node(depth+1, max, true)
+					return err
+				})
 			}
 			var l []*wnode
 			err := p.array(func() error {
@@ -493,7 +690,7 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 					l = append(l, nil)
 					return nil
 				}
-				c, err := p.node(depth+1, max)
+				c, err := p.node(depth+1, max, true)
 				l = append(l, c)
 				return err
 			})
@@ -502,15 +699,19 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 			}
 			n.l = l
 		case KindM:
-			if p.peek() != '{' {
-				return wrongType(member)
+			if c := p.peek(); c != '{' {
+				return syntaxErr(WrongJSONContainer(c, false))
 			}
 			if depth+1 > max {
 				n.deepM = true
 				n.m = nil
-				return p.skip(0)
+				if p.file || depth >= maxReadNesting {
+					return p.skip(0)
+				}
+				_, err := p.entries(depth+1, max, false)
+				return err
 			}
-			ents, err := p.entries(depth+1, max)
+			ents, err := p.entries(depth+1, max, false)
 			if err != nil {
 				return err
 			}
@@ -524,40 +725,50 @@ func (p *parser) node(depth, max int) (*wnode, error) {
 	return n, nil
 }
 
-func wrongType(member string) *Error {
-	return syntaxErr("Unexpected JSON type for AttributeValue member " + member)
+// scalar reads the string an S, N, B or an element of a set must be.
+func (p *parser) scalar(k Kind) (string, error) {
+	if c := p.peek(); c != '"' {
+		want := "String"
+		if k == KindB || k == KindBS {
+			want = ""
+		}
+		return "", syntaxErr(WrongJSONType(c, want))
+	}
+	return p.str()
 }
 
-// decodeBase64 decodes standard padded base64. Surrounding ASCII whitespace
-// is ignored, as DynamoDB Local does.
-func decodeBase64(s string) ([]byte, error) {
-	lo, hi := 0, len(s)
-	for lo < hi && isSpace(s[lo]) {
-		lo++
+func (p *parser) base64(s string) ([]byte, error) {
+	if p.file {
+		return decodeFileBase64(s)
 	}
-	for hi > lo && isSpace(s[hi-1]) {
-		hi--
+	if p.older {
+		return DecodeBase64Older(s)
 	}
-	s = s[lo:hi]
-	if len(s)%4 != 0 {
-		return nil, syntaxErr("Base64 encoded length is expected a multiple of 4 bytes but found: " + strconv.Itoa(len(s)))
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\r' || s[i] == '\n' { // encoding/base64 would skip them
-			return nil, syntaxErr("Invalid Base64 character at index " + strconv.Itoa(i))
-		}
-	}
-	b, err := base64.StdEncoding.DecodeString(s)
-	if err != nil {
-		return nil, syntaxErr("Invalid Base64 input")
-	}
-	if b == nil {
-		b = []byte{}
+	b, ok := DecodeBase64(s)
+	if !ok {
+		return nil, syntaxErr("")
 	}
 	return b, nil
 }
 
-func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
+// lenientBoolean reads the value of a BOOL or a NULL; the older reader also
+// takes some strings.
+func (p *parser) lenientBoolean() (bool, error) {
+	if v, ok := p.boolean(); ok {
+		return v, nil
+	}
+	if c := p.peek(); c != '"' {
+		return false, syntaxErr(WrongJSONType(c, "Boolean"))
+	}
+	s, err := p.str()
+	if err != nil {
+		return false, err
+	}
+	if v, ok := ParseBool(s); ok && p.older {
+		return v, nil
+	}
+	return false, syntaxErr(MsgUnexpectedToken)
+}
 
 // str reads a JSON string; the cursor is on '"'. Invalid UTF-8 and lone
 // surrogates become U+FFFD, as with encoding/json.
@@ -748,18 +959,51 @@ func (p *parser) number() error {
 	return nil
 }
 
-// build validates n and converts it, in DynamoDB's order: N, SS, NS, BS, M,
-// L, NULL, then the count of data types. depth is the number of L/M that
-// enclose n.
-func build(n *wnode, depth, max int) (AV, error) {
-	var av AV
-	if n.has(KindN) {
-		d, err := number.Parse(n.n)
-		if err != nil {
-			return AV{}, numberErr(err)
-		}
-		av.N = d.Canonical()
+// builder validates the tree and converts it.
+type builder struct {
+	java      bool // visit the entries of a map in the order of a Java HashMap
+	parameter bool // a parameter of a PartiQL statement
+}
+
+func (b builder) number(s string) (number.Decimal, error) {
+	if b.parameter {
+		return number.ParseParameter(s)
 	}
+	return number.Parse(s)
+}
+
+// javaFirst builds a value in document order, which is enough when it is
+// valid, and again in the order of the service to find the fault it names.
+func javaFirst[T any](build func(builder) (T, error)) (T, error) {
+	v, err := build(builder{})
+	if err != nil {
+		return build(builder{java: true})
+	}
+	return v, nil
+}
+
+func (b builder) order(ents []wentry) []wentry {
+	if !b.java || len(ents) < 2 {
+		return ents
+	}
+	names := make([]string, len(ents))
+	nodes := make(map[string]*wnode, len(ents))
+	for i, e := range ents {
+		names[i], nodes[e.name] = e.name, e.node
+	}
+	out := make([]wentry, len(ents))
+	for i, name := range javamap.Order(names) {
+		out[i] = wentry{name, nodes[name]}
+	}
+	return out
+}
+
+// build validates n and converts it, in the service's order: SS, N, NS, BS,
+// M, L, NULL, then the count of data types (measured by the ExtendDB suite,
+// tests/test_query_value_shapes.py; DynamoDB Local has N before SS). depth is
+// the number of L/M that enclose n.
+func (b builder) build(n *wnode, depth, max int) (AV, error) {
+	var av AV
 	if n.has(KindSS) {
 		ss, err := buildSS(n.ss)
 		if err != nil {
@@ -767,8 +1011,15 @@ func build(n *wnode, depth, max int) (AV, error) {
 		}
 		av.SS = ss
 	}
+	if n.has(KindN) {
+		d, err := b.number(n.n)
+		if err != nil {
+			return AV{}, numberErr(err)
+		}
+		av.N = d.Canonical()
+	}
 	if n.has(KindNS) {
-		ns, err := buildNS(n.ns)
+		ns, err := b.buildNS(n.ns)
 		if err != nil {
 			return AV{}, err
 		}
@@ -778,8 +1029,11 @@ func build(n *wnode, depth, max int) (AV, error) {
 		if len(n.bs) == 0 {
 			return AV{}, validationErr(ReasonEmptySet, MsgEmptyBS)
 		}
+		if n.bsNull {
+			return AV{}, validationErr(ReasonNullSetMember, MsgNullBSMember)
+		}
 		if hasDuplicateBytes(n.bs) {
-			return AV{}, validationErr(ReasonDuplicates, MsgDuplicatesBS)
+			return AV{}, duplicatesBSErr(n.bs)
 		}
 		av.BS = n.bs
 	}
@@ -788,7 +1042,7 @@ func build(n *wnode, depth, max int) (AV, error) {
 			return AV{}, validationErr(ReasonNesting, MsgNesting)
 		}
 		m := make(map[string]AV, len(n.m))
-		if err := buildEntries(n.m, m, depth+1, max); err != nil {
+		if err := buildEntries(b, n.m, m, depth+1, max); err != nil {
 			return AV{}, err
 		}
 		av.M = m
@@ -802,7 +1056,7 @@ func build(n *wnode, depth, max int) (AV, error) {
 			if c == nil {
 				return AV{}, nullValueErr("", false)
 			}
-			v, err := build(c, depth+1, max)
+			v, err := b.build(c, depth+1, max)
 			if err != nil {
 				return AV{}, err
 			}
@@ -837,25 +1091,45 @@ func build(n *wnode, depth, max int) (AV, error) {
 	return av, nil
 }
 
-// buildEntries validates object members in document order into dst.
-// depth is the number of L/M that enclose the values.
-func buildEntries[M ~map[string]AV](ents []wentry, dst M, depth, max int) error {
-	for _, e := range ents {
+// buildEntries validates object members into dst. depth is the number of L/M
+// that enclose the values.
+func buildEntries[M ~map[string]AV](b builder, ents []wentry, dst M, depth, max int) error {
+	for _, e := range b.order(ents) {
 		// The value is checked, recursively, before its name:
 		// {"":{}} is MsgEmptyValue and {"":null} names "" as the null one.
 		if e.node == nil {
 			return nullValueErr(e.name, true)
 		}
-		v, err := build(e.node, depth, max)
+		v, err := b.build(e.node, depth, max)
 		if err != nil {
 			return err
 		}
 		if e.name == "" {
 			return validationErr(ReasonEmptyName, MsgEmptyName)
 		}
+		if len(e.name) > MaxAttributeName {
+			return validationErr(ReasonNameTooLarge, MsgNameTooLarge)
+		}
 		dst[e.name] = v
 	}
 	return nil
+}
+
+// markUntyped sets Untyped on the *Error found in ents when one of them is
+// not of one type, whichever value the error is about.
+func markUntyped(err error, ents []wentry) error {
+	if te, ok := err.(*Error); ok && te.Code == CodeValidation {
+		te.Untyped = slices.ContainsFunc(ents, func(e wentry) bool { return e.node == nil || untyped(e.node) })
+	}
+	return err
+}
+
+// untyped reports whether n, or a value inside it, does not have exactly one
+// data type: null, none, several, or an unknown member.
+func untyped(n *wnode) bool {
+	return n.unknown || popcount(n.present) != 1 ||
+		slices.ContainsFunc(n.l, func(c *wnode) bool { return c == nil || untyped(c) }) ||
+		slices.ContainsFunc(n.m, func(e wentry) bool { return e.node == nil || untyped(e.node) })
 }
 
 func popcount(x uint16) int {
@@ -867,21 +1141,25 @@ func popcount(x uint16) int {
 }
 
 func numberErr(err error) *Error {
-	return validationErr(ReasonNumber, err.Error())
+	e := validationErr(ReasonNumber, err.Error())
+	var ne *number.Error
+	if errors.As(err, &ne) && ne.NotANumber {
+		e.NotANumber = true
+		// In the ExpressionAttributeValues wording the value is echoed as
+		// sent, and an empty one leaves nothing after the sentence.
+		e.inValues = number.MsgNotANumber
+		if ne.Value != "" {
+			e.inValues += ": " + ne.Value
+		}
+	}
+	return e
 }
 
-// buildSS checks emptiness, then duplicates (nulls included, the list is
-// echoed in the message), then null members.
+// buildSS checks emptiness, then null members, then duplicates (the list is
+// echoed in the message).
 func buildSS(elems []wstr) ([]string, error) {
 	if len(elems) == 0 {
 		return nil, validationErr(ReasonEmptySet, MsgEmptySS)
-	}
-	seen := make(map[wstr]struct{}, len(elems))
-	for _, e := range elems {
-		if _, dup := seen[e]; dup {
-			return nil, duplicatesSSErr(elems)
-		}
-		seen[e] = struct{}{}
 	}
 	out := make([]string, len(elems))
 	for i, e := range elems {
@@ -890,12 +1168,19 @@ func buildSS(elems []wstr) ([]string, error) {
 		}
 		out[i] = e.s
 	}
+	seen := make(map[string]struct{}, len(out))
+	for _, s := range out {
+		if _, dup := seen[s]; dup {
+			return nil, duplicatesSSErr(out)
+		}
+		seen[s] = struct{}{}
+	}
 	return out, nil
 }
 
 // buildNS checks emptiness, then each element in order: parse (null is not a
 // number), then duplicate of an earlier element by numeric value.
-func buildNS(elems []wstr) ([]string, error) {
+func (b builder) buildNS(elems []wstr) ([]string, error) {
 	if len(elems) == 0 {
 		return nil, validationErr(ReasonEmptySet, MsgEmptyNS)
 	}
@@ -903,9 +1188,9 @@ func buildNS(elems []wstr) ([]string, error) {
 	seen := make(map[string]struct{}, len(elems))
 	for i, e := range elems {
 		if e.null {
-			return nil, validationErr(ReasonNumber, number.MsgNotANumber)
+			return nil, validationErr(ReasonNullSetMember, MsgNullNSMember)
 		}
-		d, err := number.Parse(e.s)
+		d, err := b.number(e.s)
 		if err != nil {
 			return nil, numberErr(err)
 		}

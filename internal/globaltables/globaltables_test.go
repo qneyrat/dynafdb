@@ -100,7 +100,7 @@ func TestValidationOrder(t *testing.T) {
 	createTable(t, g.regions[east].url, "taken", nil)
 	createTable(t, g.regions[east].url, "konly", map[string]any{"StreamSpecification": map[string]any{"StreamEnabled": true, "StreamViewType": "KEYS_ONLY"}})
 	for _, c := range []struct{ body, typ, msg string }{
-		{`{"TableName":"nope","ReplicaUpdates":[{"Create":{"RegionName":"us-west-2"}}]}`, "ResourceNotFoundException", catalog.MsgTableNotFound},
+		{`{"TableName":"nope","ReplicaUpdates":[{"Create":{"RegionName":"us-west-2"}}]}`, "ResourceNotFoundException", catalog.MsgTableNotFound + ": Table: nope not found"},
 		{`{"TableName":"ord","ReplicaUpdates":[{"Create":{"RegionName":"us-west-2"},"Delete":{"RegionName":"us-west-2"}}]}`, "ValidationException", globaltables.MsgOneAction},
 		{`{"TableName":"ord","ReplicaUpdates":[{"Disassociate":{"RegionName":"us-east-1","DisassociationMode":"WAIT_FOR_REPLICATION"}}],"DeletionProtectionEnabled":true}`, "ValidationException", globaltables.MsgDisassociateAlone},
 		{`{"TableName":"ord","DisassociationProtectionEnabled":false,"DeletionProtectionEnabled":true}`, "ValidationException", globaltables.MsgProtectionAlone},
@@ -367,7 +367,7 @@ func TestLegacy(t *testing.T) {
 func TestAutoScaling(t *testing.T) {
 	g := newGroup(t, false, east, west)
 	createTable(t, g.regions[east].url, "asc", map[string]any{"BillingMode": "PROVISIONED", "ProvisionedThroughput": map[string]any{"ReadCapacityUnits": 5, "WriteCapacityUnits": 5}})
-	wantErr(t, g.call(east, "DescribeTableReplicaAutoScaling", `{"TableName":"nope"}`), "ResourceNotFoundException", catalog.MsgTableNotFound)
+	wantErr(t, g.call(east, "DescribeTableReplicaAutoScaling", `{"TableName":"nope"}`), "ResourceNotFoundException", catalog.MsgTableNotFound+": Table: nope not found")
 	wantErr(t, g.call(east, "UpdateTableReplicaAutoScaling", `{"TableName":"asc","ReplicaUpdates":[{"RegionName":"us-west-2"}]}`), "ValidationException", "One or more parameter values were invalid: No replica exists in Region us-west-2")
 	wantErr(t, g.call(east, "UpdateTableReplicaAutoScaling", `{"TableName":"asc","ProvisionedWriteCapacityAutoScalingUpdate":{"MinimumUnits":10,"MaximumUnits":5}}`), "ValidationException", "")
 	r := ok(t, g.call(east, "UpdateTableReplicaAutoScaling", `{"TableName":"asc","ProvisionedWriteCapacityAutoScalingUpdate":{"MinimumUnits":1,"MaximumUnits":50,"ScalingPolicyUpdate":{"TargetTrackingScalingPolicyConfiguration":{"TargetValue":70}}}}`))

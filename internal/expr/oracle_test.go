@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -140,7 +141,7 @@ var schemas = map[string]types.KeySchema{
 // runCase reproduces the order in which DynamoDB processes the expressions of each
 // operation, and returns the first error and a text form of what was parsed.
 func runCase(t *testing.T, c oracleCase) (string, error) {
-	env := &Env{}
+	env := &Env{ReportSize: true} // DynamoDB Local always gives the size
 	if c.hasNames {
 		env.Names = map[string]string{}
 		env.NameKeys = []string{}
@@ -210,6 +211,15 @@ func runCase(t *testing.T, c oracleCase) (string, error) {
 			parts = append(parts, "filter "+Format(f))
 			after = append(after, f)
 		}
+		// The order of the engine's Query.
+		cond, err := ParseKeyCondition(c.Expr, env)
+		if err != nil {
+			return "", err
+		}
+		leaves, err := KeyLeaves(cond)
+		if err != nil {
+			return "", err
+		}
 		if c.Proj != "" {
 			p, err := ParseProjection(c.Proj, env)
 			if err != nil {
@@ -218,18 +228,14 @@ func runCase(t *testing.T, c oracleCase) (string, error) {
 			parts = append(parts, "proj "+Format(p))
 			after = append(after, p)
 		}
-		cond, err := ParseKeyCondition(c.Expr, env)
-		if err != nil {
-			return "", err
-		}
 		if err := env.CheckUnused(); err != nil {
 			return "", err
 		}
-		if err := checkAfter(after, ks); err != nil {
+		kc, err := CheckKeyLeaves(leaves, ks)
+		if err != nil {
 			return "", err
 		}
-		kc, err := CheckKeyCondition(cond, ks)
-		if err != nil {
+		if err := checkAfter(after, ks); err != nil {
 			return "", err
 		}
 		parts = append([]string{Format(kc)}, parts...)
@@ -296,7 +302,7 @@ func shorten(s string) string {
 }
 
 func TestOracle(t *testing.T) {
-	golden, invalid := replay(t, loadOracle(t, "testdata/oracle.json"))
+	golden, invalid := replay(t, "oracle", loadOracle(t, "testdata/oracle.json"))
 	if invalid < 150 {
 		t.Errorf("corpus has only %d invalid cases", invalid)
 	}
@@ -306,25 +312,33 @@ func TestOracle(t *testing.T) {
 // TestAdvOracle replays testdata/adv_oracle.json: adversarial cases (syntax errors,
 // placeholders, overlapping paths, static type checks) answered by DynamoDB Local.
 func TestAdvOracle(t *testing.T) {
-	replay(t, loadOracle(t, "testdata/adv_oracle.json"))
+	replay(t, "adv_oracle", loadOracle(t, "testdata/adv_oracle.json"))
 }
 
 // TestFuzzOracle replays testdata/fuzz.json (or $EXPR_FUZZ_JSON): random mutations of
 // the valid corpus entries, answered by DynamoDB Local.
 func TestFuzzOracle(t *testing.T) {
-	path := "testdata/fuzz.json"
+	path, golden := "testdata/fuzz.json", "fuzz"
 	if p := os.Getenv("EXPR_FUZZ_JSON"); p != "" {
-		path = p
+		path, golden = p, "fuzz_other"
 	}
-	replay(t, loadOracle(t, path))
+	replay(t, golden, loadOracle(t, path))
 }
 
 // replay checks every case and returns the printed ASTs of the valid ones and the
-// number of invalid cases.
-func replay(t *testing.T, cases []oracleCase) (string, int) {
+// number of invalid cases. Where the service answers otherwise than DynamoDB Local,
+// testdata/service/<name> has our answer (package servicetest).
+func replay(t *testing.T, name string, cases []oracleCase) (string, int) {
+	service := servicetest.Load(t, name)
+	answer := func(message string) servicetest.Answer {
+		if message == "" {
+			return servicetest.Answer{}
+		}
+		return servicetest.Answer{Type: "ValidationException", Message: message}
+	}
 	var golden strings.Builder
 	failures, invalidCount := 0, 0
-	for _, c := range cases {
+	for n, c := range cases {
 		want := expectedError(c)
 		if want != "" {
 			invalidCount++
@@ -348,10 +362,12 @@ func replay(t *testing.T, cases []oracleCase) (string, int) {
 			}
 			continue
 		}
-		if gotErr != want {
+		diff, done := service.Check(fmt.Sprintf("#%d %s %s", n, c.Op, shorten(c.Expr)), answer(want), answer(gotErr))
+		if diff != "" {
 			failures++
-			t.Errorf("%s %s %q (cond=%q filter=%q proj=%q)\n got: %s\nwant: %s", c.Op, c.Table, shorten(c.Expr),
-				c.Cond, c.Filter, c.Proj, shorten(gotErr), shorten(want))
+			t.Errorf("#%d %s %s %q (cond=%q filter=%q proj=%q)\n%s", n, c.Op, c.Table, shorten(c.Expr), c.Cond, c.Filter, c.Proj, diff)
+		}
+		if done {
 			continue
 		}
 		if err == nil {

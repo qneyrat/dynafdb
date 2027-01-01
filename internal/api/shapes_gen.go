@@ -2287,6 +2287,10 @@ type TableDescription struct {
 
 	// Describes the warm throughput value of the base table.
 	WarmThroughput *TableWarmThroughputDescription `json:"WarmThroughput,omitzero"`
+
+	// The content of BillingModeSummary under the name TableThroughputMode. Not in the SDK
+	// model.
+	TableThroughputModeSummary *TableThroughputModeSummary `json:"TableThroughputModeSummary,omitzero"`
 }
 
 // TableWarmThroughputDescription is the DynamoDB TableWarmThroughputDescription shape.

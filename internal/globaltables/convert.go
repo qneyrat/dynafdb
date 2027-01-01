@@ -72,7 +72,7 @@ func (s *Service) convertToStrong(ctx context.Context, c *cell, t0 *catalog.Tabl
 			return struct{}{}, err
 		}
 		if cur == nil || cur.ID != t0.ID || cur.Status == catalog.StatusDeleting {
-			return struct{}{}, catalog.NotFound()
+			return struct{}{}, catalog.TableNotFound(t0.Name)
 		}
 		if cur.Status != catalog.StatusActive || Get(cur) != nil {
 			return struct{}{}, protocol.NewResourceInUseException(MsgBusy + cur.Name)
@@ -118,7 +118,7 @@ func (s *Service) convertToStrong(ctx context.Context, c *cell, t0 *catalog.Tabl
 		return nil, err
 	}
 	if t == nil || t.ID != cp.NewID {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(t0.Name)
 	}
 	return &api.UpdateTableOutput{TableDescription: sc.cat.Describe(t, items, size)}, nil
 }

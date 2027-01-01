@@ -5,8 +5,10 @@ package number
 
 import (
 	"bytes"
+	"errors"
 	"math"
 	"strconv"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -21,19 +23,20 @@ const (
 	MinExponent = -130
 )
 
-// DynamoDB validation messages, word for word.
+// Validation messages of the service, word for word (measured by the ExtendDB
+// suite; DynamoDB Local words the first two otherwise). MsgNotANumber is
+// followed by ": " and the value (NotANumber).
 const (
-	MsgNotANumber = "A value provided cannot be converted into a number"
-	MsgPrecision  = "DynamoDB only supports precision up to 38 digits"
+	MsgNotANumber = "The parameter cannot be converted to a numeric value"
+	MsgPrecision  = "Attempting to store more than 38 significant digits in a Number"
 	MsgOverflow   = "Number overflow. Attempting to store a number with magnitude larger than supported range"
 	MsgUnderflow  = "Number underflow. Attempting to store a number with magnitude smaller than supported range"
 )
 
 var (
-	errNotANumber = &Error{Message: MsgNotANumber}
-	errPrecision  = &Error{Message: MsgPrecision}
-	errOverflow   = &Error{Message: MsgOverflow}
-	errUnderflow  = &Error{Message: MsgUnderflow}
+	errPrecision = &Error{Message: MsgPrecision}
+	errOverflow  = &Error{Message: MsgOverflow}
+	errUnderflow = &Error{Message: MsgUnderflow}
 )
 
 // Decimal is an exact DynamoDB number. The zero value is 0. A Decimal is
@@ -47,6 +50,18 @@ type Decimal struct {
 // Parse parses a client-supplied number string. Errors are *Error values
 // carrying the DynamoDB validation message.
 func Parse(s string) (Decimal, error) {
+	d, ok, err := parse(s)
+	if !ok {
+		return Decimal{}, NotANumber(s)
+	}
+	if err != nil {
+		return Decimal{}, err
+	}
+	return d, nil
+}
+
+// parse is Parse; ok is false for a string that is not a number.
+func parse(s string) (_ Decimal, ok bool, _ error) {
 	i := 0
 	neg := false
 	if i < len(s) && (s[i] == '-' || s[i] == '+') {
@@ -71,7 +86,7 @@ func Parse(s string) (Decimal, error) {
 			i++
 		case c == '.':
 			if dot {
-				return Decimal{}, errNotANumber
+				return Decimal{}, false, nil
 			}
 			dot = true
 			i++
@@ -82,11 +97,11 @@ func Parse(s string) (Decimal, error) {
 			r, size := utf8.DecodeRuneInString(s[i:])
 			v = unicodeDigit(r)
 			if v < 0 {
-				return Decimal{}, errNotANumber
+				return Decimal{}, false, nil
 			}
 			i += size
 		default:
-			return Decimal{}, errNotANumber
+			return Decimal{}, false, nil
 		}
 		nd++
 		if dot {
@@ -111,35 +126,35 @@ func Parse(s string) (Decimal, error) {
 	}
 exponent:
 	if nd == 0 {
-		return Decimal{}, errNotANumber
+		return Decimal{}, false, nil
 	}
 	var exp int64
 	if i < len(s) {
 		var ok bool
 		exp, ok = parseExp(s[i+1:])
 		if !ok {
-			return Decimal{}, errNotANumber
+			return Decimal{}, false, nil
 		}
 	}
 	scale := scl - exp
 	if scale < math.MinInt32 || scale > math.MaxInt32 {
-		return Decimal{}, errNotANumber
+		return Decimal{}, false, nil
 	}
 	if sig == 0 {
-		return Decimal{}, nil
+		return Decimal{}, true, nil
 	}
 	// value = digits(sig, without the pending trailing zeros) * 10^(pending-scale)
-	if sig > MaxDigits {
-		return Decimal{}, errPrecision
-	}
 	adj := int64(sig) - 1 + int64(pending) - scale
 	if adj > MaxExponent {
-		return Decimal{}, errOverflow
+		return Decimal{}, true, errOverflow
 	}
 	if adj < MinExponent {
-		return Decimal{}, errUnderflow
+		return Decimal{}, true, errUnderflow
 	}
-	return Decimal{neg: neg, digits: bytes.Clone(buf[:sig]), exp: int(adj) + 1}, nil
+	if sig > MaxDigits {
+		return Decimal{}, true, errPrecision
+	}
+	return Decimal{neg: neg, digits: bytes.Clone(buf[:sig]), exp: int(adj) + 1}, true, nil
 }
 
 // parseExp parses the exponent after 'e' like Java's BigDecimal: optional
@@ -378,8 +393,10 @@ func cmpAbs(a, b Decimal) int {
 	return bytes.Compare(a.digits, b.digits)
 }
 
-// Add returns d+o, or an error if the result needs more than 38 significant
-// digits (checked first) or leaves DynamoDB's range.
+// Add returns d+o, or an error if the result leaves DynamoDB's range or needs
+// more than 38 significant digits. The service calls both an overflow
+// (Alternator suite, test_number.py, test_update_expression_plus_imprecise),
+// where DynamoDB Local counts the digits.
 func (d Decimal) Add(o Decimal) (Decimal, error) {
 	if d.IsZero() {
 		return o, nil
@@ -456,14 +473,13 @@ func normalize(neg bool, raw []byte, exp int) (Decimal, error) {
 	if len(raw) == 0 {
 		return Decimal{}, nil
 	}
-	if len(raw) > MaxDigits {
-		return Decimal{}, errPrecision
-	}
-	if exp-1 > MaxExponent {
+	switch {
+	case exp-1 > MaxExponent:
 		return Decimal{}, errOverflow
-	}
-	if exp-1 < MinExponent {
+	case exp-1 < MinExponent:
 		return Decimal{}, errUnderflow
+	case len(raw) > MaxDigits:
+		return Decimal{}, errOverflow // the service's word for it (see Add)
 	}
 	return Decimal{neg: neg, digits: bytes.Clone(raw), exp: exp}, nil
 }
@@ -471,7 +487,35 @@ func normalize(neg bool, raw []byte, exp int) (Decimal, error) {
 // Sub returns d-o with the same rules as Add.
 func (d Decimal) Sub(o Decimal) (Decimal, error) { return d.Add(o.Neg()) }
 
-// Error is a validation error whose Message matches DynamoDB's wording.
-type Error struct{ Message string }
+// Error is a validation error whose Message matches the service's wording.
+type Error struct {
+	Message string
+	// NotANumber is set for a string that is not a number; Value is that
+	// string, as sent.
+	NotANumber bool
+	Value      string
+}
 
 func (e *Error) Error() string { return e.Message }
+
+// NotANumber is the error of a string that is not a number: MsgNotANumber,
+// ": " and the string, its decimal digits of the Basic Multilingual Plane
+// written in ASCII ("１bob" is echoed as "1bob").
+func NotANumber(s string) *Error {
+	folded := strings.Map(func(r rune) rune {
+		if r >= utf8.RuneSelf {
+			if v := unicodeDigit(r); v >= 0 {
+				return rune('0' + v)
+			}
+		}
+		return r
+	}, s)
+	return &Error{Message: MsgNotANumber + ": " + folded, NotANumber: true, Value: s}
+}
+
+// IsNotANumber reports whether err is the error of a string that is not a
+// number (not of one with too many digits or out of range).
+func IsNotANumber(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.NotANumber
+}

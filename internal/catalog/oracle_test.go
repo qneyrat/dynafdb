@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/catalog"
 	"github.com/qneyrat/dynafdb/internal/fdbx/fdbtest"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // oracleCase is one request recorded on DynamoDB Local by
@@ -26,6 +29,8 @@ type oracleCase struct {
 	Message  string          `json:"message"`
 	Response json.RawMessage `json:"response"`
 	Setup    json.RawMessage `json:"setup"`
+
+	service *servicetest.Overrides
 }
 
 func loadCases(t *testing.T, file string) []oracleCase {
@@ -37,6 +42,10 @@ func loadCases(t *testing.T, file string) []oracleCase {
 	var cs []oracleCase
 	if err := json.Unmarshal(b, &cs); err != nil {
 		t.Fatal(err)
+	}
+	service := servicetest.Load(t, strings.TrimSuffix(filepath.Base(file), ".json"))
+	for i := range cs {
+		cs[i].service = service
 	}
 	return cs
 }
@@ -118,6 +127,62 @@ func normalize(v any) any {
 	return v
 }
 
+// localMembers drops from Local's description the dates it gives as 0, which
+// the service leaves out.
+func localMembers(d map[string]any) {
+	pt := d["ProvisionedThroughput"].(map[string]any)
+	for _, k := range []string{"LastIncreaseDateTime", "LastDecreaseDateTime"} {
+		if pt[k] == 0.0 {
+			delete(pt, k)
+		}
+	}
+}
+
+// serviceMembers checks, then drops from our description, what the service
+// tells and Local does not (describe_test.go tests their values).
+func serviceMembers(t *testing.T, c oracleCase, d map[string]any) {
+	t.Helper()
+	creating := d["TableStatus"] == "CREATING"
+	if _, ok := d["WarmThroughput"]; ok == creating {
+		t.Errorf("%s: WarmThroughput present: %v", c.Name, ok)
+	}
+	delete(d, "WarmThroughput")
+	mode, _ := d["BillingModeSummary"].(map[string]any)
+	summary, _ := d["TableThroughputModeSummary"].(map[string]any)
+	if mode["BillingMode"] != summary["TableThroughputMode"] {
+		t.Errorf("%s: BillingModeSummary %v, TableThroughputModeSummary %v", c.Name, mode, summary)
+	}
+	delete(d, "TableThroughputModeSummary")
+	delete(d["ProvisionedThroughput"].(map[string]any), "LastIncreaseDateTime")
+	var req struct {
+		SSESpecification *struct{ Enabled bool }
+	}
+	if err := json.Unmarshal(c.Request, &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.SSESpecification != nil && req.SSESpecification.Enabled {
+		if !reflect.DeepEqual(d["SSEDescription"], map[string]any{"Status": "ENABLED", "SSEType": "KMS"}) {
+			t.Errorf("%s: SSEDescription %v", c.Name, d["SSEDescription"])
+		}
+		delete(d, "SSEDescription")
+	}
+	if c.Op == "UpdateTable" && d["TableStatus"] == "UPDATING" {
+		d["TableStatus"] = "ACTIVE"
+	}
+	gsis, _ := d["GlobalSecondaryIndexes"].([]any)
+	for _, g := range gsis {
+		g := g.(map[string]any)
+		delete(g, "WarmThroughput")
+		pt := g["ProvisionedThroughput"].(map[string]any)
+		if pt["NumberOfDecreasesToday"] != 0.0 {
+			t.Errorf("%s: ProvisionedThroughput %v", c.Name, pt)
+		}
+		if delete(pt, "NumberOfDecreasesToday"); pt["ReadCapacityUnits"] == 0.0 {
+			delete(g, "ProvisionedThroughput")
+		}
+	}
+}
+
 func jsonValue(t *testing.T, v any) any {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -141,18 +206,18 @@ func check(t *testing.T, c oracleCase, got any, err error, compareBody bool) {
 			}
 			return
 		}
-		e, ok := protocol.AsError(err)
-		if !ok {
-			t.Errorf("%s: want %s %q, got %v", c.Name, c.Type, c.Message, err)
-			return
-		}
-		if e.Name() != c.Type || e.Message != c.Message {
-			t.Errorf("%s:\n got %s %q\nwant %s %q", c.Name, e.Name(), e.Message, c.Type, c.Message)
-		}
-		return
 	}
+	var ours servicetest.Answer
 	if err != nil {
-		t.Errorf("%s: want success, got %v", c.Name, err)
+		ours = servicetest.Answer{Type: "InternalServerError", Message: err.Error()}
+		if e, ok := protocol.AsError(err); ok {
+			ours = servicetest.Answer{Type: e.Name(), Message: e.Message}
+		}
+	}
+	if diff, done := c.service.Check(c.Name, servicetest.Answer{Type: c.Type, Message: c.Message}, ours); done || c.Status != 200 {
+		if diff != "" {
+			t.Errorf("%s:\n%s", c.Name, diff)
+		}
 		return
 	}
 	if !compareBody {
@@ -164,6 +229,12 @@ func check(t *testing.T, c oracleCase, got any, err error, compareBody bool) {
 	}
 	want = normalize(want)
 	g := jsonValue(t, got)
+	d, ours1 := g.(map[string]any)["TableDescription"].(map[string]any)
+	l, theirs := want.(map[string]any)["TableDescription"].(map[string]any)
+	if ours1 && theirs {
+		localMembers(l)
+		serviceMembers(t, c, d)
+	}
 	if !reflect.DeepEqual(g, want) {
 		gb, _ := json.Marshal(g)
 		wb, _ := json.Marshal(want)

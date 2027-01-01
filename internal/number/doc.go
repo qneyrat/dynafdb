@@ -2,8 +2,9 @@
 //
 // A DynamoDB number has at most 38 significant digits and is either zero or
 // has a magnitude between 1E-130 and 9.9999999999999999999999999999999999999E+125.
-// Every behaviour below was checked against DynamoDB Local; the observed
-// answers are frozen in testdata/*.json and replayed by the tests
+// Every behaviour below was checked against DynamoDB Local, but for the texts of
+// MsgNotANumber and MsgPrecision, which are the service's; the observed answers are frozen in
+// testdata/*.json and replayed by the tests
 // (testdata/adv_*.json adds every BMP character with a digit value, 38-digit
 // forms at both ends of the range, arithmetic whose carry or cancellation
 // crosses the limits, and N order over every exponent).
@@ -26,10 +27,16 @@
 //
 //  1. syntax, and that the decimal scale (fraction digits minus exponent)
 //     fits in a 32-bit integer, even for zero: MsgNotANumber;
-//  2. at most 38 significant digits once leading and trailing zeros are
-//     dropped: MsgPrecision;
-//  3. magnitude below 1E126: MsgOverflow;
-//  4. magnitude at least 1E-130: MsgUnderflow.
+//  2. magnitude below 1E126: MsgOverflow;
+//  3. magnitude at least 1E-130: MsgUnderflow;
+//  4. at most 38 significant digits once leading and trailing zeros are
+//     dropped: MsgPrecision.
+//
+// DynamoDB Local counts the digits before the magnitude; the service the
+// other way round (ExtendDB suite, tests/test_partiql_numbers.py and
+// tests/test_item_operations.py).
+//
+// The parameters of PartiQL keep to 32 bits (java32.go, ParseParameter).
 //
 // "-0" is zero. Errors are *Error values whose Message is DynamoDB's text,
 // without the "ValidationException" code.
@@ -44,9 +51,9 @@
 //
 // # Arithmetic
 //
-// Cmp, Add and Sub are exact. Add and Sub never round: a result that needs
-// more than 38 significant digits fails with MsgPrecision, then a result out
-// of range fails with MsgOverflow or MsgUnderflow (same order as Parse), as
+// Cmp, Add and Sub are exact. Add and Sub never round: a result out of range
+// fails with MsgOverflow or MsgUnderflow, then one that needs more than 38
+// significant digits with MsgOverflow (not MsgPrecision, as in Parse), as
 // DynamoDB does for "SET a = a + :v", "SET a = a - :v" and "ADD a :v".
 // Results are canonical (see the deviation note below).
 //

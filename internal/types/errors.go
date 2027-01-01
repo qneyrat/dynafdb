@@ -3,7 +3,11 @@
 
 package types
 
-import "strings"
+import (
+	"encoding/base64"
+	"fmt"
+	"strings"
+)
 
 // Error codes carried by *Error.
 const (
@@ -20,31 +24,38 @@ const (
 	MsgEmptyNS       = "One or more parameter values were invalid: An number set  may not be empty"
 	MsgEmptyBS       = "One or more parameter values were invalid: Binary sets should not be empty"
 	MsgDuplicatesNS  = "Input collection contains duplicates"
-	MsgDuplicatesBS  = "One or more parameter values were invalid: Input collection of type BS contains duplicates."
 	MsgNullSSMember  = "One or more parameter values were invalid: An string set may not have a null string as a member"
+	MsgNullNSMember  = "One or more parameter values were invalid: Numeric sets may not contain null"
+	MsgNullBSMember  = "One or more parameter values were invalid: Binary sets may not contain null or empty values"
 	MsgNesting       = "Nesting Levels have exceeded supported limits: Attributes in the item have nested levels beyond supported limit"
 	MsgNestingShort  = "Nesting Levels have exceeded supported limits"
 	MsgEmptyName     = "Empty attribute name"
+	MsgNameTooLarge  = "Attribute name is too large, must be less than 65536 bytes"
 	MsgNullValue     = "The supplied Item contains a null AttributeValue"
 	MsgItemTooLarge  = "Item size has exceeded the maximum allowed size"
 	// MsgUpdateItemTooLarge is MsgItemTooLarge's counterpart for UpdateItem
 	// (UpdateExpression or AttributeUpdates growing the item past 400 KB).
 	MsgUpdateItemTooLarge = "Item size to update has exceeded the maximum allowed size"
-	MsgKeyTooLarge        = "Hash primary key values must be under 2048 bytes, and range primary key values must be under 1024 bytes"
+	MsgHashKeyTooLarge    = "One or more parameter values were invalid: Size of hashkey has exceeded the maximum size limit of2048 bytes"
+	MsgRangeKeyTooLarge   = "One or more parameter values were invalid: Aggregated size of all range keys has exceeded the size limit of1024 bytes"
 
-	// Secondary index keys in a written item (no checker here yet: the
-	// index layer owns them, see doc.go). MsgIndexKeyEmptyPut is followed by
+	// Secondary index keys in a written item (checked by package index and
+	// engine.IndexKeyMismatch). MsgIndexKeyEmptyPut is followed by
 	// "IndexName: <index>, IndexKey: <attribute>".
-	MsgIndexKeyTooLarge     = "One or more parameter values were invalid: Size limit exceeded"
-	MsgIndexKeyTypeMismatch = "One or more parameter values were invalid: Type mismatch for Index Key"
-	MsgIndexKeyEmptyPut     = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty string value. "
-	MsgIndexKeyEmptyUpdate  = "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
-	MsgKeyCount             = "The number of conditions on the keys is invalid"
-	MsgKeyMissing           = "One of the required keys was not given a value"
-	MsgKeyTypeMismatch      = "One or more parameter values were invalid: Type mismatch for key"
-	MsgKeyInvalidType       = "Invalid attribute value type"
+	MsgIndexKeyTooLarge    = "One or more parameter values were invalid: Size limit exceeded"
+	MsgIndexKeyEmptyPut    = "One or more parameter values are not valid. A value specified for a secondary index key is not supported. The AttributeValue for a key attribute cannot contain an empty string value. "
+	MsgIndexKeyEmptyUpdate = "One or more parameter values are not valid. The update expression attempted to update a secondary index key to a value that is not supported. The AttributeValue for a key attribute cannot contain an empty string value."
+	// MsgIndexKeyComputed is an update that gives an index key a value of
+	// another type taken from the item.
+	MsgIndexKeyComputed = "The update expression attempted to update the secondary index key to unsupported type"
+	// MsgKeySchema is a Key without the attributes of the key schema.
+	MsgKeySchema = "The provided key element does not match the schema"
 
-	msgDuplicatesSS = "One or more parameter values were invalid: Input collection %s contains duplicates"
+	msgIndexKeyType = "One or more parameter values were invalid: Type mismatch for Index Key %s Expected: %s Actual: %s IndexName: %s"
+	msgKeyMissing   = "One or more parameter values were invalid: Missing the key %s in the item"
+	msgKeyType      = "One or more parameter values were invalid: Type mismatch for key %s expected: %s actual: %s"
+	msgDuplicatesBS = "One or more parameter values were invalid: Input collection %sof type BS contains duplicates." // no space, as on the service
+	msgDuplicatesSS = "One or more parameter values were invalid: Input collection %s contains duplicates."
 	msgKeyEmptyS    = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty string value. Key: "
 	msgKeyEmptyB    = "One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty binary value. Key: "
 )
@@ -59,10 +70,11 @@ const (
 	ReasonNullNotTrue                       // {"NULL": false}
 	ReasonEmptySet                          // SS, NS or BS with no element
 	ReasonDuplicates                        // SS, NS or BS with equal elements
-	ReasonNullSetMember                     // null element in SS (NS reports ReasonNumber, BS ReasonSyntax)
+	ReasonNullSetMember                     // null element in SS, NS or BS
 	ReasonNumber                            // N or NS element rejected by number.Parse
 	ReasonNesting                           // too many nested L and M
 	ReasonEmptyName                         // "" as an item attribute name or map key
+	ReasonNameTooLarge                      // an item attribute name or map key over MaxAttributeName
 	ReasonNullValue                         // JSON null in place of an attribute value
 	ReasonSyntax                            // malformed JSON, wrong JSON type, invalid base64 (SerializationException)
 	ReasonKeyCount                          // Key has more or fewer attributes than the key schema
@@ -71,6 +83,7 @@ const (
 	ReasonKeyTypeMismatch                   // a key attribute has another scalar type than declared
 	ReasonKeyEmpty                          // a key attribute is an empty string or binary
 	ReasonKeyTooLarge                       // a partition key over 2048 bytes or a sort key over 1024
+	ReasonIndexKeyType                      // a secondary index key has another type than declared
 	ReasonItemTooLarge                      // an item over MaxItemSize (MsgItemTooLarge or MsgUpdateItemTooLarge)
 )
 
@@ -86,6 +99,17 @@ type Error struct {
 	// Key is the ExpressionAttributeValues entry (":v") holding the faulty
 	// value when it was decoded through Values, "" otherwise.
 	Key string
+	// NotANumber is set (with ReasonNumber) for a string that is not a
+	// number, unlike one with too many digits or out of range.
+	NotANumber bool
+	// Untyped is set when a value decoded with the faulty one (another entry
+	// of the item or of the map, or this one) does not have exactly one data
+	// type: null, no type, several, or an unknown one. The service then
+	// answers such a request with older checks (protocol.OlderChecks).
+	Untyped bool
+	// inValues is Message as InExpressionValues words it, when it differs (a
+	// string that is not a number).
+	inValues string
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -93,21 +117,40 @@ func (e *Error) Error() string { return e.Message }
 // InExpressionValues returns the message DynamoDB gives when the faulty value
 // is the ExpressionAttributeValues entry named key (":v").
 func (e *Error) InExpressionValues(key string) string {
-	return "ExpressionAttributeValues contains invalid value: " + e.Message + " for key " + key
+	msg := e.Message
+	if e.inValues != "" {
+		msg = e.inValues
+	}
+	return "ExpressionAttributeValues contains invalid value: " + msg + " for key " + key
 }
 
-// ClientMessage returns the text to send to the client:
-// InExpressionValues(e.Key) for an error found in a Values entry, Message
-// otherwise.
+// ClientMessage returns the text to send to the client. For an error found
+// in a Values entry, a value without a type of its own (Untyped), or nested
+// too deep, is named by its entry (InExpressionValues); a number or a set it
+// refuses is not. PutItem, UpdateItem and DeleteItem do not name a nesting
+// fault either (package engine, request.go).
 func (e *Error) ClientMessage() string {
-	if e.Key != "" {
+	if e.Key == "" {
+		return e.Message
+	}
+	if e.Untyped {
 		return e.InExpressionValues(e.Key)
 	}
-	return e.Message
+	switch e.Reason {
+	case ReasonNumber, ReasonEmptySet, ReasonDuplicates, ReasonNullSetMember:
+		return e.Message
+	}
+	return e.InExpressionValues(e.Key)
 }
 
 func validationErr(r Reason, msg string) *Error {
 	return &Error{Code: CodeValidation, Reason: r, Message: msg}
+}
+
+// IndexKeyTypeError is the error of key attribute name of index, declared
+// want, written as got.
+func IndexKeyTypeError(name string, want, got Kind, index string) *Error {
+	return &Error{Code: CodeValidation, Reason: ReasonIndexKeyType, Message: fmt.Sprintf(msgIndexKeyType, name, want, got, index), Name: name}
 }
 
 func syntaxErr(msg string) *Error {
@@ -121,20 +164,16 @@ func nullValueErr(name string, named bool) *Error {
 	return &Error{Code: CodeValidation, Reason: ReasonNullValue, Message: MsgNullValue + ": " + name + " is null", Name: name}
 }
 
-// duplicatesSSErr formats the list like Java's List.toString, nulls included.
-func duplicatesSSErr(elems []wstr) *Error {
-	var b strings.Builder
-	b.WriteByte('[')
+// duplicatesSSErr formats the list like Java's List.toString.
+func duplicatesSSErr(elems []string) *Error {
+	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesSS, "%s", "["+strings.Join(elems, ", ")+"]", 1))
+}
+
+// duplicatesBSErr lists the elements in base64.
+func duplicatesBSErr(elems [][]byte) *Error {
+	list := make([]string, len(elems))
 	for i, e := range elems {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		if e.null {
-			b.WriteString("null")
-		} else {
-			b.WriteString(e.s)
-		}
+		list[i] = base64.StdEncoding.EncodeToString(e)
 	}
-	b.WriteByte(']')
-	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesSS, "%s", b.String(), 1))
+	return validationErr(ReasonDuplicates, strings.Replace(msgDuplicatesBS, "%s", "["+strings.Join(list, ", ")+"]", 1))
 }

@@ -1,0 +1,9 @@
+[
+  {"case":"#1 PutItem","type":"ValidationException","message":"One or more parameter values were invalid: Missing the key pk in the item","why":"the key attribute of an item to put is named (tests/test_expression_semantics.py)"},
+  {"case":"#23 PutItem","type":"ValidationException","message":"One or more parameter values were invalid: Missing the key sk in the item","why":"the key attribute of an item to put is named (tests/test_expression_semantics.py)"},
+  {"case":"#24 PutItem","type":"ValidationException","message":"One or more parameter values were invalid: Type mismatch for key pk expected: S actual: N","why":"the key attribute of an item to put is named (tests/test_expression_semantics.py)"},
+  {"case":"#26 GetItem","type":"ValidationException","message":"The provided key element does not match the schema","why":"one text for a Key that does not fit the schema (tests/test_expression_semantics.py)"},
+  {"case":"#27 GetItem","type":"ValidationException","message":"The provided key element does not match the schema","why":"one text for a Key that does not fit the schema (tests/test_expression_semantics.py)"},
+  {"case":"#30 GetItem","type":"ValidationException","message":"1 validation error detected: Value at 'AttributesToGet' failed to satisfy constraint: Member must have length greater than or equal to 1","why":"AttributesToGet is refused when empty (Alternator suite, test_item.py), worded as in Query"},
+  {"case":"#31 GetItem","type":"ValidationException","message":"One or more parameter values were invalid: Duplicate value in attribute name: v","why":"the service says Duplicate (Alternator suite, test_item.py), the other words are not verified"}
+]

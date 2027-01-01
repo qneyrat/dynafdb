@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -38,29 +37,24 @@ type action struct {
 
 	t  *catalog.Table
 	op *engine.WriteOp
-	// reason, when set, is the message of a ValidationError cancellation
-	// reason known before any read: a key attribute of the wrong scalar
-	// type or too large (op is nil), or an update of a key attribute (op then only
-	// checks the item's condition, which DynamoDB evaluates first).
+	// condTree and updateTree are the parsed cond and update.
+	condTree   expr.Condition
+	updateTree *expr.Update
+	// fault is the message of a ValidationError cancellation reason found
+	// by the key pass (checkKeys): it is the only reason of the answer. It waits for the write transaction, where the
+	// ClientRequestToken of a request that succeeded comes first (try).
+	fault string
+	// badKey is set when fault is about the primary key.
+	badKey bool
+	// reason is a ValidationError reason of a PartiQL member known before
+	// any read; op, when set, then only checks the member's condition.
 	reason string
 	// dup makes a failed condition a DuplicateItem reason (a PartiQL
 	// INSERT of ExecuteTransaction, partiql.go).
 	dup bool
-}
-
-// keyUpdateCheck builds the op of an Update that sets a key attribute: a
-// ConditionCheck of its condition, if any.
-func keyUpdateCheck(a *action) (*engine.WriteOp, error) {
-	op := &engine.WriteOp{Kind: engine.WriteCheck, Table: a.t, Key: types.KeyOf(a.key, a.t.KeySchema),
-		ReturnOldOnFailure: a.onFail != nil && *a.onFail == api.ReturnValuesOnConditionCheckFailureAllOld}
-	if a.cond != nil {
-		cond, err := expr.ParseCondition(*a.cond, &expr.Env{Names: a.names, Values: a.values})
-		if err != nil {
-			return nil, exprError(err)
-		}
-		op.Cond = cond
-	}
-	return op, nil
+	// partiql is true for a member of ExecuteTransaction: a failed EXISTS
+	// has the message of a write, without ConditionCheck's period.
+	partiql bool
 }
 
 func newAction(i int, it api.TransactWriteItem) (*action, error) {
@@ -96,34 +90,36 @@ func newAction(i int, it api.TransactWriteItem) (*action, error) {
 }
 
 // parseExpressions checks the expressions of an action without its table
-// (placeholder maps, the size of the values, syntax, the resolved size of
-// each expression, unused placeholders): DynamoDB reports these
+// (placeholder maps, the size of the values, the syntax and the resolved
+// size of the ConditionExpression then of the UpdateExpression, unused
+// placeholders): DynamoDB reports these
 // before missing members, sizes, tables and keys. The engine parses them
 // again, with the table, in prepare.
 func (a *action) parseExpressions() error {
 	if a.cond == nil && a.update == nil {
 		return nil
 	}
-	env := &expr.Env{Names: a.names, Values: a.values}
+	env := &expr.Env{Names: a.names, Values: a.values, ReportSize: true}
 	if err := env.Validate(); err != nil {
 		return exprError(err)
 	}
 	if err := engine.CheckValuesSize(env); err != nil {
 		return err
 	}
-	if a.update != nil {
-		if _, err := expr.ParseUpdate(*a.update, env); err != nil {
-			return exprError(err)
-		}
-		if err := engine.CheckResolvedSize(env, *a.update, engine.MsgUpdateTooLarge); err != nil {
-			return err
-		}
-	}
+	var err error
 	if a.cond != nil {
-		if _, err := expr.ParseCondition(*a.cond, env); err != nil {
+		if a.condTree, err = expr.ParseCondition(*a.cond, env); err != nil {
 			return exprError(err)
 		}
 		if err := engine.CheckResolvedSize(env, *a.cond, engine.MsgConditionTooLarge); err != nil {
+			return err
+		}
+	}
+	if a.update != nil {
+		if a.updateTree, err = expr.ParseUpdate(*a.update, env); err != nil {
+			return exprError(err)
+		}
+		if err := engine.CheckResolvedSize(env, *a.update, engine.MsgUpdateTooLarge); err != nil {
 			return err
 		}
 	}
@@ -185,8 +181,13 @@ func (a *action) payload() int {
 }
 
 // prepare runs the engine's phase 1 for the action against its table.
+// The placeholders of an action without an expression are ignored (ExtendDB
+// suite, tests/test_transact_expression_validation.py).
 func (x *Executor) prepare(a *action) (*engine.WriteOp, error) {
 	e := x.Engine
+	if a.cond == nil && a.update == nil {
+		a.names, a.values = nil, nil
+	}
 	switch a.kind {
 	case engine.WritePut:
 		return e.PreparePut(a.t, &api.PutItemInput{TableName: a.tableName, Item: a.item, ConditionExpression: a.cond,
@@ -232,8 +233,11 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 	case len(items) > MaxItems:
 		return nil, validation(MsgItemsTooMany)
 	}
-	if in.ClientRequestToken != nil && utf8.RuneCountInString(*in.ClientRequestToken) > MaxTokenLength {
-		return nil, tokenTooLong(*in.ClientRequestToken)
+	if err := checkRequestMembers(in); err != nil {
+		return nil, err
+	}
+	if err := checkWriteNames(items); err != nil {
+		return nil, err
 	}
 	// One action at a time: its shape, its expressions, then the 400 KB of
 	// a Put (DynamoDB Local: a syntax error of the first action wins over a
@@ -250,8 +254,8 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 		if i < len(faults) {
 			f = faults[i]
 		}
-		if f.Values != nil && (a.cond != nil || a.update != nil) {
-			return nil, f.Values
+		if err := a.checkEarlyFaults(f); err != nil {
+			return nil, err
 		}
 		if err := a.parseExpressions(); err != nil {
 			return nil, err
@@ -271,16 +275,13 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 			return nil, nullMember(a.i, a.member, "tableName")
 		}
 	}
-	size := 0
-	for _, a := range acts {
-		size += a.payload()
-	}
-	if size > MaxPayload {
-		return nil, validationf(MsgPayloadTooLarge, size)
-	}
 	if err := x.prepareActions(ctx, acts); err != nil {
+		var large errPayload
+		if errors.As(err, &large) {
+			return nil, validationf(MsgPayloadTooLarge, int(large))
+		}
 		if in.ClientRequestToken != nil {
-			if terr := x.checkToken(ctx, *in.ClientRequestToken, hash); terr != nil {
+			if terr := x.checkToken(ctx, *in.ClientRequestToken, writeIdentity(hash, in, acts)); terr != nil {
 				return nil, terr
 			}
 		}
@@ -289,25 +290,92 @@ func (x *Executor) prepareWrite(ctx context.Context, in *api.TransactWriteItemsI
 	return acts, nil
 }
 
-// prepareActions runs the checks that come after the token: required
-// members, tables, ReturnValuesOnConditionCheckFailure, keys, the engine's
-// Prepare* and duplicate items.
+// errPayload is the size of a request past MaxPayload: it is reported
+// whatever the ClientRequestToken.
+type errPayload int
+
+func (errPayload) Error() string { return "txn: payload too large" }
+
+// checkEarlyFaults reports the invalid values that come before the
+// expressions of an action (ExtendDB suite,
+// tests/test_transact_write_phase_order.py,
+// test_attribute_name_limit_on_update.py): names that are too long, in the
+// values, in the names, in the Item; an Item nested too deep; then the other
+// values. The placeholders of an action without an expression are not read.
+func (a *action) checkEarlyFaults(f MemberFault) error {
+	hasExpr := a.cond != nil || a.update != nil
+	if hasExpr {
+		if f.Values != nil && strings.Contains(f.Values.Error(), types.MsgNameTooLarge) {
+			return f.Values
+		}
+		if err := (&expr.Env{Names: a.names}).ValidateNameValues(); err != nil {
+			return exprError(err)
+		}
+	}
+	if pe, ok := protocol.AsError(f.Data); ok && a.kind == engine.WritePut &&
+		(pe.Message == types.MsgNesting || pe.Message == types.MsgNameTooLarge) {
+		return f.Data
+	}
+	if hasExpr {
+		return f.Values
+	}
+	return nil
+}
+
+// onlyUnread reports that the invalid values of a request, one at least, are
+// all in the ExpressionAttributeValues of actions without an expression. It
+// is false when faults misses an error of the body (that of a member the body
+// repeats), or when an action with an expression has a value that was not
+// read.
+func onlyUnread(acts []*action, faults []MemberFault, decodeErr error) bool {
+	if len(faults) != len(acts) {
+		return false
+	}
+	found := 0
+	for i, a := range acts {
+		f := faults[i]
+		if f.Data != nil {
+			return false
+		}
+		if a.cond == nil && a.update == nil {
+			if f.Values != nil {
+				found++
+			}
+			continue
+		}
+		if f.Values != nil {
+			return false
+		}
+		for _, v := range a.values {
+			if v.Kind == types.KindInvalid {
+				return false
+			}
+		}
+	}
+	return found > 0 && found == protocol.InvalidCount(decodeErr)
+}
+
+// prepareActions runs the checks that follow the expressions, each on every
+// action before the next (ExtendDB suite,
+// tests/test_transact_validation_order.py): required members,
+// ReturnValuesOnConditionCheckFailure, tables, the 4 MB total, the key pass
+// (checkKeys), then the engine's Prepare* and duplicate items.
 func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 	for _, a := range acts {
 		if err := a.nullMembers(); err != nil {
 			return err
 		}
 	}
-	seen := make(map[string]bool, len(acts))
+	for _, a := range acts {
+		if v := a.onFail; v != nil && *v != api.ReturnValuesOnConditionCheckFailureAllOld && *v != api.ReturnValuesOnConditionCheckFailureNone {
+			return badOnFailure(a.i, a.member, string(*v))
+		}
+	}
 	tables := map[string]*catalog.Table{}
+	size := 0
 	for _, a := range acts {
 		t, ok := tables[*a.tableName]
 		if !ok {
-			if strings.HasPrefix(*a.tableName, "arn:") {
-				// DynamoDB Local looks a table ARN up as a name here (the
-				// single-item operations accept it): not found.
-				return catalog.NotFound()
-			}
 			var err error
 			if t, err = x.Engine.TableForRequest(ctx, a.tableName); err != nil {
 				return err
@@ -315,52 +383,23 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 			tables[*a.tableName] = t
 		}
 		a.t = t
-		if v := a.onFail; v != nil && *v != api.ReturnValuesOnConditionCheckFailureAllOld && *v != api.ReturnValuesOnConditionCheckFailureNone {
-			return badOnFailure(a.i, a.member, string(*v))
-		}
-		var kerr error
-		if a.kind == engine.WritePut {
-			kerr = types.ValidateItemKey(a.item, t.KeySchema)
-		} else {
-			kerr = types.ValidateKey(a.key, t.KeySchema)
-		}
-		var te *types.Error
-		if errors.As(kerr, &te) && (te.Reason == types.ReasonKeyTypeMismatch || te.Reason == types.ReasonKeyTooLarge) {
-			// A key attribute of the wrong type or too large is a
-			// ValidationError reason: the other actions are still checked,
-			// and the item takes no part in the duplicate check (DynamoDB
-			// Local).
-			a.reason = te.Message
-			continue
-		}
-		op, err := x.prepare(a)
-		if err != nil {
-			if msg, ok := isKeyUpdateError(err); ok {
-				// An update of a key attribute is a ValidationError reason,
-				// after the item's own condition (DynamoDB Local).
-				if op, err = keyUpdateCheck(a); err != nil {
-					return err
-				}
-				a.reason = msg
-			} else if msg, ok := indexKeyReason(err); ok && a.kind == engine.WritePut {
-				// A secondary index key of the wrong type or too large in
-				// a Put is a ValidationError reason (DynamoDB Local).
-				a.reason = msg
-				id, err := itemID(t, types.KeyOf(a.item, t.KeySchema))
-				if err != nil {
-					return err
-				}
-				if seen[id] {
-					return validation(MsgDuplicateItem)
-				}
-				seen[id] = true
-				continue
-			} else {
+		size += a.payload()
+	}
+	if size > MaxPayload {
+		return errPayload(size)
+	}
+	if faulty, err := x.checkKeys(acts); faulty || err != nil {
+		return err
+	}
+	seen := make(map[string]bool, len(acts))
+	for _, a := range acts {
+		if a.op == nil { // a Put is prepared by the key pass
+			var err error
+			if a.op, err = x.prepare(a); err != nil {
 				return err
 			}
 		}
-		a.op = op
-		id, err := itemID(t, op.Key)
+		id, err := itemID(a.t, a.op.Key)
 		if err != nil {
 			return err
 		}
@@ -372,16 +411,43 @@ func (x *Executor) prepareActions(ctx context.Context, acts []*action) error {
 	return nil
 }
 
+// checkKeys is the key pass: the actions in order, up to the first fault,
+// which is an error or the fault of its action (faulty). The index keys of
+// a Put come with those of its action; an empty one waits for prepare: a
+// wrong type in any action wins over it.
+func (x *Executor) checkKeys(acts []*action) (faulty bool, _ error) {
+	for _, a := range acts {
+		reason, err := x.Engine.TransactKeyFault(a.t, a.kind, a.key, a.condTree, a.updateTree)
+		if err == nil && a.kind == engine.WritePut {
+			a.op, err = x.prepare(a)
+			if _, reason = indexKeyReason(err); !reason {
+				err = nil
+			}
+		}
+		if err == nil {
+			continue
+		}
+		pe, ok := protocol.AsError(err)
+		if !ok || !reason {
+			return false, err
+		}
+		a.fault = pe.Message
+		a.badKey = types.TransactKeyError(a.key, a.t.KeySchema, a.kind == engine.WritePut) != nil
+		return true, nil
+	}
+	return false, nil
+}
+
 // checkToken answers IdempotentParameterMismatchException when the token
 // is bound to another request: DynamoDB Local checks it after the
 // expressions and the sizes, before the required members, the tables, the
 // keys and the "multiple operations on one item" rule. runWrite checks the
 // token again in the write transaction (this read is only the early
 // answer).
-func (x *Executor) checkToken(ctx context.Context, token string, hash []byte) error {
+func (x *Executor) checkToken(ctx context.Context, token string, req identity) error {
 	key := x.TokenKey(token)
 	now := x.now()
-	mismatch, err := fdbx.Read(ctx, x.DB(), func(tr fdb.ReadTransaction) (bool, error) {
+	other, err := fdbx.Read(ctx, x.DB(), func(tr fdb.ReadTransaction) (bool, error) {
 		v, err := fdbx.ReadMarker(tr, key)
 		if err != nil || v == nil {
 			return false, err
@@ -390,13 +456,13 @@ func (x *Executor) checkToken(ctx context.Context, token string, hash []byte) er
 		if err != nil || rec.Err != nil || now.Sub(rec.time()) >= TokenTTL {
 			return false, nil
 		}
-		return string(rec.Hash) != string(hash), nil
+		return !req.matches(rec), nil
 	})
 	if err != nil {
 		return err
 	}
-	if mismatch {
-		return protocol.NewIdempotentParameterMismatchException("")
+	if other {
+		return mismatch()
 	}
 	return nil
 }
@@ -442,12 +508,12 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	if err != nil {
 		return nil, err
 	}
-	if decodeErr != nil {
+	if decodeErr != nil && !onlyUnread(acts, faults, decodeErr) {
 		return nil, decodeErr
 	}
-	token := ""
+	token, req := "", identity{raw: hash}
 	if in.ClientRequestToken != nil {
-		token = *in.ClientRequestToken
+		token, req = *in.ClientRequestToken, writeIdentity(hash, in, acts)
 	}
 	origin := engine.OriginFromContext(ctx, "TransactWriteItems")
 	if origin.RequestID == "" {
@@ -455,7 +521,7 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	}
 	var out *outcome
 	for rerun := 0; ; rerun++ {
-		out, err = x.runWrite(ctx, acts, token, hash, origin)
+		out, err = x.runWrite(ctx, acts, token, req, origin)
 		if errors.Is(err, errRerun) && rerun < 3 {
 			continue
 		}
@@ -479,7 +545,21 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 	for _, c := range out.Consumed {
 		capacity.Record(ctx, kind, c)
 	}
-	return x.writeOutput(in, acts, out), nil
+	res := x.writeOutput(in, acts, out, kind)
+	if rp.out != nil {
+		// A replay lists the collections of the first answer, without the
+		// tables created since, and leaves the empty map out (ExtendDB suite,
+		// tests/test_transact_token_return_fields.py).
+		for _, a := range acts {
+			if a.t.CreatedAt.After(rp.out.time()) {
+				delete(res.ItemCollectionMetrics, a.t.Name)
+			}
+		}
+		if len(res.ItemCollectionMetrics) == 0 {
+			res.ItemCollectionMetrics = nil
+		}
+	}
+	return res, nil
 }
 
 // runWrite is runWriteOnce, run once more when its transaction was too
@@ -492,8 +572,8 @@ func (x *Executor) TransactWriteItemsFaults(ctx context.Context, in *api.Transac
 // fdbx.TxSizeLimit committed the failure record alone. The rerun is a new
 // loop with its own marker. A transaction still too large answers
 // ValidationException MsgPayloadTooLarge with its approximate size.
-func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
-	out, err := x.runWriteOnce(ctx, acts, token, hash, origin)
+func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, req identity, origin engine.Origin) (*outcome, error) {
+	out, err := x.runWriteOnce(ctx, acts, token, req, origin)
 	var tl errTooLarge
 	if !errors.As(err, &tl) {
 		return out, err
@@ -509,7 +589,7 @@ func (x *Executor) runWrite(ctx context.Context, acts []*action, token string, h
 		return nil, perr
 	}
 	if did {
-		out, err = x.runWriteOnce(next, acts, token, hash, origin)
+		out, err = x.runWriteOnce(next, acts, token, req, origin)
 		if !errors.As(err, &tl) {
 			return out, err
 		}
@@ -533,7 +613,7 @@ func (e errTooLarge) Error() string {
 // runWriteOnce is one transaction loop (fdbx.RunIdempotent). The marker is
 // the token record when the request has a ClientRequestToken, an anonymous
 // marker of the txn directory otherwise.
-func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token string, hash []byte, origin engine.Origin) (*outcome, error) {
+func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token string, req identity, origin engine.Origin) (*outcome, error) {
 	id := protocol.NewUUID() // this loop's records
 	now := x.now()
 	var key []byte
@@ -558,7 +638,7 @@ func (x *Executor) runWriteOnce(ctx context.Context, acts []*action, token strin
 			return o, nil
 		},
 	}
-	w := &writeLoop{x: x, acts: acts, token: token, hash: hash, id: id, key: key, origin: origin, now: now}
+	w := &writeLoop{x: x, acts: acts, token: token, req: req, id: id, key: key, origin: origin, now: now}
 	out, err := fdbx.RunIdempotent(ctx, x.DB(), m, func(tr fdb.Transaction) (*outcome, error) {
 		w.attempt++
 		w.size = 0
@@ -605,7 +685,7 @@ type writeLoop struct {
 	x      *Executor
 	acts   []*action
 	token  string
-	hash   []byte
+	req    identity
 	id     string // the loop's records
 	key    []byte // the marker
 	origin engine.Origin
@@ -667,21 +747,22 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 		if v != nil {
 			rec, err := decodeOutcome(fdbx.MarkerPayload(v))
 			if err == nil && rec.Err == nil && now.Sub(rec.time()) < TokenTTL {
-				if string(rec.Hash) != string(w.hash) {
-					return nil, nil, protocol.NewIdempotentParameterMismatchException("")
+				if !w.req.matches(rec) {
+					return nil, nil, mismatch()
 				}
 				for _, a := range acts {
 					// The request succeeded, so its keys fitted: a
 					// table recreated since with another key schema.
 					// DynamoDB Local then answers the key error.
-					if a.op == nil && (a.reason == types.MsgKeyTypeMismatch || a.reason == types.MsgKeyTooLarge) {
-						return nil, nil, validation(a.reason)
+					if a.badKey {
+						return nil, nil, validation(a.fault)
 					}
 				}
 				rp, err := x.replay(tr, acts)
 				if err != nil {
 					return nil, nil, err
 				}
+				rp.T = rec.T
 				return nil, nil, errReplay{rp}
 			}
 			// Expired, a committed failure or unreadable: the token is
@@ -691,7 +772,7 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 			tr.ClearRange(fdb.KeyRange{Begin: fdb.Key(mb), End: fdb.Key(me)})
 		}
 	}
-	o := &outcome{ID: w.id, Hash: w.hash, T: now.UnixMilli()}
+	o := &outcome{ID: w.id, Hash: w.req.raw, Meaning: w.req.meaning, T: now.UnixMilli()}
 	if failed != nil {
 		return o.fail(failed), nil, nil
 	}
@@ -736,9 +817,10 @@ func (w *writeLoop) try(ctx context.Context, tr fdb.Transaction, failed *protoco
 	return o, nil, nil
 }
 
-// execute checks every action, then applies them all, in tr. A failed
-// condition, a key of the wrong type or an item growing past 400 KB is a
-// cancellation reason; other client errors fail the whole request.
+// execute checks every action, then applies them all, in tr. The fault of
+// the key pass is the only reason of its answer. Then a failed condition and
+// an update that cannot apply to its item are the reasons of their actions;
+// an empty index key fails the whole request, whatever the other actions.
 // applied reports that an error came after the first engine.Apply: tr
 // then holds writes of the request.
 func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*action, origin engine.Origin, now time.Time) (_ []capacity.Consumed, applied bool, _ error) {
@@ -753,25 +835,27 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 		reasons[i] = r
 	}
 	for i, a := range acts {
-		if a.op == nil { // key of the wrong type
+		if a.fault != "" {
+			fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: a.fault})
+			return nil, false, canceled(reasons)
+		}
+	}
+	for i, a := range acts {
+		if a.op == nil { // a PartiQL member
 			fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: a.reason})
 			continue
 		}
 		ch, err := e.Check(ctx, tx, a.op)
 		if err != nil {
-			if pe, ok := protocol.AsError(err); ok && pe.Name() == "ValidationException" && pe.Message == types.MsgUpdateItemTooLarge {
+			if pe, ok := protocol.AsError(err); ok && pe.Name() == "ValidationException" && !strings.HasPrefix(pe.Message, msgEmptyKeyPrefix) {
 				fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: pe.Message})
-				continue
-			}
-			if msg, ok := indexKeyReason(err); ok {
-				fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: msg})
 				continue
 			}
 			return nil, false, err
 		}
 		if ch.Failed {
 			r := protocol.CancellationReason{Code: CodeConditionalCheckFailed, Message: MsgConditionFailed}
-			if a.kind == engine.WriteCheck {
+			if a.kind == engine.WriteCheck && !a.partiql {
 				r.Message = MsgCheckFailed
 			}
 			if a.dup {
@@ -783,7 +867,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 			fail(i, r)
 			continue
 		}
-		if a.reason != "" { // update of a key attribute
+		if a.reason != "" { // a PartiQL member that updates a key attribute
 			fail(i, protocol.CancellationReason{Code: CodeValidationError, Message: a.reason})
 			continue
 		}
@@ -800,7 +884,7 @@ func (x *Executor) execute(ctx context.Context, tr fdb.Transaction, acts []*acti
 			return nil, true, err
 		}
 		c := res.Consumed
-		c.Scale(capacity.TransactionMultiplier)
+		c.ScaleTable(capacity.TransactionMultiplier)
 		j, ok := pos[c.TableName]
 		if !ok {
 			j = len(out)
@@ -873,7 +957,7 @@ func readSizes(tr fdb.ReadTransaction, acts []*action) ([]int, error) {
 // writeOutput builds the response: ConsumedCapacity per table in the
 // requested mode, oldest table first, ItemCollectionMetrics for tables with local secondary
 // indexes when SIZE is requested.
-func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, o *outcome) *api.TransactWriteItemsOutput {
+func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, o *outcome, kind capacity.Kind) *api.TransactWriteItemsOutput {
 	out := &api.TransactWriteItemsOutput{}
 	created := make(map[string]time.Time, len(acts))
 	for _, a := range acts {
@@ -882,47 +966,17 @@ func (x *Executor) writeOutput(in *api.TransactWriteItemsInput, acts []*action, 
 	cs := append([]capacity.Consumed(nil), o.Consumed...)
 	oldestFirst(cs, created)
 	for _, c := range cs {
-		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+		if cc := engine.TransactionCapacity(c, in.ReturnConsumedCapacity, kind); cc != nil {
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}
 	}
-	if in.ReturnItemCollectionMetrics != nil && *in.ReturnItemCollectionMetrics == api.ReturnItemCollectionMetricsSize {
-		out.ItemCollectionMetrics = itemCollectionMetrics(acts)
-	}
-	return out
-}
-
-// itemCollectionMetrics lists, per table with local secondary indexes, the
-// item collections (partition keys) written by the transaction. The size
-// is not measured: the estimate is always [0, 1] GB.
-func itemCollectionMetrics(acts []*action) map[string][]api.ItemCollectionMetrics {
-	var out map[string][]api.ItemCollectionMetrics
-	seen := map[string]bool{}
-	for _, a := range acts {
-		if a.kind == engine.WriteCheck || len(a.t.LSIs) == 0 || a.op == nil {
-			continue
+	if c := engine.NewCollections(in.ReturnItemCollectionMetrics); c != nil {
+		for _, a := range acts {
+			if a.kind != engine.WriteCheck && a.op != nil {
+				c.Add(a.t, a.op.Key)
+			}
 		}
-		pk := a.t.KeySchema.PartitionKey
-		v, ok := a.op.Key[pk]
-		if !ok {
-			continue
-		}
-		enc, err := keys.AppendKeyValue(nil, v)
-		if err != nil {
-			continue
-		}
-		id := a.t.Name + "\x00" + string(enc)
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		if out == nil {
-			out = map[string][]api.ItemCollectionMetrics{}
-		}
-		out[a.t.Name] = append(out[a.t.Name], api.ItemCollectionMetrics{
-			ItemCollectionKey:   types.Item{pk: v},
-			SizeEstimateRangeGB: []api.Double{0, 1},
-		})
+		out.ItemCollectionMetrics = c.Tables
 	}
 	return out
 }

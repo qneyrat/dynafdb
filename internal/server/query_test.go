@@ -127,7 +127,7 @@ func TestE2EQueryScanBatch(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	_, err = c.Scan(ctx, &dynamodb.ScanInput{TableName: aws.String("qsb_e2e"), Segment: aws.Int32(3), TotalSegments: aws.Int32(3)})
-	if ae := apiErr(err); ae == nil || ae.ErrorMessage() != "1 validation error detected: Value '3' at 'segment' failed to satisfy constraint: Member must have value less than or equal to 2" {
+	if ae := apiErr(err); ae == nil || ae.ErrorMessage() != "The Segment parameter is zero-based and must be less than parameter TotalSegments" {
 		t.Fatalf("err %v", err)
 	}
 	_, err = c.BatchWriteItem(ctx, &dynamodb.BatchWriteItemInput{RequestItems: map[string][]ddb.WriteRequest{"qsb_e2e": {

@@ -88,20 +88,21 @@ const (
 	msgTooManyOps      = "The expression contains too many operators; operator count: %d"
 	msgBetweenTypes    = "The BETWEEN operator requires same data type for lower and upper bounds; lower bound operand: %s, upper bound operand: %s"
 	msgBetweenOrder    = "The BETWEEN operator requires upper bound to be greater than or equal to lower bound; lower bound operand: %s, upper bound operand: %s"
-	msgBadTypeName     = "Invalid attribute type name found; type: %s, valid types: {N,BS,L,B,NULL,M,S,SS,NS,BOOL}"
+	msgBadTypeName     = "Invalid attribute type name found; type: %s, valid types: {S,SS,N,NS,B,BS,BOOL,NULL,L,M}"
 	msgDupSection      = "The \"%s\" section can only be used once in an update expression;"
 	msgOverlap         = "Two document paths overlap with each other; must remove or rewrite one of these paths; path one: %s, path two: %s"
 	msgConflict        = "Two document paths conflict with each other; must remove or rewrite one of these paths; path one: %s, path two: %s"
 	msgAddDeleteType   = "Incorrect operand type for operator or function; operator: %s, operand type: %s, typeSet: ALLOWED_FOR_%s_OPERAND"
 	// attributeTypePathType is what DynamoDB prints when the second argument of
 	// attribute_type is a document path.
-	attributeTypePathType = "{DOUBLESET,DECIMALSET,BS,N,HDS,M,DECIMAL,B,INT,NULL,SS,DOUBLE,DICT,L,S,FLOAT,NS,FS,HD,INTSET,BOOL}"
+	attributeTypePathType = "{S,SS,N,NS,B,BS,BOOL,NULL,L,M,HD,DOUBLE,FLOAT,HDS,FS,DOUBLESET,DICT,DECIMAL,INT,DECIMALSET,INTSET}"
 )
 
 // sizeError is the message for an expression longer than 4096 UTF-16 code units.
-// Condition-like expressions append the size; update and projection ones do not.
-func sizeError(t ExprType, n int) *Error {
-	if t.isCondition() {
+// Only a ConditionExpression and a FilterExpression give the size, and only in the
+// operations that do (Env.ReportSize); DynamoDB Local gives it in every condition.
+func sizeError(t ExprType, n int, report bool) *Error {
+	if report && (t == ConditionExpression || t == FilterExpression) {
 		return invalid(t, "Expression size has exceeded the maximum allowed size; expression size: %d", n)
 	}
 	return invalid(t, "Expression size has exceeded the maximum allowed size;")
@@ -149,9 +150,9 @@ func longTypeName(k types.Kind) string {
 	case types.KindN:
 		return "NUMBER"
 	case types.KindB:
-		return "BINARY"
+		return "Binary"
 	case types.KindBOOL:
-		return "BOOLEAN"
+		return "BOOL"
 	case types.KindNULL:
 		return "NULL"
 	case types.KindL:

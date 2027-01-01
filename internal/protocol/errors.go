@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/qneyrat/dynafdb/internal/types"
 )
 
 // Namespaces used in __type. The SDKs keep only the part after '#', so the
@@ -32,9 +34,11 @@ const (
 //
 // The message key is "Message" for the three shapes whose model member is
 // capitalised (TransactionCanceledException, TransactionInProgressException,
-// IdempotentParameterMismatchException) and "message" otherwise, following
-// the service model. It is omitted when Message is empty, as the real
-// service does for UnknownOperationException and SerializationException.
+// IdempotentParameterMismatchException), for SerializationException and for
+// AccessDeniedException, and "message" otherwise (Amazon DynamoDB, measured by
+// the ExtendDB suite, tests/test_error_message_key.py). It is omitted when
+// Message is empty, as the real service does for UnknownOperationException and
+// some SerializationExceptions.
 type Error struct {
 	// Type is the full __type, namespace included, e.g.
 	// "com.amazon.coral.validate#ValidationException".
@@ -48,7 +52,105 @@ type Error struct {
 	// ThrottlingReasons...). Values must be JSON-marshalable; pass
 	// pre-encoded JSON as json.RawMessage.
 	Extra map[string]any
+
+	// cause is the error this one was made from (Unwrap), never sent.
+	cause error
+	// members are, on the error Unmarshal returns for invalid attribute
+	// values, the first fault of each member of the request (InvalidMember).
+	members []memberFault
+	older   bool   // OlderChecks
+	faults  int    // InvalidCount
+	body    []byte // the body it is about (MemberKeys)
 }
+
+type memberFault struct {
+	member string
+	err    *Error
+	raw    []byte // the member's JSON
+}
+
+func (f memberFault) untyped() bool {
+	var te *types.Error
+	return errors.As(f.err, &te) && te.Untyped
+}
+
+// nameEntry words the fault of an ExpressionAttributeValues entry as the
+// older checks do: always with the entry's name.
+func (f memberFault) nameEntry() {
+	var te *types.Error
+	if errors.As(f.err, &te) && te.Key != "" && te.Code == types.CodeValidation {
+		f.err.Message = te.InExpressionValues(te.Key)
+	}
+}
+
+// legacyMembers hold conditions of the legacy form.
+var legacyMembers = map[string]bool{"Expected": true, "KeyConditions": true, "QueryFilter": true, "ScanFilter": true}
+
+// numberUnder makes the fault of a legacy condition's value nested too deep
+// that of a malformed number it holds: the service checks the numbers of
+// such a value, then its depth (ExtendDB suite,
+// tests/test_legacy_filter_nesting.py). In an item, in
+// ExpressionAttributeValues or in a PartiQL parameter it does not look below
+// the limit.
+func (f memberFault) numberUnder() {
+	var te *types.Error
+	if !legacyMembers[f.member] || !errors.As(f.err, &te) || te.Reason != types.ReasonNesting {
+		return
+	}
+	if n := types.NumberFault(f.raw); n != nil {
+		f.err.Message, f.err.cause = n.Message, n
+	}
+}
+
+// OlderChecks reports whether the service answers the body Unmarshal refused
+// with err by its older checks, which are DynamoDB Local's. The service reads
+// a request into typed attribute values and checks those; a body it cannot
+// read that way goes to the older checks instead: one that holds a value that
+// is null or not of exactly one known type, a null attribute name, or 128
+// JSON levels or more. They word and order things their own way:
+//
+//   - members are named with their value ("Value '0' at 'limit'", Select and
+//     ReturnConsumedCapacity together, Constraints.Value);
+//   - PutItem, UpdateItem and DeleteItem have no prefix;
+//   - an invalid value of ExpressionAttributeValues is always named by its
+//     entry, and comes before an empty name.
+//
+// (ExtendDB suite, tests/test_query_value_shapes.py and
+// tests/test_request_member_order.py.)
+func OlderChecks(err error) bool {
+	e, ok := AsError(err)
+	return ok && e.older
+}
+
+// InvalidCount is the number of members of the request, repeated ones
+// included, that hold the invalid values Unmarshal refused with err.
+func InvalidCount(err error) int {
+	if e, ok := AsError(err); ok {
+		return e.faults
+	}
+	return 0
+}
+
+// InvalidMember returns the first invalid attribute value that Unmarshal
+// found in a member of the request ("ExpressionAttributeValues", "Item"),
+// nil when that member has none. err is the error Unmarshal returned: the
+// service looks at the members in its own order, not in the body's.
+func InvalidMember(err error, member string) error {
+	e, ok := AsError(err)
+	if !ok {
+		return nil
+	}
+	for _, f := range e.members {
+		if f.member == member {
+			return f.err
+		}
+	}
+	return nil
+}
+
+// Unwrap returns the *types.Error behind an invalid attribute value found by
+// Unmarshal, nil for the other errors.
+func (e *Error) Unwrap() error { return e.cause }
 
 // Name returns the error name without namespace, as the SDKs see it.
 func (e *Error) Name() string {
@@ -79,7 +181,8 @@ func (e *Error) With(key string, value any) *Error {
 // MessageKey returns the JSON key used for the message of this error.
 func (e *Error) MessageKey() string {
 	switch e.Name() {
-	case "TransactionCanceledException", "TransactionInProgressException", "IdempotentParameterMismatchException":
+	case "TransactionCanceledException", "TransactionInProgressException", "IdempotentParameterMismatchException",
+		"SerializationException", "AccessDeniedException":
 		return "Message"
 	}
 	return "message"

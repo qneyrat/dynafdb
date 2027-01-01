@@ -111,10 +111,14 @@ func TestPutRevalidatedAgainstNewGSI(t *testing.T) {
 		op   *engine.WriteOp
 		key  types.Item
 	}{{"put", put, types.Item{"pk": types.S("a")}}, {"update", upd, types.Item{"pk": types.S("b")}}} {
+		want := types.MsgIndexKeyComputed
+		if c.name == "put" {
+			want = types.IndexKeyTypeError("g", types.KindS, types.KindN, "byg").Message
+		}
 		_, err := e.Write(ctx, engine.Origin{Op: "test"}, c.op)
 		pe, ok := protocol.AsError(err)
-		if !ok || pe.Name() != "ValidationException" || pe.Message != types.MsgIndexKeyTypeMismatch {
-			t.Errorf("%s: got %v, want ValidationException %q", c.name, err, types.MsgIndexKeyTypeMismatch)
+		if !ok || pe.Name() != "ValidationException" || pe.Message != want {
+			t.Errorf("%s: got %v, want ValidationException %q", c.name, err, want)
 		}
 		if it := get(t, e, "late", c.key); it != nil {
 			t.Errorf("%s: written: %v", c.name, it)

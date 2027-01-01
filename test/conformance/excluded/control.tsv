@@ -1,0 +1,7 @@
+# suite/file regexp, test name regexp ("classname::name"), reason, separated by tabs. See ../README.md.
+^extenddb/test_index_name_length$	::test_search_vectors_	SearchVectors (vector search, out of scope)
+^extenddb/test_gsi_async$	::(test_gsi_configured_delay_range|test_gsi_sync_path_with_zero_delay)$	runs ExtendDB's own binary (./target/release/extenddb settings)
+^alternator/test_ttl$	::test_ttl_expiration_(with_rangekey|hash|range|gsi_lsi|lsi_key)\b	not verifiable here: the fixture waits_for_expiration reads Scylla's configuration (.scylla.alternator.system.config); expirations are tested in internal/ttl
+^alternator/test_ttl$	::test_ttl_enable_error_with_tablets	Scylla's tablets: scylla_only test
+^alternator/test_table$	::test_concurrent_create_and_delete_table	not verifiable here: the fixture reads Scylla's configuration (.scylla.alternator.system.config)
+^alternator/test_tag$	::(test_tag_resource_write_isolation_values|test_forbidden_tags_from_creation)	Scylla's tag system:write_isolation: scylla_only tests

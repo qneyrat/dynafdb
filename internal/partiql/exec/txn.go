@@ -28,21 +28,42 @@ func memberError(i int, err error) error {
 	return validation(sprintf("Validation failed in TransactStatements[%d]: %s", i, pe.Message))
 }
 
-// RequestHash identifies an ExecuteTransaction for ClientRequestToken: the
-// statements and their parameters, in order.
+// RequestHash identifies an ExecuteTransaction as written, for
+// ClientRequestToken: the statements and their parameters, in order. It is
+// compared with the token records of the versions that compared nothing else
+// (package txn, identity), so it does not change.
 func RequestHash(in *api.ExecuteTransactionInput) []byte {
 	b, _ := json.Marshal(in.TransactStatements)
 	h := sha256.Sum256(b)
 	return h[:]
 }
 
-// MsgTokenMismatch is ExecuteTransaction's IdempotentParameterMismatchException.
-const MsgTokenMismatch = "Specified idempotent token was used with different request parameters within the idempotency window"
+// tokenCondition is the condition of a write member that a
+// ClientRequestToken compares when it is not op's (txn.Prepared.Where): a
+// DELETE also accepts a missing item.
+func tokenCondition(c *compiled, op *engine.WriteOp) expr.Condition {
+	if c.plan.Kind != partiql.StmtDelete || op.Cond == nil {
+		return nil
+	}
+	_, rest, _ := partiql.WriteKey(c.plan.Cond, c.t.KeySchema, false, c.plan.Folded)
+	return rest
+}
+
+// written is txn.Prepared.Written for the conditions of a plan.
+func written(p *partiql.Plan) func(expr.Condition) (expr.Condition, string) {
+	return func(c expr.Condition) (expr.Condition, string) {
+		f := p.Folded[c]
+		if n, ok := c.(*expr.NotCondition); ok && f.Negated {
+			return n.Cond, f.Written
+		}
+		return c, f.Written
+	}
+}
 
 // ExecuteTransaction implements the ExecuteTransaction operation.
 func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransactionInput) (*api.ExecuteTransactionOutput, error) {
 	sts := in.TransactStatements
-	if err := transactionConstraints(in); err != nil {
+	if err := transactionConstraints(in, requestBody(ctx)); err != nil {
 		return nil, err
 	}
 	// Members are read one after another (ExtendDB suite, measured on
@@ -64,6 +85,9 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	for i, s := range sts {
 		if isBlank(*s.Statement) {
 			return nil, validation(MsgTxnBlank)
+		}
+		if err := refused(s.Parameters); err != nil {
+			return nil, err // without the member's position
 		}
 		st, err := partiql.Parse(*s.Statement)
 		if err != nil {
@@ -97,7 +121,13 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 			missing = true
 		}
 		var c *compiled
+		if plan.ListErr != nil {
+			return nil, memberError(i, clientError(plan.ListErr))
+		}
 		if !missing {
+			if plan.ReturningErr != nil {
+				return nil, memberError(i, clientError(plan.ReturningErr))
+			}
 			if plan.Returning != "" {
 				return nil, memberError(i, validation(MsgTxnReturning))
 			}
@@ -163,13 +193,13 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 			if !ok {
 				return nil, err
 			}
-			if pe.Name() != "ValidationException" || plan.Kind == partiql.StmtExists {
+			if pe.Name() != "ValidationException" {
 				return nil, memberError(i, err)
 			}
 			stage(i, protocol.CancellationReason{Code: txn.CodeValidationError, Message: pe.Message})
 			continue
 		}
-		ps[i] = txn.Prepared{Op: op, Duplicate: dup}
+		ps[i] = txn.Prepared{Op: op, Duplicate: dup, Where: tokenCondition(c, op), Written: written(c.plan)}
 	}
 	if staged {
 		for i := range reasons {
@@ -186,16 +216,13 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 	if in.ClientRequestToken != nil {
 		token = *in.ClientRequestToken
 	}
-	consumed, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in))
+	consumed, units, err := x.Txn.RunPrepared(ctx, ps, token, RequestHash(in), in.ReturnConsumedCapacity)
 	if err != nil {
-		if protocol.IsError(err, "IdempotentParameterMismatchException") {
-			return nil, protocol.NewIdempotentParameterMismatchException(MsgTokenMismatch)
-		}
 		return nil, err
 	}
 	out := &api.ExecuteTransactionOutput{Responses: []api.ItemResponse{}}
 	for _, c := range consumed {
-		if cc := engine.ConsumedCapacity(c, in.ReturnConsumedCapacity); cc != nil {
+		if cc := engine.TransactionCapacity(c, in.ReturnConsumedCapacity, units); cc != nil {
 			out.ConsumedCapacity = append(out.ConsumedCapacity, *cc)
 		}
 	}
@@ -205,7 +232,7 @@ func (x *Executor) ExecuteTransaction(ctx context.Context, in *api.ExecuteTransa
 // Cancellation reasons of a member that does not fit its table (ExtendDB
 // suite, measured on Amazon DynamoDB).
 const (
-	MsgKeySchema = "The provided key element does not match the schema"
+	MsgKeySchema = types.MsgKeySchema
 	MsgTxnBlank  = "ExecuteTransaction can not have empty statement."
 )
 
@@ -288,7 +315,7 @@ func (x *Executor) transactRead(ctx context.Context, in *api.ExecuteTransactionI
 		gets[i] = api.TransactGetItem{Get: g}
 		filters[i] = d
 	}
-	res, err := x.Txn.TransactGetItems(ctx, &api.TransactGetItemsInput{TransactItems: gets, ReturnConsumedCapacity: in.ReturnConsumedCapacity})
+	res, err := x.Txn.ReadPartiQL(ctx, &api.TransactGetItemsInput{TransactItems: gets, ReturnConsumedCapacity: in.ReturnConsumedCapacity})
 	if err != nil {
 		return nil, err
 	}

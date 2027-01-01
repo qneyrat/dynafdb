@@ -1,0 +1,3 @@
+[
+  {"case":"#249 update \"ADD n :tiny\"","type":"ValidationException","message":"Number overflow. Attempting to store a number with magnitude larger than supported range","why":"a sum of more than 38 digits is an overflow (Amazon DynamoDB, Alternator suite, test_number.py)"}
+]

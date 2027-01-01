@@ -298,9 +298,16 @@ def cancelled(*reasons):
             "CancellationReasons": list(reasons)}
 
 
+def refused(message):
+    return {"__type": "com.amazon.coral.validate#ValidationException", "Message": message}
+
+
 OVERFLOW = "Number overflow. Attempting to store a number with magnitude larger than supported range"
 DUPS = "One or more parameter values were invalid: Input collection [1, 1] contains duplicates! under root"
+NO_TABLE = [("Cannot do operations on a non-existent table", "Requested resource not found")]
 OURS = [
+    ("ExecuteStatement", ["SELECT * FROM partiql_o_missing"], NO_TABLE, "missing table"),
+    ("BatchExecuteStatement", ["SELECT * FROM partiql_o_missing WHERE pk = 'p' AND sk = 'r0'"], NO_TABLE, "missing table"),
     ("ExecuteStatement", [f"SELEC * FROM {TC}"], [(SYNTAX + f"SELEC * FROM {TC}", SYNTAX + "Expected data manipulation")], "syntax error reason"),
     ("ExecuteStatement", [f"SELECT * FROM {TC} WHERE"], [(SYNTAX + f"SELECT * FROM {TC} WHERE", SYNTAX + "Unexpected term")], "syntax error reason"),
     ("ExecuteStatement", [f"SELECT * FROM {TC} WHERE pk = "], [(SYNTAX + f"SELECT * FROM {TC} WHERE pk = ", SYNTAX + "Missing right-hand side expression of infix operator")], "syntax error reason"),
@@ -331,6 +338,15 @@ OURS = [
     ("ExecuteTransaction", [f"UPDATE {TS} SET y = 1 WHERE pk = 'p'"], cancelled(KEY_SCHEMA), "partial key is a cancellation reason"),
     ("ExecuteTransaction", [f"INSERT INTO {TS} VALUE {{'pk': 't5', 'sk': '1', 'x': 1e999}}"], [(OVERFLOW, OVERFLOW + " under root")], "place of a literal"),
     ("ExecuteStatement", [f"SELECT * FROM \"{TI}\".\"nope\" WHERE pk = 'a'"], [(": nope", "")], "missing index, no name"),
+    ("ExecuteStatement", [f"SELECT sk FROM {TC} WHERE pk = 'b' OR pk = 'a'"],
+     lambda c: {"Items": c["response"]["Items"][1:] + c["response"]["Items"][:1]}, "reads by key in the order of the partition key values"),
+    ("ExecuteStatement", [f"SELECT * FROM \"{TI}\".\"gix\" WHERE g = 'red' AND note = 'n1'"],
+     refused("One or more parameter values were invalid: Secondary index gix does not project one or more filter attributes: [note]"),
+     "a filter on an attribute the index does not project"),
+    ("ExecuteStatement", [f"UPDATE {TS} SET pk = 'z' WHERE pk = 'w9' AND sk = '1'"],
+     refused("One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key"),
+     "an update of a key attribute is refused before the item is read"),
+    ("BatchExecuteStatement", [], lambda c: constraint("[]", "statements", "Member must have length greater than or equal to 1"), "request constraints"),
     # The request model's constraints, reported as "N validation error(s)
     # detected: Value '...' at '<path>' failed to satisfy constraint: ...".
     ("ExecuteStatement", lambda ss: len(ss) == 1 and len(ss[0]) > 8192,

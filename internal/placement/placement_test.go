@@ -145,6 +145,9 @@ func callAs(t *testing.T, url, key, op string, body any) (int, map[string]any) {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode == http.StatusOK && len(raw) == 0 {
+		return resp.StatusCode, nil // TagResource, UntagResource
+	}
 	var m map[string]any
 	if err := json.Unmarshal(raw, &m); err != nil {
 		t.Fatalf("%s: bad body %q", op, raw)
@@ -909,6 +912,10 @@ func TestDifferential(t *testing.T) {
 		st1, b1 := call(t, single.URL, s.op, s.body)
 		st2, b2 := call(t, multi, s.op, s.body)
 		n1, n2 := normalize(b1), normalize(b2)
+		if s.op == "DescribeEndpoints" { // each names its own address
+			n1 = strings.Replace(n1, strings.TrimPrefix(single.URL, "http://"), "self", 1)
+			n2 = strings.Replace(n2, strings.TrimPrefix(multi, "http://"), "self", 1)
+		}
 		if st1 != st2 || n1 != n2 {
 			t.Errorf("step %d %s %v:\n single %d %s\n multi  %d %s", i, s.op, s.body, st1, n1, st2, n2)
 		}

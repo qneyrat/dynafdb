@@ -558,7 +558,8 @@
         }
        }
       }
-     ]
+     ],
+     "ReturnConsumedCapacity": "TOTAL"
     },
     "slot": 0
    }

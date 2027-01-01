@@ -125,7 +125,7 @@
 // any read (PutItem, then again in Check against the descriptor read in
 // the transaction when it changed since, e.g. a GSI created meanwhile)
 // or right after the update is applied (UpdateItem): secondary index key
-// types and sizes (types.MsgIndexKey*), and
+// types and sizes (types.IndexKeyTypeError, types.MsgIndexKey*), and
 // Prefetcher to start reads of its own in parallel with Check's read of
 // the item (prefetch.go; package mrec: the replication stamp), and
 // LargeWriteHook to lighten a write that failed with transaction_too_large
@@ -155,35 +155,39 @@
 // key condition: a table without sort key, or a last sort key equal to the
 // far inclusive bound in the scan direction (=; <= and the BETWEEN upper
 // bound forward; >= and the BETWEEN lower bound in reverse). A start key
-// at that bound is refused (range key predicate). Rule measured on Amazon
-// DynamoDB by the ExtendDB suite (tests/python/test_query_start_key_range.py),
-// and DynamoDB Local follows it except for =. An index page also stops after 8 MB of base items read
+// at that bound is refused on the table (checkStartPosition). Rule measured on
+// Amazon DynamoDB by the ExtendDB suite
+// (tests/python/test_query_start_key_range.py), and DynamoDB Local follows it
+// except for =. An index page also stops after 8 MB of base items read
 // (indexFetchBytes: KEYS_ONLY entries may point to far more data than one
 // transaction should read), with a LastEvaluatedKey. ExclusiveStartKey is checked against the key schema (and, for
 // Query, the key condition; for a parallel Scan, the segment) and narrows
 // the range. Read capacity is ReadUnits of the summed sizes, rounded once
-// (0 when nothing was read): the table, or the index for an index read
+// (nothing read: 0 for a Scan, one minimum read for a Query): the table, or the index for an index read
 // (projected entry sizes), plus per-item fetches charged to the table when
 // an LSI read returns attributes it does not project. KeyOp is converted
 // to keys.SortOp by an explicit switch (sortOp). Parallel Scan segments
 // are keys.SpaceSegmentRange of the hashed space: they do not hold the
 // same items as DynamoDB's segments, only the union is comparable.
 //
-// UpdateItem that writes or removes a key attribute: the condition is
-// evaluated first (ConditionalCheckFailedException), then "Cannot update
-// attribute pk. This attribute is part of the key" (WriteOp.KeyUpdateErr),
-// before any error that depends on the item (operand type or absence,
-// invalid path, ADD or DELETE of the wrong type): DynamoDB Local's order,
-// probed 2026-12-21. Errors that depend on the request only (a literal of
-// the wrong type in "+") still come from PrepareUpdate, first.
-// TransactWriteItems keeps PrepareUpdate's immediate error and turns it
-// into a cancellation reason itself.
+// Key attributes in the expressions of a write (keypaths.go, bindUpdate), in
+// the service's order, all before the item is read: the Key, an update of a
+// key attribute, a value of another type than an index key's ("Type mismatch
+// for Index Key ..."), the nested paths of the condition, then of the
+// update. DynamoDB Local evaluates the condition before it refuses an update
+// of a key attribute.
+// TransactWriteItems turns these errors into cancellation reasons itself.
+//
+// An UpdateItem that only removes, on an item that does not exist, writes
+// nothing (WriteOp.Check): the service creates no item and answers no
+// attributes, DynamoDB Local creates one with the key alone.
 //
 // A GSI with a multi-attribute key (catalog.Index.Multi, multikey.go):
-// the key condition is checked by expr.CheckMultiKeyCondition (legacy
-// KeyConditions by the same rules), then values: an empty value (HASH then
-// RANGE attributes), then the RANGE values added up over 1024 bytes
-// (MsgRangeKeysTooLarge, a BETWEEN counting its larger bound). The range
+// the key condition is checked by expr.CheckMultiKeyLeaves (legacy
+// KeyConditions by the same rules), then values (checkKeyValues): an empty
+// value (HASH then RANGE attributes), then the HASH values added up over 2048
+// bytes, then the RANGE values over 1024 bytes (a BETWEEN counting its larger
+// bound). The range
 // read is keys.GSIMultiPrefix of the HASH values and leading RANGE
 // equalities, narrowed by the last RANGE condition. LastEvaluatedKey and
 // ExclusiveStartKey hold the table key and every index key attribute; a
@@ -195,9 +199,8 @@
 // keys come in table key order (Local: opaque).
 //
 // Single-attribute key conditions, KeyConditionExpression and KeyConditions
-// alike, check in DynamoDB Local's order: count, two conditions without
-// sort key ("Query key condition not supported"), the partition key's
-// presence, value type and operator, then the sort key's presence.
+// alike, are checked by expr.CheckKeyLeaves in the service's order; bindQuery
+// has the order of everything that comes after.
 //
 // Index reads are served here only (lookupIndex, checkFilterProjected,
 // checkProjected, checkSelect, ScanIndex); package index maintains the
@@ -260,7 +263,7 @@
 // resume key, LSI reach-back with Fetch) through readSpec; PointReads reads
 // keys in one snapshot; CheckTrees runs on a WriteOp whose trees were not
 // parsed the checks PrepareUpdate makes after parsing (statement size,
-// nested key paths, KeyUpdateErr); CheckFilterProjected, CheckStartKey and
+// update of a key attribute, index key types, nested key paths); CheckFilterProjected, CheckStartKey and
 // CheckReadKeyPaths export the index filter, ExclusiveStartKey and nested
 // key path checks of reads.
 //
@@ -279,27 +282,31 @@
 //
 //   - UpdateItem has a statement limit besides the finished item
 //     (expr.Update.StatementSize, legacyStatementSize): MsgUpdateItemTooLarge
-//     right after the UpdateExpression is parsed. An Expected map larger
-//     than an item is MsgItemTooLarge (checkExpectedSize).
-//   - Query key conditions: an empty S or B key value, then a sort key
-//     value over 1024 bytes (a BETWEEN counts its larger bound), after the
-//     key schema checks (checkKeyConditionValues).
+//     after the expressions, with the table (bindUpdate). An Expected map larger
+//     than an item is MsgItemTooLarge (expectedSize).
+//   - Query key conditions: an empty S or B key value, then a partition key
+//     value over 2048 bytes or a sort key value over 1024 (a BETWEEN counts its
+//     larger bound), after the key schema checks (checkKeyValues).
 //   - Query and Scan: ExpressionAttributeValues over 2 MiB as an item, then
 //     a FilterExpression over 1 MiB with its placeholders resolved
 //     (expr.Env.ValuesSize, ResolvedSize).
-//   - Nested paths into secondary index keys are refused in conditions and
-//     in UpdateExpression operands ("IndexKey: x", local indexes first).
+//   - Nested paths into secondary index keys are refused too: keypaths.go.
 //   - Legacy conditions: the first value's type is checked against the
 //     operator, then every value must have that type; CONTAINS and
 //     NOT_CONTAINS take BOOL and NULL; a legacy IN has no value limit; an
 //     empty Expected or filter is none; ConditionalOperator is named in the
 //     mixing message.
-//   - BatchGetItem: ExpressionAttributeNames without ProjectionExpression,
-//     then projections mixed across tables, come before every other check.
-//   - Before an invalid attribute value is reported (PrecheckItem,
-//     PrecheckQuery, PrecheckScan): mixed parameters, placeholder maps
-//     without an expression, the placeholder keys (expr.Env.ValidateKeys);
-//     empty attribute names come after the values.
+//   - Batches: the enums, the table names, the numbers of tables and of
+//     requests per table (checkBatch), the attribute values, then every body
+//     (BatchGetItem: names without an expression, projections mixed across
+//     tables, duplicates, projections), the total number of requests, the
+//     tables, and the keys against them.
+//   - Every check that does not need the table comes before its lookup, in
+//     the service's order; an attribute value that does not decode is
+//     reported at its place among them (PrecheckItem, PrecheckQuery,
+//     PrecheckScan). request.go has the order, the "1 validation error
+//     detected: " prefix of the three writes, and the older checks that a
+//     body without readable values goes through.
 //
 // # Tests
 //
@@ -315,12 +322,12 @@
 //   - Expression sizes of PutItem, UpdateItem and DeleteItem (exprsize.go,
 //     also used by package txn): ExpressionAttributeValues at most 2 MiB
 //     sized as an item, each expression at most 1 MiB with its
-//     placeholders resolved, in DynamoDB Local's order.
+//     placeholders resolved.
 //   - TableForRequest accepts a table ARN (catalog.ResolveTableName), and
 //     so do BatchGetItem and BatchWriteItem as RequestItems keys
 //     (answered under the bare name, as Local does).
 //   - Query: a FilterExpression beside KeyConditions is parsed before the
-//     KeyConditions values are validated (PrecheckQuery).
+//     KeyConditions values are validated (parseRead).
 //
 // # Differences with DynamoDB Local
 //
@@ -338,11 +345,16 @@
 //     NOT_CONTAINS on the sort key and to an invalid ConditionalOperator
 //     with two or more QueryFilter conditions; we answer
 //     ValidationExceptions.
-//   - An ExclusiveStartKey of the wrong type is "Type mismatch for attribute
-//     to update", DynamoDB Local's wording (kept).
-//   - A missing table is "Cannot do operations on a non-existent table"
-//     (DynamoDB Local); the real service says "Requested resource not
-//     found" (catalog.MsgTableNotFound is the single place to change).
+//   - An ExclusiveStartKey is refused for its place against the key condition
+//     with the service's messages and rules (checkStartPosition), and one that
+//     does not fit the key schema with a single message (startKey).
+//   - A Query that reads nothing consumes one minimum read (0.5, or 1 when
+//     consistent); DynamoDB Local charges 0.
+//   - The order of the checks before and after the table lookup, their
+//     prefix, the message of a missing table and that of an invalid number
+//     are the service's (request.go). The recordings of DynamoDB Local keep
+//     its answers; ours, with the reason, are in testdata/service
+//     (package servicetest).
 //
 // # Several cells (package placement)
 //

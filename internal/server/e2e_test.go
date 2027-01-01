@@ -166,7 +166,7 @@ func TestE2ECrud(t *testing.T) {
 	}
 	// Validation error, exact message.
 	_, err = c.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String("e2e-items"), Item: item, ReturnValues: ddb.ReturnValueAllNew})
-	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "ValidationException" || ae.ErrorMessage() != "Return values set to invalid value" {
+	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "ValidationException" || ae.ErrorMessage() != "ReturnValues can only be ALL_OLD or NONE" {
 		t.Fatalf("validation: %v", err)
 	}
 
@@ -247,6 +247,11 @@ func TestE2ETagsAndUnimplemented(t *testing.T) {
 	lim, err := c.DescribeLimits(ctx, &dynamodb.DescribeLimitsInput{})
 	if err != nil || *lim.TableMaxReadCapacityUnits != 40000 {
 		t.Fatalf("limits %v", err)
+	}
+	// A client that discovers its endpoint stays on this server.
+	ep, err := c.DescribeEndpoints(ctx, &dynamodb.DescribeEndpointsInput{})
+	if err != nil || len(ep.Endpoints) != 1 || "http://"+*ep.Endpoints[0].Address != e.url || ep.Endpoints[0].CachePeriodInMinutes != 1440 {
+		t.Fatalf("endpoints %+v %v, server %s", ep, err, e.url)
 	}
 	_, err = c.DescribeContributorInsights(ctx, &dynamodb.DescribeContributorInsightsInput{TableName: aws.String("e2e-tags")})
 	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "UnknownOperationException" {

@@ -187,7 +187,7 @@ func TestTransactionStaging(t *testing.T) {
 		}
 	}
 	_, err = transact(e, "tok-1", "INSERT INTO ptx VALUE {'pk': 'c', 'sk': 7}")
-	if pe, ok := protocol.AsError(err); !ok || pe.Name() != "IdempotentParameterMismatchException" || pe.Message != exec.MsgTokenMismatch {
+	if pe, ok := protocol.AsError(err); !ok || pe.Name() != "IdempotentParameterMismatchException" || pe.Message != txn.MsgTokenMismatch {
 		t.Fatalf("token reused: %v", err)
 	}
 	if e.has("c", 7) {

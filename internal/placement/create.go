@@ -119,7 +119,7 @@ func takenErr(op, name string) error {
 	case "RestoreTableFromBackup", "RestoreTableToPointInTime":
 		return backup.TargetTaken(&catalog.Table{Name: name, Status: catalog.StatusActive}, name)
 	}
-	return protocol.NewResourceInUseException(catalog.MsgTableExists)
+	return catalog.TableExists(name)
 }
 
 // releaseIfUnused releases the binding e of name when its cell holds no

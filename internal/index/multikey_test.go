@@ -201,7 +201,7 @@ func TestMultiKeyBackfillUnderConcurrentWrites(t *testing.T) {
 	// Local's messages, engine testdata/oracle_mgsi.json).
 	rangeTotal := 1024 + types.ValueSize(types.N("1"))
 	for body, msg := range map[string]string{
-		`{"TableName":"base","Key":{"pk":{"S":"bad"},"sk":{"S":"type"}},"UpdateExpression":"SET x = :x","ExpressionAttributeValues":{":x":{"N":"1"}}}`:  types.MsgIndexKeyTypeMismatch,
+		`{"TableName":"base","Key":{"pk":{"S":"bad"},"sk":{"S":"type"}},"UpdateExpression":"SET x = :x","ExpressionAttributeValues":{":x":{"N":"1"}}}`:  types.MsgIndexKeyComputed,
 		`{"TableName":"base","Key":{"pk":{"S":"bad"},"sk":{"S":"range"}},"UpdateExpression":"SET x = :x","ExpressionAttributeValues":{":x":{"N":"1"}}}`: fmt.Sprintf("Aggregate size for RANGE key attributes r, v of index mkx has exceeded limit 1024 bytes, with actual size %d bytes", rangeTotal),
 	} {
 		_, err := e.call(ctx, "UpdateItem", []byte(body))

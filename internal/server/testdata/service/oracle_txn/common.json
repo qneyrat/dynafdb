@@ -1,0 +1,10 @@
+[
+  {"case":"bad table name","type":"ValidationException","message":"1 validation error detected: Value 't' at 'transactItems.1.member.put.tableName' failed to satisfy constraint: Member must have length greater than or equal to 3","why":"the table names of the entries are checked together, before the rest (ExtendDB suite, tests/python/test_nul_table_names.py)"},
+  {"case":"get bad table name","type":"ValidationException","message":"1 validation error detected: Value 't' at 'transactItems.1.member.get.tableName' failed to satisfy constraint: Member must have length greater than or equal to 3","why":"the table names of the entries are checked together, before the rest (ExtendDB suite, tests/python/test_nul_table_names.py)"},
+  {"case":"get missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"get missing table then bad projection","type":"ValidationException","message":"Invalid ProjectionExpression: Syntax error; token: \",\", near: \",,\"","why":"checked before the lookup of the table, and before everything that needs it"},
+  {"case":"key type mismatch + missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"missing table","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"missing table then duplicate","type":"ResourceNotFoundException","message":"Requested resource not found","why":"wording of a missing table"},
+  {"case":"overflow","type":"TransactionCanceledException","message":"Transaction cancelled, please refer cancellation reasons for specific reasons [None, ValidationError] 2: Number overflow. Attempting to store a number with magnitude larger than supported range","why":"a sum of more than 38 digits is an overflow (Amazon DynamoDB, Alternator suite, test_number.py); an update that cannot apply is the reason of its action"}
+]

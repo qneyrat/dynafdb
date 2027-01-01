@@ -1,0 +1,3 @@
+# Query and Scan. See ../README.md.
+^alternator/test_scan$	::test_scan_long_(row|partition)_tombstone_string	needs Scylla: reads its system tables (skipped on Amazon DynamoDB)
+^extenddb/test_projection_overlapping_paths$	::test_search_vectors_conflict$	vector search, not in v1 (docs/06-reste-a-faire.md, R3)

@@ -144,8 +144,19 @@ func (p *parity) shape(key string, rt reflect.Type, path string) {
 		p.typ(f.Type, sf.Type, path+"."+f.JSON)
 	}
 	for name, sf := range mine {
+		if beyondSDK[rt.Name()+"."+name] {
+			continue
+		}
 		p.t.Errorf("%s (%s): extra field %s (JSON %q) not in the SDK model", path, rt.Name(), sf.Name, name)
 	}
+}
+
+// beyondSDK lists the members of the service that the SDK model lacks
+// (testdata/sdkgen has the same list).
+var beyondSDK = map[string]bool{
+	"CreateTableInput.TableThroughputMode":        true,
+	"UpdateTableInput.TableThroughputMode":        true,
+	"TableDescription.TableThroughputModeSummary": true,
 }
 
 func (p *parity) typ(desc string, rt reflect.Type, path string) {

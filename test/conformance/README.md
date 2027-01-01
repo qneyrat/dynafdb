@@ -33,7 +33,9 @@ Variables : `LOCAL_URL` (défaut `http://localhost:8001`), `DYNAFDB_URL`
 `~/Dev/perso/dynafdb-tools/.venv/bin/python`), `JOBS` (fichiers en parallèle,
 8), `SUITES` (sous-ensemble de `extenddb,extenddb-py,alternator`), `FILES`
 (regexp sur les noms de fichiers), `RESUME=1` (garde les résultats déjà là et
-ne lance que les fichiers manquants).
+ne lance que les fichiers manquants), `CONFORMANCE_ACCESS_KEY` et
+`CONFORMANCE_SECRET_KEY` (la clé dont les suites signent, `x` et `x` par
+défaut).
 
 Sous-commandes : `fetch`, `local`, `dynafdb`, `report`. Exemple, refaire un
 fichier contre un serveur lancé sur un autre port :
@@ -58,10 +60,38 @@ Durée : une quinzaine de minutes par cible avec `JOBS=8`.
   pour les deux cibles) et `tmp/conformance/dynafdb-failures.tsv` (les tests
   de référence qui échouent sur dynafdb).
 
+### La note « service »
+
+C'est elle qui dit si dynafdb répond comme le vrai DynamoDB. `report` la donne
+après le tableau de référence et l'écrit dans `tmp/conformance/service.md` ;
+les tests qui y échouent sont dans `tmp/conformance/service-failures.tsv`.
+
+- Elle compte tous les tests qui ont tourné sur dynafdb, que Local les passe
+  ou non, sauf les ignorés (et xfail) et les exclus. Passés, échoués et exclus
+  par fichier et au total, puis le nombre d'exclus par raison.
+- Les exclus viennent de `excluded/*.tsv`, un fichier par domaine. Une ligne
+  par règle, trois colonnes séparées par des tabulations : regexp sur
+  `suite/fichier` (sans `.py`), regexp sur le nom du test
+  (`classe::test[paramètres]`), raison. Les regexps sont cherchées, pas
+  ancrées : mettre `^` et `$` au besoin. `#` en début de ligne commente.
+- On n'exclut que ce qui est hors sujet : l'utilisateur administrateur
+  d'ExtendDB, l'IAM, la recherche vectorielle... Un test difficile à passer
+  reste un échec. Une règle qui ne correspond à aucun test est signalée.
+- « not verifiable here » en tête d'une raison : le comportement est bien celui
+  de DynamoDB, mais le test ne peut pas tourner ici (utilisateur administrateur
+  d'ExtendDB, configuration de Scylla, format de jeton interne). Rien n'est
+  prouvé pour ces tests-là, ni dans un sens ni dans l'autre.
+
 Les deux suites visent le vrai DynamoDB : ExtendDB a mesuré ses attentes sur
 le service (us-east-1), Alternator les a écrites contre lui. Un test qui
 échoue sur Local décrit souvent un comportement du vrai service que Local
-n'a pas ; il sort de la référence, pas forcément de la cible (décision D13).
+n'a pas ; il sort de la référence, pas de la note « service » (décision D13).
+
+Limite de la note : une vingtaine de fichiers d'ExtendDB portent deux attentes,
+celle du service et celle d'ExtendDB, et choisissent la seconde dès que
+`EXTENDDB_TEST_ENDPOINT` est posé (`_is_real_dynamodb()` dans `conftest.py`),
+donc toujours ici. Répondre comme le service y fait échouer le test : lire le
+test avant de suivre son message, et garder la réponse du service.
 
 ## Adaptations
 
@@ -95,3 +125,8 @@ n'a pas ; il sort de la référence, pas forcément de la cible (décision D13).
   (`MissingAuthenticationTokenException`) et toute signature acceptée, comme
   sur Local : les lignes non signées de `test_syntax_fault_message` passent
   alors (7 tests de la référence).
+- Les tests qui signent mal ou avec une clé inconnue demandent un vrai contrôle
+  des signatures (`test_syntax_fault_message`, `test_request_nesting_depth`,
+  `test_presigned_query_with_header` : une quarantaine) : lancer le serveur
+  avec `-auth sigv4`, créer une clé (`dynafdbctl keys create -admin`) et la
+  donner par `CONFORMANCE_ACCESS_KEY` et `CONFORMANCE_SECRET_KEY`.

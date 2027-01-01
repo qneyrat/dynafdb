@@ -2,6 +2,7 @@ package index
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/qneyrat/dynafdb/internal/catalog"
@@ -23,27 +24,29 @@ const (
 
 // ValidateItem implements engine.ItemValidator: it checks the index key
 // attributes of an item about to be written (PutItem, and UpdateItem after
-// the update was applied), in DynamoDB Local's order (testdata/validate.json):
+// the update was applied): the types first (checkTypes), then the values, in
+// DynamoDB Local's order (testdata/validate.json):
 //
 //   - PutItem: the LSIs, then the GSIs, each group in java.util.HashMap
 //     order of the index names (DynamoDB Local keeps indexes in a HashMap);
-//     per index the partition key then the sort key; per attribute: not a
-//     scalar (types.MsgKeyInvalidType), another type than declared
-//     (types.MsgIndexKeyTypeMismatch), empty string or binary
+//     per index the partition key then the sort key; per attribute: empty
+//     string or binary
 //     (types.MsgIndexKeyEmptyPut + "IndexName: <index>, IndexKey: <attr>"),
 //     too large (types.MsgIndexKeyTooLarge, 2048 bytes for a partition key,
 //     1024 for a sort key).
 //   - UpdateItem: the GSIs first, with the same checks (the empty value
 //     message is types.MsgIndexKeyEmptyUpdate, without index name), then
-//     the non-scalar and empty checks of the LSIs, then their type and
-//     size checks. DynamoDB Local skips that last step (it stores an
-//     update that gives an LSI sort key the wrong type or an oversized
-//     value); we reject it with the PutItem messages.
+//     the empty checks of the LSIs, then their size checks. DynamoDB Local
+//     skips that last step (it stores an update that gives an LSI sort key
+//     an oversized value); we reject it with the PutItem message.
 //
 // The whole item is checked, not only the updated attributes: DynamoDB
 // rejects an update of an unrelated attribute on an item that violates a
 // GSI created after it was written. DELETING indexes are ignored.
 func (Hook) ValidateItem(t *catalog.Table, kind engine.WriteKind, item types.Item) error {
+	if err := checkTypes(t, kind, item); err != nil {
+		return err
+	}
 	lsis := hashOrder(t.LSIs)
 	gsis := hashOrder(t.GSIs)
 	if kind != engine.WriteUpdate {
@@ -77,6 +80,33 @@ func (Hook) ValidateItem(t *catalog.Table, kind engine.WriteKind, item types.Ite
 	return nil
 }
 
+// checkTypes checks the type of every index key attribute of item, by index
+// name, before anything else (the service, ExtendDB suite,
+// tests/test_index_key_validation_on_update.py and
+// tests/test_key_attribute_paths.py: the error names the index). In an
+// update the statement's own values were checked before (package engine):
+// what remains was computed from the item.
+func checkTypes(t *catalog.Table, kind engine.WriteKind, item types.Item) error {
+	ixs := t.Indexes()
+	slices.SortFunc(ixs, func(a, b *catalog.Index) int { return strings.Compare(a.Name, b.Name) })
+	for _, ix := range ixs {
+		if !Maintained(ix) {
+			continue
+		}
+		for _, a := range slices.Concat(ix.HashAttrs(), ix.RangeAttrs()) {
+			v, ok := item[a.Name]
+			if !ok || v.Kind == a.Kind {
+				continue
+			}
+			if kind == engine.WriteUpdate {
+				return keyErr(types.ReasonIndexKeyType, types.MsgIndexKeyComputed, a.Name)
+			}
+			return types.IndexKeyTypeError(a.Name, a.Kind, v.Kind, ix.Name)
+		}
+	}
+	return nil
+}
+
 // hashOrder returns the maintained indexes in java.util.HashMap order of
 // their names.
 func hashOrder(list []*catalog.Index) []*catalog.Index {
@@ -97,8 +127,8 @@ func hashOrder(list []*catalog.Index) []*catalog.Index {
 }
 
 // checkIndex checks the key attributes of ix in item. shape covers the
-// non-scalar and empty value checks, typed the type and size checks; with
-// both, each attribute gets all four in order.
+// empty value check, typed the size check; with both, each attribute gets
+// the two in order.
 func checkIndex(ix *catalog.Index, item types.Item, shape, typed, update bool) error {
 	if ix.IsMulti() {
 		return checkMulti(ix, item, shape, typed, update)
@@ -162,18 +192,8 @@ func checkAttr(ix *catalog.Index, item types.Item, name string, kind types.Kind,
 	if !ok {
 		return nil
 	}
-	scalar := v.Kind == types.KindS || v.Kind == types.KindN || v.Kind == types.KindB
-	if !scalar {
-		if shape {
-			return keyErr(types.ReasonKeyInvalidType, types.MsgKeyInvalidType, name)
-		}
-		return nil
-	}
 	if v.Kind != kind {
-		if typed {
-			return keyErr(types.ReasonKeyTypeMismatch, types.MsgIndexKeyTypeMismatch, name)
-		}
-		return nil
+		return nil // checkTypes
 	}
 	if shape {
 		switch {

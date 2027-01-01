@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
-
-	"github.com/qneyrat/dynafdb/internal/protocol"
 )
 
 // Support for moving a table between cells (package migrate, P6). None of
@@ -28,7 +26,7 @@ func (c *Catalog) AllocPrefixTx(tr fdb.Transaction, id string) ([]byte, error) {
 // FenceTx), under its name: the create guard runs (placement stamps the
 // epoch), the ID is recorded and every descriptor cache is invalidated. A
 // table of that name with another ID is ResourceInUseException
-// MsgTableExists; one with t's ID is returned as it is (our own commit
+// TableExists; one with t's ID is returned as it is (our own commit
 // replayed). Do not read the metadata version in tr afterwards (Save).
 func (c *Catalog) PublishTx(tr fdb.Transaction, t *Table) (*Table, error) {
 	cur, err := c.ReadForUpdate(tr, t.Name)
@@ -39,7 +37,7 @@ func (c *Catalog) PublishTx(tr fdb.Transaction, t *Table) (*Table, error) {
 		if cur.ID == t.ID {
 			return cur, nil
 		}
-		return nil, protocol.NewResourceInUseException(MsgTableExists)
+		return nil, TableExists(t.Name)
 	}
 	nt := t.Clone()
 	if err := c.guardCreate(tr, nt); err != nil {

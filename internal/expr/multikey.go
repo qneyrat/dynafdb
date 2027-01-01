@@ -4,7 +4,6 @@
 package expr
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/qneyrat/dynafdb/internal/types"
@@ -17,58 +16,6 @@ const (
 	msgKeyNotIndexable = "Attempted conditional constraint is not an indexable operation"
 	msgKeyRangeScalar  = "Only scalar types can be used as Range Key values"
 )
-
-// KeyLeaf is one condition of a key condition: an attribute, its operator
-// and its operand values (two for KeyBetween). Op 0 stands for a legacy
-// KeyConditions operator that is not indexable (CONTAINS, IN, ...), and no
-// Values for a legacy operator without argument (NULL, NOT_NULL); a
-// KeyConditionExpression never yields either.
-type KeyLeaf struct {
-	Name   string
-	Op     KeyOp
-	Values []types.AV
-}
-
-// KeyLeaves returns the conditions of a key condition returned by
-// ParseKeyCondition, in textual order, with the checks CheckKeyCondition
-// makes before it looks at the key schema: operators (only AND, the
-// comparisons, BETWEEN and begins_with), operands, and a second condition
-// on one attribute ("KeyConditionExpressions must only contain one condition
-// per key").
-func KeyLeaves(cond Condition) ([]KeyLeaf, error) {
-	byName := map[string]keyLeaf{}
-	var order []string
-	var collect func(c Condition) error
-	collect = func(c Condition) error {
-		if a, ok := c.(*AndCondition); ok {
-			if err := collect(a.Left); err != nil {
-				return err
-			}
-			return collect(a.Right)
-		}
-		n := len(byName)
-		if err := walkKey(c, byName); err != nil {
-			return err
-		}
-		if len(byName) > n {
-			for name := range byName {
-				if !slices.Contains(order, name) {
-					order = append(order, name)
-				}
-			}
-		}
-		return nil
-	}
-	if err := collect(cond); err != nil {
-		return nil, err
-	}
-	out := make([]KeyLeaf, 0, len(order))
-	for _, n := range order {
-		l := byName[n]
-		out = append(out, KeyLeaf{Name: l.name, Op: l.op, Values: l.values})
-	}
-	return out, nil
-}
 
 // MultiKeyCondition is a key condition checked against a multi-attribute
 // key: the value of every HASH attribute and the conditions on a leading run
@@ -128,11 +75,6 @@ func (k *MultiKeyCondition) Match(item types.Item) bool {
 // against a multi-attribute key, whose HASH and RANGE attributes are given
 // in key schema order. See CheckMultiKeyLeaves for the rules.
 func CheckMultiKeyCondition(cond Condition, hash, rng []types.KeyAttr) (*MultiKeyCondition, error) {
-	for _, a := range append(append([]types.KeyAttr(nil), hash...), rng...) {
-		if err := CheckKeyPaths(cond, types.KeySchema{PartitionKey: a.Name}); err != nil {
-			return nil, err
-		}
-	}
 	leaves, err := KeyLeaves(cond)
 	if err != nil {
 		return nil, err
@@ -141,15 +83,16 @@ func CheckMultiKeyCondition(cond Condition, hash, rng []types.KeyAttr) (*MultiKe
 }
 
 // CheckMultiKeyLeaves checks the conditions of a Query (KeyLeaves, or the
-// legacy KeyConditions) against a multi-attribute key, in DynamoDB Local's
-// order (probed 2026-12-21, engine testdata/oracle_mgsi.json):
+// legacy KeyConditions) against a multi-attribute key, in this order
+// (DynamoDB Local, probed 2026-12-21, engine testdata/oracle_mgsi.json; Amazon
+// DynamoDB for 1, 2 and 6, measured by the ExtendDB suite,
+// tests/test_gsi_multi_range_query.py and
+// tests/python/test_query_lone_non_equality.py):
 //
-//  1. more conditions than key attributes: "Query key condition not
-//     supported";
-//  2. HASH attributes without a condition, listed in key schema order:
-//     "HASH key attributes h1, h2 must have equality conditions specified
-//     in the query"; when every one has a condition, those whose operator
-//     is not = ("h1 > :x" on HASH h1, h2 names h2 only);
+//  1. more conditions than key attributes;
+//  2. HASH attributes without an equality condition, listed in key schema
+//     order: "HASH key attributes h1, h2 must have equality conditions
+//     specified in the query";
 //  3. a HASH value of another type than declared: "Condition parameter type
 //     does not match schema type";
 //  4. the first RANGE attribute with a condition after RANGE attributes
@@ -162,33 +105,27 @@ func CheckMultiKeyCondition(cond Condition, hash, rng []types.KeyAttr) (*MultiKe
 //  5. per RANGE condition, in key schema order: no value (legacy), a value
 //     of another type, an operator that is not indexable (legacy);
 //  6. a condition on an attribute outside the index key: "Query condition
-//     missed key schema element" (the real service appends ": " and the
-//     first RANGE attribute without a condition; DynamoDB Local does not).
+//     missed key schema element: " and the first RANGE attribute without a
+//     condition.
 //
 // Values are not checked for emptiness or size here (the engine does it
 // next).
 func CheckMultiKeyLeaves(leaves []KeyLeaf, hash, rng []types.KeyAttr) (*MultiKeyCondition, error) {
-	if len(leaves) > len(hash)+len(rng) {
-		return nil, errorf(msgKeyNotSupported)
+	if n := len(hash) + len(rng); len(leaves) > n {
+		return nil, errorf(msgKeyCount, len(leaves), n)
 	}
 	byName := make(map[string]KeyLeaf, len(leaves))
 	for _, l := range leaves {
 		byName[l.Name] = l
 	}
-	var absent, notEq []string
+	var noEq []string
 	for _, a := range hash {
-		switch l, ok := byName[a.Name]; {
-		case !ok:
-			absent = append(absent, a.Name)
-		case l.Op != KeyEQ:
-			notEq = append(notEq, a.Name)
+		if l, ok := byName[a.Name]; !ok || l.Op != KeyEQ {
+			noEq = append(noEq, a.Name)
 		}
 	}
-	if len(absent) == 0 {
-		absent = notEq
-	}
-	if len(absent) > 0 {
-		return nil, errorf(msgKeyHashEq, strings.Join(absent, ", "))
+	if len(noEq) > 0 {
+		return nil, errorf(msgKeyHashEq, strings.Join(noEq, ", "))
 	}
 	out := &MultiKeyCondition{}
 	for _, a := range hash {
@@ -247,7 +184,8 @@ func CheckMultiKeyLeaves(leaves []KeyLeaf, hash, rng []types.KeyAttr) (*MultiKey
 		out.Range = append(out.Range, l)
 	}
 	if len(out.Hash)+len(out.Range) < len(leaves) {
-		return nil, errorf(msgKeyMissed)
+		// The count was checked: a RANGE attribute is left.
+		return nil, errorf(msgKeyMissed, rng[len(out.Range)].Name)
 	}
 	return out, nil
 }

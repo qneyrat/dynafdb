@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // TestSeamWithLocal replays testdata/local_seam.json: each body went to
@@ -19,8 +20,8 @@ import (
 //     ValidationException, message included.
 //   - Local success, or an error raised by the operation itself (handler
 //     level), must decode without error.
-//   - Local's coercions ("true" for a boolean, 1 for a string, ...) are
-//     deliberately not followed: SerializationException.
+//   - Local's coercions (1 for a string or a boolean, "5" for a number) are
+//     not the service's: SerializationException. A string for a boolean is.
 func TestSeamWithLocal(t *testing.T) {
 	raw, err := os.ReadFile("testdata/local_seam.json")
 	if err != nil {
@@ -41,6 +42,7 @@ func TestSeamWithLocal(t *testing.T) {
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
 	}
+	service := servicetest.Load(t, "local_seam")
 	handlerLevel := map[string]bool{
 		"put_null_item":             true, // "Item to put in PutItem cannot be null"
 		"put_case_key":              true, // "tablename" is not TableName: TableName missing
@@ -48,16 +50,16 @@ func TestSeamWithLocal(t *testing.T) {
 	}
 	coercion := map[string]bool{
 		"put_s_number": true, "put_tablename_bool": true, "query_consistent_num": true,
-		"query_consistent_str": true, "query_ean_num": true, "scan_segment_str": true,
+		"query_ean_num": true, "scan_segment_str": true,
 	}
-	emptyBody := map[string]bool{"body_empty": true, "body_ws": true, "body_null": true} // decoded as {}; Local: 500
+	emptyBody := map[string]bool{"body_null": true} // decoded as {}; Local: 500
 	for _, c := range golden.Cases {
 		t.Run(c.Name, func(t *testing.T) {
 			op, ok := api.LookupOperation(c.Target)
 			if !ok {
 				t.Fatalf("unknown target %s", c.Target)
 			}
-			err := Unmarshal([]byte(c.Body), op.NewInput())
+			err := unmarshalParameters([]byte(c.Body), op.NewInput())
 			var gotType, gotMsg string
 			if err != nil {
 				e, ok := AsError(err)
@@ -77,11 +79,13 @@ func TestSeamWithLocal(t *testing.T) {
 				}
 			case c.Local.Type == "InternalFailure":
 				if gotType != "SerializationException" {
-					t.Errorf("got %q %q, want SerializationException", gotType, gotMsg)
+					if diff, _ := service.Check(c.Name, servicetest.Answer{Type: c.Local.Type, Message: c.Local.Message}, servicetest.Answer{Type: gotType, Message: gotMsg}); diff != "" {
+						t.Errorf("want SerializationException, %s", diff)
+					}
 				}
 			case c.Local.Type == "ValidationException":
-				if gotType != c.Local.Type || gotMsg != c.Local.Message {
-					t.Errorf("got  %s %q\nwant %s %q", gotType, gotMsg, c.Local.Type, c.Local.Message)
+				if diff, _ := service.Check(c.Name, servicetest.Answer{Type: c.Local.Type, Message: c.Local.Message}, servicetest.Answer{Type: gotType, Message: gotMsg}); diff != "" {
+					t.Error(diff)
 				}
 			default:
 				t.Fatalf("unclassified case: Local %d %s", c.Local.Status, c.Local.Type)

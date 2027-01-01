@@ -123,7 +123,7 @@ func TestPipeline(t *testing.T) {
 	}
 
 	res, b = post(t, s, "DynamoDB_20120810.ListTables", `{"Limit":"3"}`)
-	if e := errorBody(t, b); res.StatusCode != 400 || e["__type"] != "com.amazon.coral.service#SerializationException" || e["message"] != "STRING_VALUE cannot be converted to Integer" {
+	if e := errorBody(t, b); res.StatusCode != 400 || e["__type"] != "com.amazon.coral.service#SerializationException" || e["Message"] != "STRING_VALUE cannot be converted to Integer" {
 		t.Errorf("serialization: %d %s", res.StatusCode, b)
 	}
 

@@ -13,6 +13,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/index"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 // readCase is one request of testdata/oracle_read.json (gen_read_oracle.py
@@ -65,8 +66,8 @@ func callRead(ctx context.Context, e *engine.Engine, op string, b []byte) (any, 
 		// As protocol.TypedPrecheck does for the server.
 		var in api.QueryInput
 		if err := protocol.Unmarshal(b, &in); err != nil {
-			if perr := e.PrecheckQuery(ctx, &in); perr != nil && protocol.IsError(err, "ValidationException") {
-				return nil, perr
+			if protocol.IsError(err, "ValidationException") {
+				return nil, engine.PrecheckQuery(&in, err)
 			}
 			return nil, err
 		}
@@ -74,8 +75,8 @@ func callRead(ctx context.Context, e *engine.Engine, op string, b []byte) (any, 
 	case "Scan":
 		var in api.ScanInput
 		if err := protocol.Unmarshal(b, &in); err != nil {
-			if perr := e.PrecheckScan(ctx, &in); perr != nil && protocol.IsError(err, "ValidationException") {
-				return nil, perr
+			if protocol.IsError(err, "ValidationException") {
+				return nil, engine.PrecheckScan(&in, err)
 			}
 			return nil, err
 		}
@@ -143,6 +144,7 @@ func TestReadOracle(t *testing.T) {
 			}
 		}
 	}
+	service := servicetest.Load(t, "oracle_read")
 	failures := 0
 	for _, c := range o.Cases {
 		b := body(t, c.Request)
@@ -155,10 +157,24 @@ func TestReadOracle(t *testing.T) {
 			}
 			continue
 		}
-		if msg := checkReadCase(t, ctx, e, c, b); msg != "" {
+		if msg := checkReadCase(t, ctx, e, service, c, b); msg != "" {
 			failures++
 			if failures <= 60 {
 				t.Errorf("%s:\n%s", label, msg)
+			}
+		}
+		if c.Op == "BatchWriteItem" && c.Status == 200 {
+			// Local ignores an unknown value of these two and writes; the
+			// service refuses it. Write, for the cases that read after.
+			var in api.BatchWriteItemInput
+			if err := protocol.Unmarshal(b, &in); err != nil {
+				t.Fatal(err)
+			}
+			if in.ReturnConsumedCapacity != nil || in.ReturnItemCollectionMetrics != nil {
+				in.ReturnConsumedCapacity, in.ReturnItemCollectionMetrics = nil, nil
+				if _, err := e.BatchWriteItem(ctx, &in); err != nil {
+					t.Errorf("%s: %v", label, err)
+				}
 			}
 		}
 	}
@@ -167,30 +183,43 @@ func TestReadOracle(t *testing.T) {
 	}
 }
 
-func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, c readCase, b []byte) string {
+// serviceMembers are the members that the service answers otherwise in a
+// response recorded on DynamoDB Local, by case.
+var serviceMembers = map[int]map[string]string{
+	// BatchGetItem charges an absent key the minimum read
+	// (tests/test_legacy_condition_parity.py).
+	1283: {"ConsumedCapacity": `[{"CapacityUnits":0.5,"Table":{"CapacityUnits":0.5},"TableName":"qsb_hash"},{"CapacityUnits":3,"Table":{"CapacityUnits":3},"TableName":"qsb_comp"}]`},
+	1285: {"ConsumedCapacity": `[{"CapacityUnits":0.5,"TableName":"qsb_comp"}]`},
+	// BatchWriteItem lists no collection without a local index, and says so
+	// (tests/test_expression_semantics.py).
+	1322: {"ItemCollectionMetrics": `{}`},
+}
+
+func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, service *servicetest.Overrides, c readCase, b []byte) string {
 	switch c.Cmp {
 	case "qdrain", "sdrain", "segdrain":
 		return checkDrain(t, ctx, e, c, b)
 	}
 	got, err := callRead(ctx, e, c.Op, b)
-	if c.Status != 200 {
-		pe, ok := protocol.AsError(err)
-		if !ok {
-			return fmt.Sprintf(" got %v (%v)\nwant %s %q", err, jsonString(got), c.Type, c.Message)
-		}
-		if pe.Name() != c.Type || pe.Message != c.Message {
-			return fmt.Sprintf(" got %s %q\nwant %s %q", pe.Name(), pe.Message, c.Type, c.Message)
-		}
-		return ""
-	}
-	if err != nil {
-		return fmt.Sprintf(" got error %v, want success", err)
+	diff, done := service.Check(fmt.Sprintf("#%d %s", c.N, c.Op), servicetest.Answer{Type: c.Type, Message: c.Message}, answerOf(err))
+	if done || c.Status != 200 {
+		return diff
 	}
 	if c.Cmp == "error" {
 		return ""
 	}
 	want := expandJSON(t, c.Response).(map[string]any)
+	for m, v := range serviceMembers[c.N] {
+		var member any
+		if err := json.Unmarshal([]byte(v), &member); err != nil {
+			t.Fatal(err)
+		}
+		want[m] = member
+	}
 	g := asJSON(t, got).(map[string]any)
+	if c.Op == "Query" {
+		chargeEmptyQuery(want, asMap(asJSON(t, c.Request))["ConsistentRead"] == true)
+	}
 	switch c.Cmp {
 	case "exact", "set", "counts":
 		if msg := relaxLEK(t, ctx, e, c, b, g, want); msg != "" {
@@ -241,6 +270,31 @@ func checkReadCase(t *testing.T, ctx context.Context, e *engine.Engine, c readCa
 		return fmt.Sprintf(" got %s\nwant %s", truncate(jsonString(g), 1500), truncate(jsonString(want), 1500))
 	}
 	return ""
+}
+
+// chargeEmptyQuery gives the recorded answer of a Query that read nothing the
+// capacity Amazon DynamoDB charges, one minimum read (ExtendDB suite,
+// tests/test_query_emptied_partition.py; DynamoDB Local: nothing). It goes
+// on the arm that is read.
+func chargeEmptyQuery(want map[string]any, consistent bool) {
+	c := asMap(want["ConsumedCapacity"])
+	if c == nil || want["ScannedCount"] != float64(0) || c["CapacityUnits"] != float64(0) {
+		return
+	}
+	units := 0.5
+	if consistent {
+		units = 1
+	}
+	c["CapacityUnits"] = units
+	read := asMap(c["Table"])
+	for _, arm := range []string{"GlobalSecondaryIndexes", "LocalSecondaryIndexes"} {
+		for _, ix := range asMap(c[arm]) {
+			read = asMap(ix)
+		}
+	}
+	if read != nil {
+		read["CapacityUnits"] = units
+	}
 }
 
 func asMap(v any) map[string]any {

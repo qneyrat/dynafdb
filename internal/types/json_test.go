@@ -278,10 +278,23 @@ func TestValuesKey(t *testing.T) {
 	if err != nil || len(vals) != 2 || vals[":b"].N != "1" {
 		t.Fatalf("%v %v", vals, err)
 	}
-	_, err = ParseValues([]byte(`{":a":{"S":"1"},":b":{"SS":[]},":c":{}}`))
+	_, err = ParseValues([]byte(`{":a":{"S":"1"},":b":{"SS":[]},":c":{"NS":["1","1"]}}`))
 	var e *Error
-	if !errors.As(err, &e) || e.Key != ":b" || e.ClientMessage() != "ExpressionAttributeValues contains invalid value: "+MsgEmptySS+" for key :b" {
+	if !errors.As(err, &e) || e.Key != ":b" || e.ClientMessage() != MsgEmptySS {
 		t.Fatalf("got %#v", err)
+	}
+	// A value of no single type comes first, and names every fault by its
+	// entry.
+	for in, want := range map[string]string{
+		`{":a":{"S":"1"},":b":{"SS":[]},":c":{}}`:         MsgEmptyValue + " for key :c",
+		`{":a":{"N":"bob"},":b":{"M":{"k":null}}}`:        MsgNullValue + ": k is null for key :b",
+		`{":a":{"S":"x","X":"1"},":b":{"N":"\uff11bob"}}`: "The parameter cannot be converted to a numeric value: \uff11bob for key :b",
+		`{":a":{"S":"x","X":"1"},":b":{"N":""}}`:          "The parameter cannot be converted to a numeric value for key :b",
+	} {
+		_, err = ParseValues([]byte(in))
+		if !errors.As(err, &e) || !e.Untyped || e.ClientMessage() != "ExpressionAttributeValues contains invalid value: "+want {
+			t.Errorf("%s: %#v", in, err)
+		}
 	}
 	_, err = ParseValues([]byte(`{":a":null}`))
 	if !errors.As(err, &e) || e.ClientMessage() != "ExpressionAttributeValues contains invalid value: "+MsgNullValue+" for key :a" {

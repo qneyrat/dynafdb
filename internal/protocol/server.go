@@ -64,8 +64,12 @@ type Request struct {
 	Service   Service
 	Target    string // full X-Amz-Target, e.g. "DynamoDB_20120810.PutItem"
 	Operation string // "PutItem"
-	Body      []byte
-	Header    http.Header
+	// Body is what the service reads of the request (StrictBody): JSON, or
+	// empty.
+	Body   []byte
+	Header http.Header
+	// Host is http.Request.Host, the address the client used.
+	Host string
 	// RemoteAddr is http.Request.RemoteAddr.
 	RemoteAddr string
 	RequestID  string
@@ -101,26 +105,26 @@ func Typed[In, Out any](fn func(ctx context.Context, in *In) (Out, error)) Handl
 	}
 }
 
-// TypedPrecheck is Typed for the operations where DynamoDB runs some checks
-// before it validates attribute values. Unmarshal decodes the whole body
-// before returning an invalid attribute value's ValidationException (the
+// TypedPrecheck is Typed for the operations where the service runs some
+// checks before it reports an invalid attribute value. Unmarshal decodes the
+// whole body before returning the ValidationException of such a value (the
 // value is left zero, every other member is decoded); Typed returns that
-// error at once, TypedPrecheck first calls pre with the decoded input and
-// returns pre's error if any, the ValidationException otherwise. fn only
-// runs on a valid body; pre does not run then (fn does its own checks).
+// error at once, TypedPrecheck hands it to pre with the decoded input and
+// returns what pre returns: the error of an earlier check, or invalid itself
+// (pre may reword it, errors.As finds its *types.Error). fn only runs on a
+// valid body; pre does not run then (fn does its own checks).
 //
-// Observed on DynamoDB Local (testdata/local_av_precedence.json): PutItem,
-// GetItem, UpdateItem, DeleteItem, Query and Scan check TableName (missing,
-// invalid), the table's existence, ReturnValues and Query's IndexName
-// before attribute values, but parse ConditionExpression after them;
-// BatchWriteItem, BatchGetItem, TransactWriteItems and ExecuteStatement
-// validate attribute values first (use Typed).
-func TypedPrecheck[In, Out any](pre func(ctx context.Context, in *In) error, fn func(ctx context.Context, in *In) (Out, error)) Handler {
+// PutItem, GetItem, UpdateItem, DeleteItem, Query and Scan use it (package
+// engine, request.go), and the batches for the numbers of their tables and
+// requests. TransactGetItems and ExecuteStatement
+// validate attribute values first (use Typed); neither looks a table up
+// before an invalid value.
+func TypedPrecheck[In, Out any](pre func(in *In, invalid error) error, fn func(ctx context.Context, in *In) (Out, error)) Handler {
 	return func(ctx context.Context, req *Request) (any, error) {
 		in := new(In)
 		if err := Unmarshal(req.Body, in); err != nil {
 			if IsError(err, "ValidationException") {
-				if perr := pre(ctx, in); perr != nil {
+				if perr := pre(in, err); perr != nil {
 					return nil, perr
 				}
 			}
@@ -320,10 +324,10 @@ func (x *exchange) serve() {
 		x.writeError(NewUnknownOperationException())
 		return
 	}
-	x.req = &Request{Service: svc, Target: target, Operation: op, Header: r.Header,
+	x.req = &Request{Service: svc, Target: target, Operation: op, Header: r.Header, Host: r.Host,
 		RemoteAddr: r.RemoteAddr, RequestID: x.rid}
-	if hv, ok := x.s.cfg.Auth.(HeaderVerifier); ok {
-		if err := hv.VerifyHeaders(r.Context(), r); err != nil {
+	if x.s.cfg.Auth != nil {
+		if err := x.checkHeaders(svc, op); err != nil {
 			// DynamoDB reports a body that is not JSON before a missing or
 			// bad signature: as long as reading it costs little, so do we.
 			if r.ContentLength >= 0 && r.ContentLength <= maxUnauthenticatedBody {
@@ -338,7 +342,7 @@ func (x *exchange) serve() {
 					return
 				}
 			}
-			x.writeError(authError(svc, err))
+			x.writeError(err)
 			return
 		}
 	}
@@ -380,6 +384,7 @@ func (x *exchange) serve() {
 		}
 		x.req.Principal, x.req.Authenticated = p, true
 	}
+	x.req.Body = StrictBody(body) // the signature covers the body as sent
 
 	ctx = context.WithValue(ctx, ctxKey{}, x.req)
 	out, err := h(ctx, x.req)
@@ -393,6 +398,19 @@ func (x *exchange) serve() {
 		return
 	}
 	x.writeRaw(http.StatusOK, x.ct, payload, true)
+}
+
+// checkHeaders makes the checks of authentication that need no body.
+func (x *exchange) checkHeaders(svc Service, op string) error {
+	if err := checkPresigned(x.r, svc, op); err != nil {
+		return err
+	}
+	if hv, ok := x.s.cfg.Auth.(HeaderVerifier); ok {
+		if err := hv.VerifyHeaders(x.r.Context(), x.r); err != nil {
+			return authError(svc, err)
+		}
+	}
+	return nil
 }
 
 // isHealthCheck tells whether a GET is the health check of the real

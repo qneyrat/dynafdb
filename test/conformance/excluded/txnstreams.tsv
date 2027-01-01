@@ -1,0 +1,6 @@
+# suite/file regexp, test name regexp ("classname::name"), reason, separated by tabs. See ../README.md.
+^alternator/test_streams$	::test_streams_enable_error_with_tablets	Scylla's tablets: scylla_only test
+^alternator/test_batch$	::test_batch_write_item_large_broken_connection	breaks the connection inside urllib3's read_chunked, which only runs on a chunked answer (Scylla's); not the API
+^extenddb-py/test_stream_shard_ownership$	::test_allowed_stream_arn_with_another_streams_shard_reads_nothing$	not verifiable here: builds shard iterators in ExtendDB's own token format
+^extenddb-py/test_streams$	::test_unknown_stream_arn_of_an_existing_table$	not verifiable here: builds a shard iterator in ExtendDB's own token format; what it expects of DescribeStream and GetShardIterator is tested in internal/streams
+^extenddb-py/test_stream_disable_fold$	\[index-units-(enable|disable)\]	strict xfail for an operation that ExtendDB lacks (UpdateGlobalSecondaryIndex): it passes here, which counts as a failure

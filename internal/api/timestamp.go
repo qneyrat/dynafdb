@@ -8,6 +8,8 @@ import (
 	"math"
 	"strconv"
 	"time"
+
+	"github.com/qneyrat/dynafdb/internal/types"
 )
 
 // Timestamp is a point in time as the DynamoDB JSON 1.0 protocol carries it:
@@ -50,7 +52,15 @@ func appendEpochMillis(dst []byte, ms int64) []byte {
 	return append(dst, '.', byte('0'+frac/100), byte('0'+frac/10%10), byte('0'+frac%10))
 }
 
-var errTimestamp = errors.New("api: timestamp must be a JSON number of epoch seconds")
+// timestampError is the service's text for a value that is not a number.
+type timestampError string
+
+func (e timestampError) Error() string { return string(e) }
+
+// maxSeconds is about three million years. The service reads any number (10^18
+// is a date "greater than the current timestamp"); past this one it only
+// matters that it is far away.
+const maxSeconds = 1e14
 
 // UnmarshalJSON implements json.Unmarshaler. A JSON null leaves t unchanged.
 func (t *Timestamp) UnmarshalJSON(b []byte) error {
@@ -58,13 +68,18 @@ func (t *Timestamp) UnmarshalJSON(b []byte) error {
 	if string(b) == "null" {
 		return nil
 	}
-	if len(b) == 0 || b[0] == '"' {
-		return errTimestamp
+	if len(b) == 0 || b[0] != '-' && (b[0] < '0' || b[0] > '9') {
+		first := byte('"')
+		if len(b) > 0 {
+			first = b[0]
+		}
+		return timestampError(types.WrongJSONType(first, "Date"))
 	}
 	f, err := strconv.ParseFloat(string(b), 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > 1e14 {
-		return errTimestamp
+	if err != nil && !errors.Is(err, strconv.ErrRange) || math.IsNaN(f) {
+		return timestampError(types.WrongJSONType(b[0], "Date"))
 	}
+	f = max(-maxSeconds, min(maxSeconds, f))
 	t.Time = time.UnixMilli(int64(math.Round(f * 1000))).UTC()
 	return nil
 }

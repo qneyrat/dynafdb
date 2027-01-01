@@ -38,11 +38,17 @@ const (
 	MsgTxnIndexRead    = "Reads on indices are not supported within transactions."
 	MsgTxnIndexOp      = "Operations on indices are not supported in transactions"
 	MsgInvalidToken    = "Invalid NextToken"
-	MsgDuplicateItem   = "Duplicate primary key exists in table"
+	// MsgTokenRequest refuses the NextToken of another statement or of
+	// other parameters (ExtendDB suite, measured on Amazon DynamoDB).
+	MsgTokenRequest  = "NextToken does not match request"
+	MsgDuplicateItem = "Duplicate primary key exists in table"
 	// msgNoIndex: without the index name (ExtendDB suite, measured on
 	// Amazon DynamoDB; DynamoDB Local appends ": <name>").
 	msgNoIndex       = "The table does not have the specified index"
-	msgGSIConsistent = "Consistent reads are not supported on global secondary indexes"
+	msgGSIConsistent = "Strongly consistent read is not supported on Global Secondary Indexes"
+	// msgMultiKey refuses a read of an index with more than one HASH or
+	// RANGE attribute, ahead of the select list (ExtendDB suite).
+	msgMultiKey = "PartiQL statements cannot be executed on tables with multi-attribute HASH keys or multi-attribute RANGE keys."
 )
 
 // Executor runs PartiQL statements.
@@ -78,6 +84,19 @@ type compiled struct {
 	ix   *catalog.Index
 }
 
+// refused returns the refusal of the first parameter the decoder refused for
+// its content (types.Refused). It comes before the statement is read, after a
+// blank statement (ExtendDB suite, measured on Amazon DynamoDB; DynamoDB
+// Local refuses the whole request).
+func refused(params []types.AV) error {
+	for _, v := range params {
+		if v.Kind == types.KindRefused {
+			return validation(v.S)
+		}
+	}
+	return nil
+}
+
 // compile parses and analyzes a statement, then looks up its table.
 func (x *Executor) compile(ctx context.Context, stmt string, params []types.AV, inTxn bool) (*compiled, error) {
 	st, err := partiql.Parse(stmt)
@@ -95,6 +114,9 @@ func (x *Executor) bind(ctx context.Context, plan *partiql.Plan) (*compiled, err
 	name := plan.Table
 	t, err := x.Engine.TableForRequest(ctx, &name)
 	if err != nil {
+		if plan.ListErr != nil {
+			return nil, clientError(plan.ListErr)
+		}
 		return nil, err
 	}
 	c := &compiled{plan: plan, t: t}
@@ -104,9 +126,18 @@ func (x *Executor) bind(ctx context.Context, plan *partiql.Plan) (*compiled, err
 		}
 		ix := t.Index(plan.Index)
 		if ix == nil || ix.Status == catalog.StatusDeleting {
+			if plan.ListErr != nil {
+				return nil, clientError(plan.ListErr)
+			}
 			return nil, validation(msgNoIndex)
 		}
+		if len(ix.HashAttrs()) > 1 || len(ix.RangeAttrs()) > 1 {
+			return nil, validation(msgMultiKey)
+		}
 		c.ix = ix
+	}
+	if plan.ListErr != nil {
+		return nil, clientError(plan.ListErr)
 	}
 	return c, nil
 }
@@ -114,6 +145,9 @@ func (x *Executor) bind(ctx context.Context, plan *partiql.Plan) (*compiled, err
 // ExecuteStatement implements the ExecuteStatement operation.
 func (x *Executor) ExecuteStatement(ctx context.Context, in *api.ExecuteStatementInput) (*api.ExecuteStatementOutput, error) {
 	if err := statementConstraints(in); err != nil {
+		return nil, err
+	}
+	if err := refused(in.Parameters); err != nil {
 		return nil, err
 	}
 	c, err := x.compile(ctx, *in.Statement, in.Parameters, false)
@@ -126,11 +160,11 @@ func (x *Executor) ExecuteStatement(ctx context.Context, in *api.ExecuteStatemen
 			limit = int(*in.Limit)
 		}
 		consistent := in.ConsistentRead != nil && *in.ConsistentRead
-		pg, err := x.selectPage(ctx, c, consistent, limit, in.NextToken)
+		pg, err := x.selectPage(ctx, c, consistent, limit, in.NextToken, requestID(*in.Statement, in.Parameters))
 		if err != nil {
 			return nil, err
 		}
-		return &api.ExecuteStatementOutput{Items: pg.items, NextToken: pg.next,
+		return &api.ExecuteStatementOutput{Items: pg.items, NextToken: pg.next, LastEvaluatedKey: pg.last,
 			ConsumedCapacity: engine.ConsumedCapacity(pg.consumed, in.ReturnConsumedCapacity)}, nil
 	}
 	op, dup, err := x.writeOp(c, in.ReturnValuesOnConditionCheckFailure)
@@ -195,6 +229,10 @@ func (x *Executor) writeOp(c *compiled, onFail *api.ReturnValuesOnConditionCheck
 			return nil, false, err
 		}
 		op.Cond = notExists
+		// A parameter holds one level more than an attribute.
+		for _, v := range p.Item {
+			op.TooDeep = op.TooDeep || types.TooDeep(v)
+		}
 		return op, true, nil
 	case partiql.StmtUpdate:
 		key, rest, err := partiql.WriteKey(p.Cond, ks, false, p.Folded)
@@ -236,12 +274,14 @@ func (x *Executor) writeOp(c *compiled, onFail *api.ReturnValuesOnConditionCheck
 		if err != nil {
 			return nil, false, clientError(err)
 		}
-		op, err := e.PrepareDelete(t, &api.DeleteItemInput{TableName: &t.Name, Key: key, ReturnValuesOnConditionCheckFailure: onFail})
+		op, err := e.PrepareDelete(t, &api.DeleteItemInput{TableName: &t.Name, Key: key})
 		if err != nil {
 			return nil, false, err
 		}
+		// The condition alone decides: it can hold on a missing item, and a
+		// failed one never returns the item (ExtendDB suite).
 		op.Kind = engine.WriteCheck
-		op.Cond = andCond(exists, rest)
+		op.Cond = rest
 		if err := engine.CheckTrees(t, op, partiql.UpdateSize(op.Update)); err != nil {
 			return nil, false, err
 		}

@@ -1,25 +1,29 @@
 package expr
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
-// Messages of DynamoDB Local for key conditions on an index with HASH h and
-// RANGE a, b, c, d (all S), and one with HASH h1, h2 (S) and RANGE r (N),
+// Messages for key conditions on an index with HASH h and RANGE a, b, c, d
+// (all S), and one with HASH h1, h2 (S) and RANGE r (N): DynamoDB Local's,
 // probed 2026-12-21 (the engine's testdata/oracle_mgsi.json replays them end
-// to end).
+// to end), but for the count, the missed element, the duplicate and a HASH
+// attribute without equality, which are Amazon DynamoDB's (ExtendDB suite).
 func TestCheckMultiKeyCondition(t *testing.T) {
 	s := func(n string) types.KeyAttr { return types.KeyAttr{Name: n, Kind: types.KindS} }
 	idxHash, idxRange := []types.KeyAttr{s("h")}, []types.KeyAttr{s("a"), s("b"), s("c"), s("d")}
 	twoHash, twoRange := []types.KeyAttr{s("h1"), s("h2")}, []types.KeyAttr{{Name: "r", Kind: types.KindN}}
 	const (
 		typeMismatch = "One or more parameter values were invalid: Condition parameter type does not match schema type"
-		missed       = "Query condition missed key schema element"
-		notSupported = "Query key condition not supported"
-		dup          = "KeyConditionExpressions must only contain one condition per key"
+		dup          = "Invalid KeyConditionExpression: KeyConditionExpressions must only contain one condition per key"
 	)
+	missed := func(name string) string { return "Query condition missed key schema element: " + name }
+	countMsg := func(n, max int) string {
+		return fmt.Sprintf("The number of query conditions (%d) exceeds the number of key attributes defined in the schema (%d)", n, max)
+	}
 	rangeMsg := func(missing, at string) string {
 		return "RANGE key attributes " + missing + " must have equality conditions specified in the query because a condition is present on key attribute " + at
 	}
@@ -56,11 +60,11 @@ func TestCheckMultiKeyCondition(t *testing.T) {
 		{src: "h = :h AND z = :z AND b = :b", want: rangeMsg("a", "b")},
 		{src: "h = :x AND h = :y", want: dup},
 		{src: "h = :h AND a = :a AND a > :x", want: dup},
-		{src: "h = :h AND z = :z", want: missed},
-		{src: "h = :h AND a > :a AND z = :z", want: missed},
-		{src: "h = :h AND PK = :p", nums: []string{":p"}, want: missed},
-		{src: "h = :h AND a = :a AND b = :b AND c = :c AND d = :d AND z = :z", want: notSupported},
-		{src: "h > :h AND a = :a AND b = :b AND c = :c AND d = :d AND z = :z", want: notSupported},
+		{src: "h = :h AND z = :z", want: missed("a")},
+		{src: "h = :h AND a > :a AND z = :z", want: missed("b")},
+		{src: "h = :h AND PK = :p", nums: []string{":p"}, want: missed("a")},
+		{src: "h = :h AND a = :a AND b = :b AND c = :c AND d = :d AND z = :z", want: countMsg(6, 5)},
+		{src: "h > :h AND a = :a AND b = :b AND c = :c AND d = :d AND z = :z", want: countMsg(6, 5)},
 		{src: "h = :h", nums: []string{":h"}, want: typeMismatch},
 		{src: "h = :h AND b = :b", nums: []string{":h"}, want: typeMismatch},
 		{src: "h = :h AND z = :z", nums: []string{":h"}, want: typeMismatch},
@@ -70,12 +74,12 @@ func TestCheckMultiKeyCondition(t *testing.T) {
 		{two: true, src: "h1 = :x", want: hashMsg("h2")},
 		{two: true, src: "r = :r", nums: []string{":r"}, want: hashMsg("h1, h2")},
 		{two: true, src: "h1 = :x AND h2 > :y", want: hashMsg("h2")},
-		{two: true, src: "h1 > :x", want: hashMsg("h2")},
-		{two: true, src: "h2 > :x", want: hashMsg("h1")},
+		{two: true, src: "h1 > :x", want: hashMsg("h1, h2")},
+		{two: true, src: "h2 > :x", want: hashMsg("h1, h2")},
 		{two: true, src: "h1 > :x AND h2 > :y", want: hashMsg("h1, h2")},
 		{two: true, src: "h1 = :x AND z = :z AND y = :w", want: hashMsg("h2")},
-		{two: true, src: "h1 = :x AND h2 = :y AND z = :z", want: missed},
-		{two: true, src: "h1 = :x AND h2 = :y AND r = :r AND z = :z", nums: []string{":r"}, want: notSupported},
+		{two: true, src: "h1 = :x AND h2 = :y AND z = :z", want: missed("r")},
+		{two: true, src: "h1 = :x AND h2 = :y AND r = :r AND z = :z", nums: []string{":r"}, want: countMsg(4, 3)},
 		{two: true, src: "h1 = :x AND h2 = :y AND r = :r", want: typeMismatch},
 		{two: true, src: "h1 = :x AND h2 = :y AND r = :r", nums: []string{":r"}, want: "", eq: 1},
 	}

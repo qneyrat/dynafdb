@@ -93,7 +93,8 @@
 //
 // Not followed: the real service also accepts query-string (presigned)
 // authentication, which is not supported here (a request without
-// Authorization header is a missing token whatever its query), and its front
+// Authorization header is a missing token whatever its query; package protocol
+// refuses the two together), and its front
 // end rejects a repeated Authorization header with an HTML 400 (net/http
 // keeps the first one).
 //

@@ -6,7 +6,6 @@ import (
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
 	"github.com/qneyrat/dynafdb/internal/api"
-	"github.com/qneyrat/dynafdb/internal/protocol"
 )
 
 // Support for tables created by another package than the control plane
@@ -16,12 +15,14 @@ import (
 // returns the descriptor it describes, without identity, prefix nor dates
 // (status ACTIVE). Restores build a CreateTableInput from a backup and its
 // overrides and validate it with the same rules as CreateTable.
-func ValidateCreate(in *api.CreateTableInput) (*Table, error) { return validateCreate(in) }
+func (c *Catalog) ValidateCreate(in *api.CreateTableInput) (*Table, error) {
+	return validateCreate(in, c.cfg.Region)
+}
 
 // CreateTx creates table t (ID, name, status and dates set by the caller,
 // any status) in tr: its prefix is allocated by the directory layer and the
 // descriptor saved. A table of the same name is ResourceInUseException
-// MsgTableExists, except one with t's ID (our own commit replayed after an
+// TableExists, except one with t's ID (our own commit replayed after an
 // unknown result), which is returned as it is. Do not read the metadata
 // version in tr afterwards (Save).
 func (c *Catalog) CreateTx(tr fdb.Transaction, t *Table) (*Table, error) {
@@ -33,7 +34,7 @@ func (c *Catalog) CreateTx(tr fdb.Transaction, t *Table) (*Table, error) {
 		if cur.ID == t.ID {
 			return cur, nil
 		}
-		return nil, protocol.NewResourceInUseException(MsgTableExists)
+		return nil, TableExists(t.Name)
 	}
 	nt := t.Clone()
 	if err := c.guardCreate(tr, nt); err != nil { // placement.go

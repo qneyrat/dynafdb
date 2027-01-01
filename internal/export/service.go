@@ -301,15 +301,11 @@ func fileName(parts ...any) string {
 // ---- Errors. DynamoDB Local implements none of these operations
 // (UnknownOperationException); names come from the API model, texts from
 // the API reference when it gives one, else they are ours. None is
-// verified against the service but the account text (measured by
-// ExtendDB).
+// verified against the service.
 
 const (
 	msgExportConflict = "There was a conflict when writing to the specified S3 bucket."
 	msgImportConflict = "There was a conflict when importing from the specified S3 source. This can occur when the current import conflicts with a previous import request that had the same client token."
-	// Measured by ExtendDB on DynamoDB for export operations with a table
-	// ARN of another account (docs/differences-from-dynamodb.md).
-	msgOtherAccount = "This action is only supported by accounts that match the resource owner’s account."
 	// The FailureMessage of an import with refused rows (ExtendDB measured
 	// FailureCode ItemValidationError and this prefix; the end is the
 	// service's pointer to CloudWatch, not verified).
@@ -360,8 +356,8 @@ func (s *Service) tableFromARN(arn string) (string, error) {
 	if len(parts) != 6 || parts[0] != "arn" || parts[2] != "dynamodb" || !strings.HasPrefix(parts[5], "table/") || strings.Contains(parts[5][len("table/"):], "/") || parts[5] == "table/" {
 		return "", validation("Invalid TableArn: " + arn) // not verified
 	}
-	if parts[4] != s.cat.Config().Account {
-		return "", validation(msgOtherAccount)
+	if parts[4] != s.cat.Config().Account { // an account the service does not know (measured by ExtendDB)
+		return "", protocol.NewAccessDeniedException(catalog.MsgAccessDenied)
 	}
 	if parts[3] != s.cat.Config().Region {
 		return "", ddbError("TableNotFoundException", "Table not found: "+parts[5][len("table/"):]) // not verified

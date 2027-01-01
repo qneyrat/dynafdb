@@ -75,7 +75,7 @@ func TestE2ETTL(t *testing.T) {
 	}
 	_, err = c.UpdateTimeToLive(ctx, &dynamodb.UpdateTimeToLiveInput{TableName: tn,
 		TimeToLiveSpecification: &ddb.TimeToLiveSpecification{AttributeName: aws.String("other"), Enabled: aws.Bool(true)}})
-	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "ValidationException" || ae.ErrorMessage() != "TimeToLive is active on a different AttributeName" {
+	if ae := apiErr(err); ae == nil || ae.ErrorCode() != "ValidationException" || ae.ErrorMessage() != "TimeToLive is active on a different AttributeName: current AttributeName is expires" {
 		t.Fatalf("different attribute: %v", err)
 	}
 	// The expired item is still readable until the sweep runs.

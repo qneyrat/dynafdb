@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -306,7 +307,6 @@ func TestTokenMismatchOrder(t *testing.T) {
 	mismatch := map[string][]api.TransactWriteItem{
 		"duplicate item": {put("tto", "b"), {Delete: &api.Delete{TableName: api.Ptr("tto"), Key: key("b")}}},
 		"missing table":  {put("tto-missing", "b")},
-		"invalid name":   {put("x", "b")},
 		"null item":      {{Put: &api.Put{TableName: api.Ptr("tto")}}},
 		"null condition": {{ConditionCheck: &api.ConditionCheck{TableName: api.Ptr("tto"), Key: key("a")}}},
 		"bad on failure": {{Put: &api.Put{TableName: api.Ptr("tto"), Item: key("b"), ReturnValuesOnConditionCheckFailure: api.Ptr(api.ReturnValuesOnConditionCheckFailure("BAD"))}}},
@@ -321,7 +321,9 @@ func TestTokenMismatchOrder(t *testing.T) {
 	// Expression errors and sizes come first.
 	cond := api.TransactWriteItem{Put: &api.Put{TableName: api.Ptr("tto"), Item: key("b"), ConditionExpression: api.Ptr("attribute_exists(")}}
 	big := api.TransactWriteItem{Put: &api.Put{TableName: api.Ptr("tto"), Item: types.Item{"pk": types.S("b"), "big": types.S(strings.Repeat("x", 410000))}}}
-	for name, it := range map[string]api.TransactWriteItem{"syntax": cond, "item size": big} {
+	// So does a bad TableName: a constraint of the API model (Amazon
+	// DynamoDB; DynamoDB Local reports the mismatch).
+	for name, it := range map[string]api.TransactWriteItem{"syntax": cond, "item size": big, "invalid name": put("x", "b")} {
 		_, err := e.x.TransactWriteItems(ctx, &api.TransactWriteItemsInput{ClientRequestToken: tok, TransactItems: []api.TransactWriteItem{it}}, nil)
 		if !protocol.IsError(err, "ValidationException") {
 			t.Errorf("%s: got %v, want ValidationException", name, err)
@@ -569,9 +571,9 @@ func TestHundredActions(t *testing.T) {
 	}
 }
 
-// TransactGetItems: a key value of a non-key type, an empty string or an
-// oversized value is a plain ValidationException, as on DynamoDB Local;
-// other key errors keep the cancellation with a ValidationError reason.
+// TransactGetItems: an empty key value is a plain ValidationException, every
+// other key error a cancellation with a ValidationError reason (ExtendDB
+// suite, tests/test_transaction_key_size_validation.py).
 func TestGetKeyErrors(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t, "tgk")
@@ -580,9 +582,7 @@ func TestGetKeyErrors(t *testing.T) {
 			{Get: &api.Get{TableName: api.Ptr("tgk"), Key: key("a")}}, {Get: &api.Get{TableName: api.Ptr("tgk"), Key: k}}}}
 	}
 	for name, k := range map[string]types.Item{
-		"invalid type": {"pk": types.Bool(true)},
-		"empty":        {"pk": types.S("")},
-		"too large":    {"pk": types.S(strings.Repeat("x", 2049))},
+		"empty": {"pk": types.S("")},
 	} {
 		_, err := e.x.TransactGetItems(ctx, get(k))
 		if !protocol.IsError(err, "ValidationException") {
@@ -590,6 +590,8 @@ func TestGetKeyErrors(t *testing.T) {
 		}
 	}
 	for name, k := range map[string]types.Item{
+		"invalid type":  {"pk": types.Bool(true)},
+		"too large":     {"pk": types.S(strings.Repeat("x", 2049))},
 		"type mismatch": {"pk": types.N("1")},
 		"extra":         {"pk": types.S("b"), "x": types.S("y")},
 	} {
@@ -635,5 +637,79 @@ func TestTokenReplayRecreatedTable(t *testing.T) {
 		if err != nil || len(out.ConsumedCapacity) != 1 {
 			t.Fatalf("#%d: %v %+v", i, err, out)
 		}
+	}
+}
+
+// The phases of TransactWriteItems: the tables, then the keys with their
+// first fault alone, then the duplicates, and only then the items, whose
+// faults are reasons (ExtendDB suite, tests/test_transact_write_phase_order.py).
+func TestWritePhases(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, "phase")
+	put := func(table string, it types.Item) api.TransactWriteItem {
+		return api.TransactWriteItem{Put: &api.Put{TableName: api.Ptr(table), Item: it}}
+	}
+	update := func(pk, u string, vals types.Values) api.TransactWriteItem {
+		return api.TransactWriteItem{Update: &api.Update{TableName: api.Ptr("phase"), Key: key(pk), UpdateExpression: api.Ptr(u), ExpressionAttributeValues: vals}}
+	}
+	fails := api.TransactWriteItem{ConditionCheck: &api.ConditionCheck{TableName: api.Ptr("phase"), Key: key("absent"), ConditionExpression: api.Ptr("attribute_exists(pk)")}}
+	badKey := put("phase", types.Item{"pk": types.N("1")})
+	one := types.Values{":n": types.N("1")}
+	if _, err := e.x.TransactWriteItems(ctx, &api.TransactWriteItemsInput{TransactItems: []api.TransactWriteItem{
+		put("phase", types.Item{"pk": types.S("s"), "s": types.S("text")})}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		items []api.TransactWriteItem
+		typ   string
+		codes []string
+	}{
+		{"a missing table before a wrong key", []api.TransactWriteItem{badKey, put("nowhere", key("a"))}, "ResourceNotFoundException", nil},
+		{"the first key fault alone", []api.TransactWriteItem{fails, badKey, badKey}, "TransactionCanceledException", []string{"None", "ValidationError", "None"}},
+		{"a wrong key before duplicates", []api.TransactWriteItem{put("phase", key("a")), put("phase", key("a")), badKey}, "TransactionCanceledException", []string{"None", "None", "ValidationError"}},
+		{"duplicates before the items", []api.TransactWriteItem{fails, put("phase", key("a")), put("phase", key("a"))}, "ValidationException", nil},
+		{"an update of the key", []api.TransactWriteItem{fails, update("a", "SET pk = :n", one)}, "TransactionCanceledException", []string{"None", "ValidationError"}},
+		{"an update that cannot apply, with the other reasons", []api.TransactWriteItem{fails, update("s", "ADD s :n", one), update("b", "SET x = y", nil)},
+			"TransactionCanceledException", []string{"ConditionalCheckFailed", "ValidationError", "ValidationError"}},
+	} {
+		c.items = append(c.items[:len(c.items):len(c.items)], put("phase", key("written")))
+		if c.codes != nil {
+			c.codes = append(c.codes, "None")
+		}
+		_, err := e.x.TransactWriteItems(ctx, &api.TransactWriteItemsInput{TransactItems: c.items}, nil)
+		if !protocol.IsError(err, c.typ) || !slices.Equal(reasonCodes(err), c.codes) {
+			t.Errorf("%s: got %v %v, want %s %v", c.name, err, reasonCodes(err), c.typ, c.codes)
+		}
+	}
+	out, err := e.eng.GetItem(ctx, &api.GetItemInput{TableName: api.Ptr("phase"), Key: key("written")})
+	if err != nil || out.Item != nil {
+		t.Errorf("a cancelled transaction wrote %v (%v)", out, err)
+	}
+	for _, tok := range []string{"", strings.Repeat("x", 37)} {
+		if _, err := e.x.TransactWriteItems(ctx, &api.TransactWriteItemsInput{ClientRequestToken: &tok, TransactItems: []api.TransactWriteItem{put("phase", key("a"))}}, nil); !protocol.IsError(err, "ValidationException") {
+			t.Errorf("token of %d characters: got %v", len(tok), err)
+		}
+	}
+}
+
+// TransactGetItems leaves out an Item of which the projection keeps
+// nothing; a SELECT of a transaction gives an empty one.
+func TestEmptyProjection(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, "proj")
+	if _, err := e.x.TransactWriteItems(ctx, &api.TransactWriteItemsInput{TransactItems: []api.TransactWriteItem{addN("proj", "a", 1)}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	in := &api.TransactGetItemsInput{TransactItems: []api.TransactGetItem{
+		{Get: &api.Get{TableName: api.Ptr("proj"), Key: key("a"), ProjectionExpression: api.Ptr("nothing")}},
+		{Get: &api.Get{TableName: api.Ptr("proj"), Key: key("absent")}}}}
+	out, err := e.x.TransactGetItems(ctx, in)
+	if err != nil || out.Responses[0].Item != nil || out.Responses[1].Item != nil {
+		t.Errorf("TransactGetItems: %+v %v", out, err)
+	}
+	out, err = e.x.ReadPartiQL(ctx, in)
+	if err != nil || out.Responses[0].Item == nil || len(out.Responses[0].Item) != 0 || out.Responses[1].Item != nil {
+		t.Errorf("ReadPartiQL: %+v %v", out, err)
 	}
 }

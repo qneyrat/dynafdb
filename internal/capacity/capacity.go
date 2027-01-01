@@ -145,16 +145,11 @@ func (c *Consumed) Merge(o Consumed) {
 	}
 }
 
-// Scale multiplies every amount by f (Transactional uses f = 2).
-func (c *Consumed) Scale(f float64) {
-	c.Table *= f
-	for k := range c.GSI {
-		c.GSI[k] *= f
-	}
-	for k := range c.LSI {
-		c.LSI[k] *= f
-	}
-}
+// ScaleTable multiplies the units of the table by f (a transaction uses
+// TransactionMultiplier). Those of the indexes stay: a transaction charges
+// them as an UpdateItem (ExtendDB suite, measured on Amazon DynamoDB;
+// DynamoDB Local doubles them too).
+func (c *Consumed) ScaleTable(f float64) { c.Table *= f }
 
 // Total returns the units of the table and all its indexes.
 func (c Consumed) Total() float64 {

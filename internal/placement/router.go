@@ -2,7 +2,6 @@ package placement
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -372,7 +371,7 @@ type refs struct {
 
 func readRefs(body []byte) refs {
 	var r refs
-	_ = json.Unmarshal(body, &r) // syntax was checked by protocol; type errors leave members nil
+	protocol.Peek(body, &r)
 	return r
 }
 

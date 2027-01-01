@@ -3,6 +3,7 @@ package engine_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/qneyrat/dynafdb/internal/engine"
 	"github.com/qneyrat/dynafdb/internal/fdbx/fdbtest"
 	"github.com/qneyrat/dynafdb/internal/protocol"
+	"github.com/qneyrat/dynafdb/internal/servicetest"
 )
 
 type itemCase struct {
@@ -52,6 +54,17 @@ func newEngine(t *testing.T) (*engine.Engine, *catalog.Catalog) {
 		t.Fatal(err)
 	}
 	return engine.New(cat), cat
+}
+
+// answerOf is err as the overrides of package servicetest record it.
+func answerOf(err error) servicetest.Answer {
+	if err == nil {
+		return servicetest.Answer{}
+	}
+	if e, ok := protocol.AsError(err); ok {
+		return servicetest.Answer{Type: e.Name(), Message: e.Message}
+	}
+	return servicetest.Answer{Type: "InternalServerError", Message: err.Error()}
 }
 
 func callItem(ctx context.Context, e *engine.Engine, op string, body []byte) (any, error) {
@@ -131,6 +144,7 @@ func TestOracleItems(t *testing.T) {
 	if err := json.Unmarshal(b, &cases); err != nil {
 		t.Fatal(err)
 	}
+	service := servicetest.Load(t, "oracle_items")
 	for _, c := range cases {
 		var req any
 		if err := json.Unmarshal(c.Request, &req); err != nil {
@@ -145,15 +159,13 @@ func TestOracleItems(t *testing.T) {
 				t.Errorf("#%d %s: want an error (Local: 500)", c.N, label)
 			}
 		case c.Status != 200:
-			pe, ok := protocol.AsError(err)
-			if !ok {
-				t.Errorf("#%d %s: want %s %q, got %v", c.N, label, c.Type, c.Message, err)
+			if diff, done := service.Check(fmt.Sprintf("#%d %s", c.N, c.Op), servicetest.Answer{Type: c.Type, Message: c.Message}, answerOf(err)); done {
+				if diff != "" {
+					t.Errorf("%s:\n%s", label, diff)
+				}
 				continue
 			}
-			if pe.Name() != c.Type || pe.Message != c.Message {
-				t.Errorf("#%d %s:\n got %s %q\nwant %s %q", c.N, label, pe.Name(), pe.Message, c.Type, c.Message)
-				continue
-			}
+			pe, _ := protocol.AsError(err)
 			var wantItem, gotItem any
 			if c.Item != nil {
 				_ = json.Unmarshal(c.Item, &wantItem)
@@ -165,8 +177,10 @@ func TestOracleItems(t *testing.T) {
 				t.Errorf("#%d %s: Item %v, want %v", c.N, label, gotItem, wantItem)
 			}
 		default:
-			if err != nil {
-				t.Errorf("#%d %s: want success, got %v", c.N, label, err)
+			if diff, done := service.Check(fmt.Sprintf("#%d %s", c.N, c.Op), servicetest.Answer{}, answerOf(err)); done {
+				if diff != "" {
+					t.Errorf("%s:\n%s", label, diff)
+				}
 				continue
 			}
 			var want any

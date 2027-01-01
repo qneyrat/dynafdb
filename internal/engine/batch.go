@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/apple/foundationdb/bindings/go/src/fdb"
 
@@ -45,6 +46,107 @@ const (
 	msgBatchWriteNoList  = "The batch write request list for a table cannot be null or empty: %s"
 )
 
+// checkBatch checks what the service reads of a batch before its attribute
+// values: the enums, the names of the tables, then the numbers of tables and
+// of requests per table (faults). It returns the requests by table name.
+func checkBatch[V any](e *Engine, m map[string]V, write bool, empty string, faults func(map[string]V) error, enums ...error) (map[string]V, error) {
+	for _, err := range enums {
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(m) == 0 {
+		return nil, validation(empty)
+	}
+	items, err := resolveBatchNames(m, e.Catalog.Config().Account, write)
+	if err != nil {
+		return nil, err
+	}
+	return items, faults(m)
+}
+
+func (e *Engine) checkBatchGet(in *api.BatchGetItemInput) (map[string]api.KeysAndAttributes, error) {
+	return checkBatch(e, in.RequestItems, false, MsgBatchGetEmpty, batchGetCounts, checkReturnConsumedCapacity(in.ReturnConsumedCapacity))
+}
+
+func (e *Engine) checkBatchWrite(in *api.BatchWriteItemInput) (map[string][]api.WriteRequest, error) {
+	return checkBatch(e, in.RequestItems, true, MsgBatchWriteEmpty, batchWriteCounts,
+		checkReturnConsumedCapacity(in.ReturnConsumedCapacity), checkReturnItemCollectionMetrics(in.ReturnItemCollectionMetrics))
+}
+
+// batchGetCounts refuses more than MaxBatchGetKeys tables, and a table with
+// more keys than that or none; a missing list has its own message (ExtendDB
+// suite, tests/python/test_batch.py).
+func batchGetCounts(m map[string]api.KeysAndAttributes) error {
+	var c protocol.Constraints
+	if len(m) > MaxBatchGetKeys {
+		c.At("RequestItems", protocol.MaxLength(MaxBatchGetKeys))
+	}
+	for _, name := range sortedNames(m) {
+		switch n := len(m[name].Keys); {
+		case n > MaxBatchGetKeys:
+			c.At("RequestItems."+name+".member.Keys", protocol.MaxLength(MaxBatchGetKeys))
+		case n == 0 && m[name].Keys != nil:
+			c.At("RequestItems."+name+".member.Keys", protocol.MinLength(1))
+		}
+	}
+	return c.Err()
+}
+
+// batchWriteCounts is batchGetCounts for the lists of a BatchWriteItem: the
+// older form of the message, which gives the whole request.
+func batchWriteCounts(m map[string][]api.WriteRequest) error {
+	names := sortedNames(m)
+	lists := false
+	for _, name := range names {
+		lists = lists || len(m[name]) > MaxBatchWrites || m[name] != nil && len(m[name]) == 0
+	}
+	if !lists && len(m) <= MaxBatchWrites {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, name := range names {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(name + "=[")
+		for j := range m[name] {
+			if j > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString("WriteRequest")
+		}
+		b.WriteByte(']')
+	}
+	b.WriteByte('}')
+	var c protocol.Constraints
+	if len(m) > MaxBatchWrites {
+		c.Value(b.String(), "requestItems", protocol.MaxLength(MaxBatchWrites))
+	}
+	if lists {
+		c.Value(b.String(), "requestItems", "Map value must satisfy constraint: ["+protocol.MaxLength(MaxBatchWrites)+", "+protocol.MinLength(1)+"]")
+	}
+	return c.Err()
+}
+
+// PrecheckBatchGet and PrecheckBatchWrite return the error of a batch whose
+// attribute values do not all decode (PrecheckItem): a fault checkBatch
+// finds, else invalid.
+func (e *Engine) PrecheckBatchGet(in *api.BatchGetItemInput, invalid error) error {
+	if _, err := e.checkBatchGet(in); err != nil {
+		return err
+	}
+	return invalid
+}
+
+func (e *Engine) PrecheckBatchWrite(in *api.BatchWriteItemInput, invalid error) error {
+	if _, err := e.checkBatchWrite(in); err != nil {
+		return err
+	}
+	return invalid
+}
+
 type batchGetTable struct {
 	name       string
 	t          *catalog.Table
@@ -58,22 +160,17 @@ type batchGetTable struct {
 // one snapshot transaction (parallel reads); items beyond BatchGetBytes of
 // response are returned in UnprocessedKeys.
 func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*api.BatchGetItemOutput, error) {
-	if len(in.RequestItems) == 0 {
-		return nil, validation(MsgBatchGetEmpty)
-	}
-	items, err := resolveBatchNames(in.RequestItems)
+	items, err := e.checkBatchGet(in)
 	if err != nil {
 		return nil, err
 	}
 	in = &api.BatchGetItemInput{RequestItems: items, ReturnConsumedCapacity: in.ReturnConsumedCapacity}
-	// DynamoDB Local checks every table's name, key list and duplicate keys
-	// (as given) first, then the number of keys, the tables' existence, and
-	// each table's keys against its schema and its projection.
 	names := sortedNames(in.RequestItems)
-	// Before anything else: ExpressionAttributeNames without a
-	// ProjectionExpression in a table, then expression and legacy
-	// projections mixed across the tables (DynamoDB Local; ExtendDB suite,
-	// tests/test_batch_operations.py).
+	// In this order (ExtendDB suite, tests/test_batch_operations.py):
+	// ExpressionAttributeNames without a ProjectionExpression in a table,
+	// expression and legacy projections mixed across the tables, duplicate
+	// keys as given, every projection, the number of keys in all, then what
+	// needs the tables: their existence and each key against its schema.
 	anyLegacy, anyExpr := false, false
 	for _, name := range names {
 		ka := in.RequestItems[name]
@@ -88,9 +185,6 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 	}
 	for _, name := range names {
 		ka := in.RequestItems[name]
-		if err := catalog.CheckTableName(&name); err != nil {
-			return nil, err
-		}
 		if len(ka.Keys) == 0 {
 			return nil, validation(fmt.Sprintf(msgBatchGetNoKeys, name))
 		}
@@ -103,20 +197,30 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 		}
 	}
 	n := 0
-	for _, ka := range in.RequestItems {
+	projs := make([]*Projector, len(names))
+	for i, name := range names {
+		ka := in.RequestItems[name]
 		n += len(ka.Keys)
+		if projs[i], err = ParseReadProjection(ka.ProjectionExpression, ka.AttributesToGet, ka.ExpressionAttributeNames); err != nil {
+			return nil, err
+		}
 	}
 	if n > MaxBatchGetKeys {
 		return nil, validation(MsgBatchGetTooMany)
 	}
 	tables := make([]*batchGetTable, 0, len(names))
-	for _, name := range names {
+	for i, name := range names {
 		ka := in.RequestItems[name]
 		t, err := e.TableForRequest(ctx, &name)
 		if err != nil {
 			return nil, err
 		}
-		tables = append(tables, &batchGetTable{name: name, t: t, req: ka, consistent: ka.ConsistentRead != nil && *ka.ConsistentRead})
+		tables = append(tables, &batchGetTable{name: name, t: t, req: ka, proj: projs[i], consistent: ka.ConsistentRead != nil && *ka.ConsistentRead})
+	}
+	for _, bt := range tables {
+		if err := bt.proj.CheckKeyPaths(bt.t); err != nil {
+			return nil, err
+		}
 	}
 	for _, bt := range tables {
 		seen := map[string]bool{}
@@ -134,11 +238,6 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 			seen[string(p)] = true
 			bt.keys = append(bt.keys, types.KeyOf(k, bt.t.KeySchema))
 		}
-		proj, err := PrepareProjection(bt.t, bt.req.ProjectionExpression, bt.req.AttributesToGet, bt.req.ExpressionAttributeNames)
-		if err != nil {
-			return nil, err
-		}
-		bt.proj = proj
 	}
 	if ValidateOnly(ctx) { // placement.go
 		return &api.BatchGetItemOutput{}, nil
@@ -189,6 +288,9 @@ func (e *Engine) BatchGetItem(ctx context.Context, in *api.BatchGetItemInput) (*
 		c := tally.Table(bt.name)
 		for j, s := range stored[i] {
 			if s.Item == nil {
+				// An absent key costs the minimum read (ExtendDB suite,
+				// tests/test_legacy_condition_parity.py).
+				c.AddTable(capacity.ReadUnits(0, bt.consistent))
 				continue
 			}
 			if total+s.Size > BatchGetBytes {
@@ -246,10 +348,57 @@ func consumedList(t *capacity.Tally, mode *api.ReturnConsumedCapacity) []api.Con
 
 // batchWrite is one validated request of a BatchWriteItem.
 type batchWrite struct {
-	table string
-	req   api.WriteRequest
-	op    *WriteOp
-	size  int
+	table  string
+	req    api.WriteRequest
+	parsed *writeRequest
+	op     *WriteOp
+	size   int
+}
+
+// parse is the request stage of w (request.go).
+func (w *batchWrite) parse() (err error) {
+	put, del := w.req.PutRequest, w.req.DeleteRequest
+	switch {
+	case (put == nil) == (del == nil):
+		return validation(types.MsgMultipleTypes)
+	case put != nil && put.Item == nil, del != nil && del.Key == nil:
+		return validation(types.MsgNullValue)
+	case put != nil && len(put.Item) == 0:
+		return validation(MsgPutItemNull)
+	case put != nil:
+		w.parsed, err = parseWriteEntry(putMembers(w.put()))
+	default:
+		w.parsed, err = parseWriteEntry(deleteMembers(w.delete()))
+	}
+	return err
+}
+
+func (w *batchWrite) put() *api.PutItemInput {
+	return &api.PutItemInput{TableName: &w.table, Item: w.req.PutRequest.Item}
+}
+
+func (w *batchWrite) delete() *api.DeleteItemInput {
+	return &api.DeleteItemInput{TableName: &w.table, Key: w.req.DeleteRequest.Key}
+}
+
+// bind checks w against its table and sets its operation.
+func (w *batchWrite) bind(e *Engine, t *catalog.Table) (err error) {
+	if w.req.PutRequest == nil {
+		if w.op, err = bindDelete(t, w.delete(), w.parsed); err == nil {
+			w.size = types.ItemSize(w.op.Key)
+		}
+		return err
+	}
+	in := w.put()
+	if types.ItemSize(in.Item) <= types.MaxItemSize { // bindPut refuses a larger item first
+		if err := types.KeySchemaError(types.ValidateItemKey(in.Item, t.KeySchema)); err != nil {
+			return clientError(err)
+		}
+	}
+	if w.op, err = e.bindPut(t, in, w.parsed); err == nil {
+		w.size = types.ItemSize(w.op.Item)
+	}
+	return err
 }
 
 // BatchWriteItem implements the BatchWriteItem operation. Every request is
@@ -264,77 +413,54 @@ type batchWrite struct {
 // processed. A group whose outcome stays unknown fails the request: its
 // requests may have been applied, so they are never reported unprocessed.
 func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput) (*api.BatchWriteItemOutput, error) {
-	if len(in.RequestItems) == 0 {
-		return nil, validation(MsgBatchWriteEmpty)
-	}
-	items, err := resolveBatchNames(in.RequestItems)
+	items, err := e.checkBatchWrite(in)
 	if err != nil {
 		return nil, err
 	}
 	in = &api.BatchWriteItemInput{RequestItems: items, ReturnConsumedCapacity: in.ReturnConsumedCapacity, ReturnItemCollectionMetrics: in.ReturnItemCollectionMetrics}
-	n := 0
-	for _, l := range in.RequestItems {
-		n += len(l)
-	}
-	if n > MaxBatchWrites {
-		return nil, validation(MsgBatchWriteTooMany)
-	}
+	// The body of every request, their number, then the tables, and each
+	// request against its table.
 	names := sortedNames(in.RequestItems)
-	tables := make(map[string]*catalog.Table, len(names))
+	var writes []batchWrite
 	for _, name := range names {
-		if err := catalog.CheckTableName(&name); err != nil {
-			return nil, err
-		}
 		if len(in.RequestItems[name]) == 0 {
 			return nil, validation(fmt.Sprintf(msgBatchWriteNoList, name))
 		}
-		t, err := e.TableForRequest(ctx, &name)
-		if err != nil {
-			return nil, err
-		}
-		tables[name] = t
-	}
-	var writes []batchWrite
-	for _, name := range names {
-		t := tables[name]
-		seen := map[string]bool{}
 		for _, r := range in.RequestItems[name] {
 			w := batchWrite{table: name, req: r}
-			switch {
-			case (r.PutRequest == nil) == (r.DeleteRequest == nil):
-				return nil, validation(types.MsgMultipleTypes)
-			case r.PutRequest != nil:
-				if r.PutRequest.Item == nil {
-					return nil, validation(types.MsgNullValue)
-				}
-				if len(r.PutRequest.Item) == 0 {
-					return nil, validation(MsgPutItemNull)
-				}
-				op, err := e.PreparePut(t, &api.PutItemInput{TableName: &name, Item: r.PutRequest.Item})
-				if err != nil {
-					return nil, err
-				}
-				w.op, w.size = op, types.ItemSize(op.Item)
-			default:
-				if r.DeleteRequest.Key == nil {
-					return nil, validation(types.MsgNullValue)
-				}
-				op, err := e.PrepareDelete(t, &api.DeleteItemInput{TableName: &name, Key: r.DeleteRequest.Key})
-				if err != nil {
-					return nil, err
-				}
-				w.op, w.size = op, types.ItemSize(op.Key)
+			if err := w.parse(); err != nil {
+				return nil, err
 			}
-			p, err := keys.ItemPrefix(t.Prefix, t.KeySchema, w.op.Key)
-			if err != nil {
-				return nil, clientError(err)
-			}
-			if seen[string(p)] {
-				return nil, validation(MsgBatchDuplicates)
-			}
-			seen[string(p)] = true
 			writes = append(writes, w)
 		}
+	}
+	if len(writes) > MaxBatchWrites {
+		return nil, validation(MsgBatchWriteTooMany)
+	}
+	tables := make(map[string]*catalog.Table, len(names))
+	for _, name := range names {
+		if tables[name], err = e.TableForRequest(ctx, &name); err != nil {
+			return nil, err
+		}
+	}
+	seen := map[string]map[string]bool{} // key prefixes by table
+	for i := range writes {
+		w := &writes[i]
+		t := tables[w.table]
+		if err := w.bind(e, t); err != nil {
+			return nil, err
+		}
+		p, err := keys.ItemPrefix(t.Prefix, t.KeySchema, w.op.Key)
+		if err != nil {
+			return nil, clientError(err)
+		}
+		if seen[w.table][string(p)] {
+			return nil, validation(MsgBatchDuplicates)
+		}
+		if seen[w.table] == nil {
+			seen[w.table] = map[string]bool{}
+		}
+		seen[w.table][string(p)] = true
 	}
 
 	if ValidateOnly(ctx) { // placement.go
@@ -351,11 +477,13 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	}
 	now := e.Now()
 	var (
-		tally    capacity.Tally
-		done     int
-		failed   []batchWrite
-		firstErr error
-		protoErr error
+		tally capacity.Tally
+		done  int
+		// collections of the committed writes
+		collections = NewCollections(in.ReturnItemCollectionMetrics)
+		failed      []batchWrite
+		firstErr    error
+		protoErr    error
 		// unknown is the error of a group whose outcome could not be
 		// settled: the request fails with it.
 		unknown error
@@ -412,6 +540,7 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 		}
 		done += len(ws)
 		for i, w := range ws {
+			collections.Add(w.op.Table, w.op.Key)
 			tally.Table(w.table).Merge(consumed[i])
 		}
 	}
@@ -446,6 +575,9 @@ func (e *Engine) BatchWriteItem(ctx context.Context, in *api.BatchWriteItemInput
 	}
 	capacity.RecordTally(ctx, capacity.Write, &tally)
 	out.ConsumedCapacity = consumedList(&tally, in.ReturnConsumedCapacity)
+	if collections != nil {
+		out.ItemCollectionMetrics = collections.Tables
+	}
 	return out, nil
 }
 
@@ -584,32 +716,76 @@ func (e *Engine) writeGroup(ctx context.Context, origin Origin, now time.Time, t
 	return res, nil
 }
 
-// resolveBatchNames accepts table ARNs as RequestItems keys
-// (catalog.ResolveTableName): the request then goes on, and is answered,
-// under the bare table names, as DynamoDB Local does ("Responses" keyed by
-// the name). When an ARN and the bare name of one table are both given,
-// the keys are kept as sent (the ARN then fails the name check).
-func resolveBatchNames[V any](m map[string]V) (map[string]V, error) {
-	arn := false
-	for k := range m {
-		if strings.HasPrefix(k, "arn:") {
-			arn = true
-			break
+// MsgBatchAccounts refuses a BatchWriteItem over the tables of two accounts.
+const MsgBatchAccounts = "Invalid request! All tables in the request must be from a single account."
+
+// checkBatchNames checks the keys of RequestItems, table names or table
+// ARNs. The service prints its own dump of the whole map as the value; ours
+// names the key at fault. A write to a table ARN of another account is
+// refused as such, a read is not.
+func checkBatchNames(names []string, account string, write bool) error {
+	for _, k := range names {
+		var c protocol.Constraints
+		if n := utf8.RuneCountInString(k); n >= 1 && n <= 1024 {
+			continue
+		}
+		if write {
+			c.Value("{"+k+"=...}", "requestItems", "Map keys must satisfy constraint: ["+protocol.MaxLength(1024)+", "+protocol.MinLength(1)+"]")
+		} else {
+			catalog.AddNameBounds(&c, k, "RequestItems."+k)
+		}
+		if err := c.Err(); err != nil {
+			return err
 		}
 	}
-	if !arn {
-		return m, nil
+	if write {
+		accounts := map[string]bool{}
+		for _, k := range names {
+			if a, ok := catalog.ARNAccount(k); ok {
+				accounts[a] = true
+			} else {
+				accounts[account] = true
+			}
+		}
+		if len(accounts) > 1 {
+			return validation(MsgBatchAccounts)
+		}
+	}
+	for _, k := range names {
+		if write && catalog.ForeignTableARN(k, account) {
+			return protocol.NewAccessDeniedException(catalog.MsgAccessDenied)
+		}
+		if m := catalog.BatchKeyFault(k); m != "" {
+			var c protocol.Constraints
+			c.Value("{"+k+"=...}", "requestItems", m)
+			return c.Err()
+		}
+	}
+	return nil
+}
+
+// resolveBatchNames checks the keys of RequestItems and replaces table ARNs
+// by table names: the request goes on, and is answered, under the names, as
+// DynamoDB Local does ("Responses" keyed by the name). A table given twice,
+// by its name and by its ARN, is refused (the service's answer is not
+// known).
+func resolveBatchNames[V any](m map[string]V, account string, write bool) (map[string]V, error) {
+	names := sortedNames(m)
+	if err := checkBatchNames(names, account, write); err != nil {
+		return nil, err
 	}
 	out := make(map[string]V, len(m))
-	for k, v := range m {
+	for _, k := range names {
 		name, err := catalog.ResolveTableName(&k)
 		if err != nil {
 			return nil, err
 		}
 		if _, dup := out[*name]; dup {
-			return m, nil
+			var c protocol.Constraints
+			c.Value("{"+k+"=...}", "requestItems", "Map keys must satisfy constraint: ["+catalog.MsgInvalidARN+"]")
+			return nil, c.Err()
 		}
-		out[*name] = v
+		out[*name] = m[k]
 	}
 	return out, nil
 }

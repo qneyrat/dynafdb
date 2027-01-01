@@ -377,7 +377,7 @@ func transactTables(body []byte) ([]string, bool) {
 	var in struct {
 		TransactItems []map[string]struct{ TableName *string }
 	}
-	if json.Unmarshal(body, &in) != nil && in.TransactItems == nil {
+	if protocol.Peek(body, &in); in.TransactItems == nil {
 		return nil, false
 	}
 	var out []string
@@ -420,7 +420,7 @@ func transactionStatementTables(body []byte) ([]string, bool) {
 	var in struct {
 		TransactStatements []struct{ Statement *string }
 	}
-	if json.Unmarshal(body, &in) != nil && in.TransactStatements == nil {
+	if protocol.Peek(body, &in); in.TransactStatements == nil {
 		return nil, false
 	}
 	var out []string
@@ -455,7 +455,7 @@ func (r *Router) batchStatements(ctx context.Context, req *protocol.Request) (an
 	kinds := make([]partiql.StmtKind, len(stmts))
 	for i, raw := range stmts {
 		var s struct{ Statement *string }
-		_ = json.Unmarshal(raw, &s)
+		protocol.Peek(raw, &s)
 		if st, err := partiql.Parse(str(s.Statement)); err == nil && st != nil {
 			tables[i], kinds[i] = stmtTable(st), st.Kind
 		}

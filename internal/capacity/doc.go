@@ -38,7 +38,9 @@
 //   - BatchWriteItem and TransactWriteItems round each item separately;
 //     a put or update over an existing item is ReplaceUnits(old, new) there
 //     too, a ConditionCheck is WriteUnits(0) = 1 whatever the item size, and
-//     transactions double everything, index units included. TransactGetItems
+//     transactions double the units of the table, not those of the indexes
+//     (ExtendDB suite, tests/test_partiql_transaction.py; DynamoDB Local
+//     doubles them too). TransactGetItems
 //     rounds each item, ReadUnits(size, true), a missing one is 1, doubled
 //     (testdata/batch_txn.json).
 //   - Secondary indexes (testdata/index.json): an index is charged only when

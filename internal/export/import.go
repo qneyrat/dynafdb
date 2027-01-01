@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -129,7 +128,7 @@ func createInput(p *api.TableCreationParameters) *api.CreateTableInput {
 		TableName: p.TableName, AttributeDefinitions: p.AttributeDefinitions, KeySchema: p.KeySchema,
 		BillingMode: p.BillingMode, GlobalSecondaryIndexes: p.GlobalSecondaryIndexes,
 		OnDemandThroughput: p.OnDemandThroughput, ProvisionedThroughput: p.ProvisionedThroughput,
-		SSESpecification: p.SSESpecification,
+		SSESpecification: p.SSESpecification, VectorIndexes: p.VectorIndexes,
 	}
 }
 
@@ -243,10 +242,7 @@ func (s *Service) ImportTable(ctx context.Context, in *api.ImportTableInput) (*a
 	if err := v.err(); err != nil {
 		return nil, err
 	}
-	if err := checkCreation(in.TableCreationParameters); err != nil {
-		return nil, err
-	}
-	t, err := catalog.ValidateCreate(createInput(in.TableCreationParameters))
+	t, err := s.cat.ValidateCreate(createInput(in.TableCreationParameters))
 	if err != nil {
 		var pe *protocol.Error
 		if errors.As(err, &pe) {
@@ -323,102 +319,6 @@ func (s *Service) ImportTable(ctx context.Context, in *api.ImportTableInput) (*a
 		return nil, err
 	}
 	return &api.ImportTableOutput{ImportTableDescription: out}, nil
-}
-
-// checkCreation makes the TableCreationParameters checks whose answers
-// ExtendDB measured on DynamoDB (tests/test_import_table_creation_parameters.py,
-// 2026-12-04 and 2026-12-08), worded unlike DynamoDB Local's CreateTable:
-// the model constraints of the index names and capacity units with their
-// paths, then the PAY_PER_REQUEST throughput, duplicate index, INCLUDE
-// projection and undefined key checks. The order between these checks is
-// ours (each was measured alone). Everything else is CreateTable's.
-func checkCreation(p *api.TableCreationParameters) error {
-	var v violations
-	units := func(pt *api.ProvisionedThroughput, path string) {
-		if pt == nil {
-			return
-		}
-		if pt.ReadCapacityUnits != nil && *pt.ReadCapacityUnits < 1 {
-			v.add(fmt.Sprint(*pt.ReadCapacityUnits), path+".readCapacityUnits", "Member must have value greater than or equal to 1")
-		}
-		if pt.WriteCapacityUnits != nil && *pt.WriteCapacityUnits < 1 {
-			v.add(fmt.Sprint(*pt.WriteCapacityUnits), path+".writeCapacityUnits", "Member must have value greater than or equal to 1")
-		}
-	}
-	for i, g := range p.GlobalSecondaryIndexes {
-		path := fmt.Sprintf("tableCreationParameters.globalSecondaryIndexes.%d.member", i+1)
-		if g.IndexName != nil {
-			name := *g.IndexName
-			if n := utf8.RuneCountInString(name); n < 3 {
-				v.add(name, path+".indexName", "Member must have length greater than or equal to 3")
-			} else if n > 255 {
-				v.add(name, path+".indexName", "Member must have length less than or equal to 255")
-			}
-			if !namePattern.MatchString(name) {
-				v.add(name, path+".indexName", "Member must satisfy regular expression pattern: [a-zA-Z0-9_.-]+")
-			}
-		}
-		units(g.ProvisionedThroughput, path+".provisionedThroughput")
-	}
-	units(p.ProvisionedThroughput, "tableCreationParameters.provisionedThroughput")
-	if len(p.KeySchema) > 2 {
-		// The service names keySchema without its parent and renders the
-		// value as its own object dump: only the end was measured.
-		var parts []string
-		for _, k := range p.KeySchema {
-			parts = append(parts, fmt.Sprintf("KeySchemaElement(AttributeName=%s, KeyType=%s)", deref(k.AttributeName), keyTypeOf(k)))
-		}
-		v.add("["+strings.Join(parts, ", ")+"]", "keySchema", "Member must have length less than or equal to 2")
-	}
-	if err := v.err(); err != nil {
-		return err
-	}
-	const invalid = "One or more parameter values were invalid: "
-	if p.BillingMode != nil && *p.BillingMode == api.BillingModePayPerRequest {
-		if p.ProvisionedThroughput != nil {
-			return validation(invalid + "Neither ReadCapacityUnits nor WriteCapacityUnits can be specified when BillingMode is PAY_PER_REQUEST")
-		}
-		for _, g := range p.GlobalSecondaryIndexes {
-			if g.ProvisionedThroughput != nil {
-				return validation(invalid + "ProvisionedThroughput should not be specified for index: " + deref(g.IndexName) + " when BillingMode is PAY_PER_REQUEST")
-			}
-		}
-	}
-	seen := map[string]bool{}
-	for _, g := range p.GlobalSecondaryIndexes {
-		n := deref(g.IndexName)
-		if seen[n] {
-			return validation(invalid + "Duplicate index name: " + n)
-		}
-		seen[n] = true
-	}
-	for _, g := range p.GlobalSecondaryIndexes {
-		if g.Projection != nil && g.Projection.ProjectionType != nil && *g.Projection.ProjectionType == api.ProjectionTypeInclude && len(g.Projection.NonKeyAttributes) == 0 {
-			return validation(invalid + "ProjectionType is INCLUDE, but NonKeyAttributes is not specified")
-		}
-	}
-	defined := map[string]bool{}
-	var defs []string
-	for _, d := range p.AttributeDefinitions {
-		defined[deref(d.AttributeName)] = true
-		defs = append(defs, deref(d.AttributeName))
-	}
-	var missing []string
-	addKeys := func(ks []api.KeySchemaElement) {
-		for _, k := range ks {
-			if n := deref(k.AttributeName); !defined[n] && !slices.Contains(missing, n) {
-				missing = append(missing, n)
-			}
-		}
-	}
-	addKeys(p.KeySchema)
-	for _, g := range p.GlobalSecondaryIndexes {
-		addKeys(g.KeySchema)
-	}
-	if len(missing) > 0 {
-		return validation(invalid + "Some index key attributes are not defined in AttributeDefinitions. Keys: [" + strings.Join(missing, ", ") + "], AttributeDefinitions: [" + strings.Join(defs, ", ") + "]")
-	}
-	return nil
 }
 
 func keyTypeOf(k api.KeySchemaElement) string {

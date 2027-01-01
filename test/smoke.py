@@ -7,12 +7,13 @@ responses compared after removing volatile fields.
     ~/Dev/perso/dynafdb-tools/.venv/bin/python test/smoke.py --dynafdb http://localhost:8000 --oracle http://localhost:8001 -v
 
 Exit status 1 when a step differs. Known, intended differences are listed
-in EXPECTED_DIFFS and reported but not counted.
+value by value in EXPECTED_DIFFS and reported but not counted.
 """
 import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import uuid
 
@@ -24,11 +25,53 @@ from botocore.exceptions import ClientError
 VOLATILE = {"CreationDateTime", "TableArn", "TableId", "LatestStreamLabel", "LatestStreamArn",
             "LastUpdateToPayPerRequestDateTime", "ResponseMetadata", "IndexArn"}
 
-# step name -> reason: differences we keep on purpose.
-EXPECTED_DIFFS = {
-    "delete_table": "DynamoDB returns TableStatus DELETING, DynamoDB Local ACTIVE",
-    "delete_missing": "DynamoDB Local always returns ConsumedCapacity for a DeleteItem of a missing item, even unrequested",
-}
+# Differences we keep on purpose: DynamoDB Local is a fast check, the real
+# service decides (docs/dev.md). (steps, path, ours, oracle, reason): the two
+# values are regular expressions matched whole against the JSON of the value,
+# "null" for an absent one. Any other difference in the same answer counts.
+NO_DATE = r'"1970-01-01 .*"'
+TABLES = "create_table|describe_table|describe_counts|update_table"
+NO_TABLE = r'"Cannot do operations on a non-existent table"'
+EXPECTED_DIFFS = [
+    (TABLES, r"ok\.(TableDescription|Table)\.WarmThroughput", r'\{"ReadUnitsPerSecond": 12000, "Status": "ACTIVE", "WriteUnitsPerSecond": 4000\}', "null",
+     "DynamoDB describes the warm throughput, DynamoDB Local does not"),
+    (TABLES, r"ok\.(TableDescription|Table)\.ProvisionedThroughput\.Last(Increase|Decrease)DateTime", "null", NO_DATE,
+     "no date before the first change of capacity, DynamoDB Local gives 1970"),
+    ("update_table", r"ok\.TableDescription\.ProvisionedThroughput\.LastIncreaseDateTime", r'"20\d\d-.*"', NO_DATE,
+     "the date of this change of capacity, DynamoDB Local gives 1970"),
+    ("update_table", r"ok\.TableDescription\.TableStatus", '"UPDATING"', '"ACTIVE"', "DynamoDB answers UPDATING"),
+    ("err_return_values", "message", r'"ReturnValues can only be ALL_OLD or NONE"', r'"Return values set to invalid value"', "DynamoDB's wording"),
+    ("err_key_missing", "message", r'"The provided key element does not match the schema"', r'"The number of conditions on the keys is invalid"', "DynamoDB's wording"),
+    ("err_key_type", "message", r'"One or more parameter values were invalid: Type mismatch for key pk expected: S actual: N"',
+     r'"One or more parameter values were invalid: Type mismatch for key"', "DynamoDB names the key and the types"),
+    ("err_unused_value", "message", r'"1 validation error detected: Value provided in ExpressionAttributeValues unused in expressions: keys: \{:u\}"',
+     r'"Value provided in ExpressionAttributeValues unused in expressions: keys: \{:u\}"', "DynamoDB prefixes what it checks before the table lookup"),
+    ("err_no_table", "message", r'"Requested resource not found"', NO_TABLE, "DynamoDB's wording"),
+    ("describe_deleted", "message", r'"Requested resource not found: Table: \S+ not found"', NO_TABLE, "DynamoDB's wording"),
+    ("delete_table", r"ok\.TableDescription\.TableStatus", '"DELETING"', '"ACTIVE"', "DynamoDB answers DELETING"),
+    ("delete_table", r"ok\.TableDescription\.(AttributeDefinitions|KeySchema)", "null", r"\[.*\]", "DynamoDB leaves the schema out of the answer"),
+    ("delete_table", r"ok\.TableDescription\.ProvisionedThroughput\.Last(Increase|Decrease)DateTime", "null", NO_DATE, "DynamoDB Local gives 1970"),
+    ("delete_table", r"ok\.TableDescription\.(ItemCount|TableSizeBytes)", "0", r"\d+", "dynafdb no longer counts a table being deleted"),
+    ("delete_missing", r"ok\.ConsumedCapacity", "null", ".+",
+     "DynamoDB Local returns ConsumedCapacity for a DeleteItem of a missing item, even unrequested"),
+]
+
+
+def differences(path, ours, oracle):
+    """Yields (path, ours, oracle) for every value that differs."""
+    if isinstance(ours, dict) and isinstance(oracle, dict):
+        for k in sorted({*ours, *oracle}):
+            yield from differences(f"{path}.{k}" if path else k, ours.get(k), oracle.get(k))
+    elif ours != oracle:
+        yield path, json.dumps(ours, sort_keys=True, default=str), json.dumps(oracle, sort_keys=True, default=str)
+
+
+def expected(step, path, ours, oracle):
+    """The reason of a difference kept on purpose, or None."""
+    for steps, *patterns, reason in EXPECTED_DIFFS:
+        if all(re.fullmatch(p, v, re.S) for p, v in zip((steps, *patterns), (step, path, ours, oracle))):
+            return reason
+    return None
 
 
 def client(url):
@@ -138,13 +181,15 @@ def main():
             if a.verbose:
                 print("      ", json.dumps(g, default=str)[:300])
             continue
-        if step in EXPECTED_DIFFS:
-            print(f"known {step}: {EXPECTED_DIFFS[step]}")
+        diffs = [(*d, expected(step, *d)) for d in differences("", g, w)]
+        unexpected = [d for d in diffs if d[3] is None]
+        if not unexpected:
+            print(f"known {step}: " + "; ".join(dict.fromkeys(d[3] for d in diffs)))
             continue
         bad += 1
         print(f"DIFF  {step}")
-        print("   dynafdb:", json.dumps(g, sort_keys=True, default=str)[:2000])
-        print("   oracle: ", json.dumps(w, sort_keys=True, default=str)[:2000])
+        for path, o, t, _ in unexpected:
+            print(f"   {path}: dynafdb {o[:2000]}, oracle {t[:2000]}")
     print(f"{len(ours)} steps, {bad} differences")
     sys.exit(1 if bad else 0)
 

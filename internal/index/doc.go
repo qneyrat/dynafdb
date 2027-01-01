@@ -42,11 +42,10 @@
 //
 // Hook also implements engine.ItemValidator: the index key attributes of
 // a written item are checked with DynamoDB's messages and order (see
-// ValidateItem). DynamoDB Local lists indexes in java.util.HashMap order
-// of their names, and that order is reproduced. ValidateItem returns a
-// *types.Error with a key Reason (ReasonKeyInvalidType,
-// ReasonKeyTypeMismatch, ReasonKeyEmpty, ReasonKeyTooLarge); the engine
-// sends it as a ValidationException.
+// ValidateItem): types by index name, then values in DynamoDB Local's
+// order, java.util.HashMap's on the index names. ValidateItem returns a
+// *types.Error with a key Reason (ReasonIndexKeyType, ReasonKeyEmpty,
+// ReasonKeyTooLarge); the engine sends it as a ValidationException.
 //
 // # Online GSI creation and deletion (Manager)
 //

@@ -691,7 +691,20 @@ func (m *model) writeShape(b *bytes.Buffer, sh *shape) {
 		}
 		fmt.Fprintf(b, "\t%s %s `json:%q`\n", f.Go, typ, tag)
 	}
+	for _, f := range beyondSDK[sh.name] {
+		fmt.Fprintf(b, "\n%s\t%s *%s `json:%q`\n", wrap("\t//", f.doc, 90), f.name, f.typ, f.name+",omitzero")
+	}
 	b.WriteString("}\n\n")
+}
+
+type extraField struct{ name, typ, doc string }
+
+// beyondSDK lists the members the service has and the SDK model lacks, by
+// shape (TestSDKFieldParity has the same list).
+var beyondSDK = map[string][]extraField{
+	"CreateTableInput": {{"TableThroughputMode", "BillingMode", "Another name of BillingMode, which wins when both are present. Not in the SDK model."}},
+	"UpdateTableInput": {{"TableThroughputMode", "BillingMode", "Another name of BillingMode, which wins when both are present. Not in the SDK model."}},
+	"TableDescription": {{"TableThroughputModeSummary", "TableThroughputModeSummary", "The content of BillingModeSummary under the name TableThroughputMode. Not in the SDK model."}},
 }
 
 func (m *model) writeEnum(b *bytes.Buffer, e *enum) {

@@ -11,6 +11,7 @@ import (
 	ddb "github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/qneyrat/dynafdb/internal/backup"
+	"github.com/qneyrat/dynafdb/internal/catalog"
 )
 
 // createIndexed creates a table with a sort key, an LSI, a GSI, a stream
@@ -193,6 +194,10 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	if err != nil || len(lb.BackupSummaries) != 1 || *lb.BackupSummaries[0].BackupArn != arn {
 		t.Fatalf("ListBackups = %+v %v", lb, err)
 	}
+	// What CreateTable refuses as not supported, a restore does too.
+	_, err = c.RestoreTableFromBackup(ctx, &dynamodb.RestoreTableFromBackupInput{BackupArn: aws.String(arn), TargetTableName: aws.String("src"),
+		SSESpecificationOverride: &ddb.SSESpecification{Enabled: aws.Bool(true), SSEType: ddb.SSETypeKms, KMSMasterKeyId: aws.String("alias/k")}})
+	e.wantErr(err, "ValidationException", catalog.MsgNoKMSKey)
 	if _, err := c.RestoreTableFromBackup(ctx, &dynamodb.RestoreTableFromBackupInput{BackupArn: aws.String(arn), TargetTableName: aws.String("src"),
 		GlobalSecondaryIndexOverride: []ddb.GlobalSecondaryIndex{}, LocalSecondaryIndexOverride: []ddb.LocalSecondaryIndex{},
 		SSESpecificationOverride: &ddb.SSESpecification{Enabled: aws.Bool(true), SSEType: ddb.SSETypeKms}}); err != nil {

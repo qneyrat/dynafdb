@@ -34,7 +34,11 @@ func TestConfUpdateTableIndexMessages(t *testing.T) {
 		{"existing index", `{"TableName":"conf","AttributeDefinitions":[{"AttributeName":"xyz","AttributeType":"S"}],"GlobalSecondaryIndexUpdates":[{"Create":` + gsi("index1", "xyz") + `}]}`,
 			"ValidationException", "Attempting to create an index which already exists"},
 		{"attribute redefined", `{"TableName":"conf","AttributeDefinitions":[{"AttributeName":"xyz","AttributeType":"N"}],"GlobalSecondaryIndexUpdates":[{"Create":` + gsi("index2", "xyz") + `}]}`,
-			"ValidationException", "invalid attribute, SchemaElement redefined should be of same type as previously defined"},
+			"ValidationException",
+			// The service's sentence; DynamoDB Local's is "invalid attribute,
+			// SchemaElement redefined should be of same type as previously defined".
+			"One or more parameter values were invalid: Attributes cannot be redefined. Please check that your attribute has the same type as previously defined. " +
+				"Existing schema: Schema:[SchemaElement: key{xyz:S:HASH}] New schema: Schema:[SchemaElement: key{xyz:N:HASH}]"},
 	} {
 		var in api.UpdateTableInput
 		if err := protocol.Unmarshal([]byte(tc.body), &in); err != nil {

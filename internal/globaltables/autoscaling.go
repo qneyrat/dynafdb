@@ -129,7 +129,7 @@ func (s *Service) tableFor(ctx context.Context, c *cell, name string) (*catalog.
 		return nil, err
 	}
 	if t == nil || t.Status == catalog.StatusDeleting || (c.role == Strong && !Get(t).VisibleTo(s.cfg.Region)) {
-		return nil, catalog.NotFound()
+		return nil, catalog.TableNotFound(name)
 	}
 	return t, nil
 }
@@ -167,10 +167,11 @@ func (s *Service) autoScalingDescription(t *catalog.Table, status string) *api.T
 }
 
 func (s *Service) describeAutoScaling(ctx context.Context, c *cell, in *api.DescribeTableReplicaAutoScalingInput) (*api.DescribeTableReplicaAutoScalingOutput, error) {
-	if err := catalog.CheckTableName(in.TableName); err != nil {
+	name, err := c.cat.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	t, err := s.tableFor(ctx, c, *in.TableName)
+	t, err := s.tableFor(ctx, c, name)
 	if err != nil {
 		return nil, err
 	}
@@ -203,10 +204,10 @@ func (s *Service) updateAutoScaling(ctx context.Context, c *cell, in *api.Update
 	if err := cs.err(); err != nil {
 		return nil, err
 	}
-	if err := catalog.CheckTableName(in.TableName); err != nil {
+	name, err := c.cat.ControlTableName(in.TableName)
+	if err != nil {
 		return nil, err
 	}
-	name := *in.TableName
 	t0, err := s.tableFor(ctx, c, name)
 	if err != nil {
 		return nil, err
@@ -293,7 +294,7 @@ func (s *Service) admit(ctx context.Context, c *cell, op string, tables []string
 	case "CreateTable":
 		if c.role == Regional {
 			var in struct{ GlobalTableSourceArn json.RawMessage }
-			if json.Unmarshal(body, &in) == nil && len(in.GlobalTableSourceArn) > 0 && string(in.GlobalTableSourceArn) != "null" {
+			if protocol.Peek(body, &in); len(in.GlobalTableSourceArn) > 0 && string(in.GlobalTableSourceArn) != "null" {
 				return validation(MsgMultiAccount)
 			}
 		}
@@ -304,7 +305,7 @@ func (s *Service) admit(ctx context.Context, c *cell, op string, tables []string
 	case "ExecuteTransaction":
 		if c.role == Strong {
 			var in struct{ TransactStatements []struct{ Statement *string } }
-			_ = json.Unmarshal(body, &in)
+			protocol.Peek(body, &in)
 			var names []string
 			for _, st := range in.TransactStatements {
 				if n := StatementTable(str(st.Statement)); n != "" {
@@ -321,7 +322,7 @@ func (s *Service) admit(ctx context.Context, c *cell, op string, tables []string
 				TableName               *string
 				TimeToLiveSpecification *struct{ Enabled *bool }
 			}
-			_ = json.Unmarshal(body, &in)
+			protocol.Peek(body, &in)
 			if in.TimeToLiveSpecification != nil && in.TimeToLiveSpecification.Enabled != nil && *in.TimeToLiveSpecification.Enabled &&
 				s.anyStrong(ctx, c, []string{str(in.TableName)}) {
 				return validation(MsgStrongTTLUpdate)

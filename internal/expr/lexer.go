@@ -6,14 +6,15 @@
 //   - #name and :value placeholders take one or more of [A-Za-z0-9_];
 //   - list indexes are "0" or a digit string without a leading zero ("01" is "0", "1");
 //   - any other character is a one-character error token that no rule accepts, so it
-//     surfaces as a syntax error naming that character. Characters outside the Basic
-//     Multilingual Plane count as two such tokens, like Java's UTF-16 strings.
+//     surfaces as a syntax error naming that character, a whole code point. The error
+//     leaves out U+0000 (ExtendDB suite, tests/test_expression_unknown_character.py;
+//     DynamoDB Local keeps it, and splits a character outside the Basic Multilingual
+//     Plane in two tokens).
 
 package expr
 
 import (
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -137,17 +138,8 @@ func lex(src string) []token {
 			emit(punct[c], i, i+1)
 			i++
 		default:
-			r, n := utf8.DecodeRuneInString(src[i:])
-			if r >= 0x10000 {
-				// Java sees two UTF-16 code units, hence two error tokens. A lone
-				// surrogate cannot be written in UTF-8: its text is U+FFFD.
-				hi, lo := utf16.EncodeRune(r)
-				toks = append(toks,
-					token{kind: tInvalid, text: string(hi), start: i, end: i + n},
-					token{kind: tInvalid, text: string(lo), start: i, end: i + n})
-			} else {
-				emit(tInvalid, i, i+n)
-			}
+			_, n := utf8.DecodeRuneInString(src[i:])
+			emit(tInvalid, i, i+n)
 			i += n
 		}
 	}
@@ -186,5 +178,5 @@ func syntaxError(src string, toks []token, i int) string {
 	if toks[i].kind != tEOF && i+1 < len(toks) && toks[i+1].kind != tEOF {
 		end = toks[i+1].end
 	}
-	return "Syntax error; token: \"" + toks[i].text + "\", near: \"" + src[start:end] + "\""
+	return strings.ReplaceAll("Syntax error; token: \""+toks[i].text+"\", near: \""+src[start:end]+"\"", "\x00", "")
 }

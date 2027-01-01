@@ -307,6 +307,46 @@
    },
    "cmp": "exact",
    "op": "ExecuteStatement",
+   "ours": {
+    "Items": [
+     {
+      "sk": {
+       "N": "0"
+      }
+     },
+     {
+      "sk": {
+       "N": "1"
+      }
+     },
+     {
+      "sk": {
+       "N": "2"
+      }
+     },
+     {
+      "sk": {
+       "N": "3"
+      }
+     },
+     {
+      "sk": {
+       "N": "4"
+      }
+     },
+     {
+      "sk": {
+       "N": "5"
+      }
+     },
+     {
+      "sk": {
+       "N": "1"
+      }
+     }
+    ]
+   },
+   "ours_why": "reads by key in the order of the partition key values",
    "quirk": null,
    "response": {
     "Items": [
@@ -1113,6 +1153,11 @@
    },
    "cmp": "exact",
    "op": "ExecuteStatement",
+   "ours": {
+    "Message": "One or more parameter values were invalid: Secondary index gix does not project one or more filter attributes: [note]",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours_why": "a filter on an attribute the index does not project",
    "quirk": null,
    "response": {
     "Items": [
@@ -1832,6 +1877,11 @@
    },
    "cmp": "error",
    "op": "ExecuteStatement",
+   "ours": {
+    "Message": "Requested resource not found",
+    "__type": "com.amazonaws.dynamodb.v20120810#ResourceNotFoundException"
+   },
+   "ours_why": "missing table",
    "quirk": null,
    "response": {
     "Message": "Cannot do operations on a non-existent table",
@@ -2932,6 +2982,11 @@
    },
    "cmp": "error",
    "op": "ExecuteStatement",
+   "ours": {
+    "Message": "One or more parameter values were invalid: Cannot update attribute pk. This attribute is part of the key",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours_why": "an update of a key attribute is refused before the item is read",
    "quirk": null,
    "response": {
     "Message": "The conditional request failed",
@@ -3148,6 +3203,17 @@
    },
    "cmp": "exact",
    "op": "BatchExecuteStatement",
+   "ours": {
+    "Responses": [
+     {
+      "Error": {
+       "Code": "ResourceNotFound",
+       "Message": "Requested resource not found"
+      }
+     }
+    ]
+   },
+   "ours_why": "missing table",
    "quirk": null,
    "response": {
     "Responses": [
@@ -3241,6 +3307,11 @@
    },
    "cmp": "error",
    "op": "BatchExecuteStatement",
+   "ours": {
+    "Message": "1 validation error detected: Value '[]' at 'statements' failed to satisfy constraint: Member must have length greater than or equal to 1",
+    "__type": "com.amazon.coral.validate#ValidationException"
+   },
+   "ours_why": "request constraints",
    "quirk": null,
    "response": {
     "Message": "The statement was empty.",

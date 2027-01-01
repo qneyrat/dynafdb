@@ -110,12 +110,21 @@
 // treat a DELETING table as missing.
 //
 // A table ARN ("arn:<partition>:dynamodb:<region>:<account>:table/<name>")
-// is accepted in place of TableName by DescribeTable and, through
-// engine.TableForRequest, the single-table data plane operations and the
-// batches (ResolveTableName, tablearn.go; DynamoDB Local's rules). An
-// UpdateTable that changes the stream status refuses a capacity change
-// (MsgStreamAndCapacity, DynamoDB Local) and a GSI creation or deletion
-// (MsgStreamAndIndex, Amazon DynamoDB; stream_rules.go).
+// is accepted in place of TableName (tablearn.go). On the control plane
+// (ControlTableName; BackupTableName for package backup, which checks the
+// region earlier) it must be one of this deployment: another account is an
+// AccessDeniedException, another region a ValidationException. The item
+// operations (ResolveTableName, CheckRequestTableName, through
+// engine.TableForRequest) check its form only. A missing table is NotFound()
+// on the data plane and TableNotFound(name), which names it, on the control
+// plane.
+//
+// UpdateTable applies its change at once. Its answer says TableStatus
+// UPDATING, with the warm throughput from before, for a change the service
+// applies in the background (capacity, billing mode, table class, stream,
+// GSI: updateAnswer); the next DescribeTable says ACTIVE, except while a GSI
+// is allocated or deleted. There is no time during which another change is
+// refused.
 //
 // StreamHooks (SetStreamHooks) let the streams package follow the stream
 // specification: OnChange runs in the CreateTable transaction of a table
@@ -133,27 +142,54 @@
 //
 // # Validation
 //
-// CreateTable, UpdateTable, DeleteTable, DescribeTable and ListTables
-// follow DynamoDB Local's checks, order and messages: testdata/gen_oracle.py
-// records 91 CreateTable requests and a 40-step UpdateTable/DeleteTable
-// sequence, replayed by oracle_test.go (descriptions compared field by
-// field, dates and IDs aside, with Region "ddblocal" so ARNs match).
-// Where DynamoDB Local fails (500) or accepts garbage (unknown BillingMode,
-// StreamViewType, TableClass) we answer the real
-// service's enum ValidationException "1 validation error detected: Value
-// 'X' at 'member' failed to satisfy constraint: Member must satisfy enum
-// value set: [...]" (wording not verified, no access to the real service).
+// CreateTable, UpdateTable, DeleteTable, DescribeTable and ListTables answer
+// as Amazon DynamoDB (decision D13): order and messages are those measured
+// by the ExtendDB suite. The table's name, the tags and the table class come
+// first, then the API model's constraints of every member, reported together
+// (members.go, at most ten), then the service's own sentences: validateCreate
+// (validate.go), checkUpdate (updaterules.go, before the table is read) and
+// applyUpdate. keyrules.go holds the key schemas and the order of the names
+// in their messages, tagrules.go the grammar of tags, warm.go the warm
+// throughput.
 //
-// Other deliberate differences with DynamoDB Local:
+// testdata/gen_oracle.py records 91 CreateTable requests and a 40-step
+// UpdateTable/DeleteTable sequence on DynamoDB Local, replayed by
+// oracle_test.go (descriptions compared field by field, dates and IDs aside,
+// with Region "ddblocal" so ARNs match). Where the service answers something
+// else, testdata/service holds its answer.
+//
+// What dynafdb does not have is refused, after every check of the service
+// (so that a malformed request gets the service's answer): ResourcePolicy,
+// VectorIndexes, VectorIndexUpdates and an SSESpecification with a
+// KMSMasterKeyId. The restores (package backup) and ImportTable refuse the
+// same. Accepted without the effect the service gives them:
+//
+//   - SSESpecification Enabled is kept and shown as SSEDescription (ENABLED,
+//     KMS). It encrypts nothing: encryption at rest is that of the disks,
+//     the same for every table (decision D12).
+//   - WarmThroughput is checked, kept (the highest value asked or reached)
+//     and shown; nothing is provisioned for it.
+//   - TableClass, ProvisionedThroughput and OnDemandThroughput are kept and
+//     shown; docs/dev.md says what throttling uses.
+//   - CreateTable drops GlobalTableSourceArn and
+//     GlobalTableSettingsReplicationMode. Without a region group (decision
+//     D15) UpdateTable drops ReplicaUpdates, MultiRegionConsistency,
+//     GlobalTableWitnessUpdates, DisassociationProtectionEnabled and
+//     GlobalTableSettingsReplicationMode, as DynamoDB Local does.
+//
+// TestNoMemberIsDroppedSilently fails for a member of the two requests that
+// is in none of these cases.
+//
+// Other differences with DynamoDB Local or the service:
 //
 //   - DescribeTable includes TableId (as the real service).
-//   - DeleteTable answers TableStatus DELETING (Local: ACTIVE).
-//   - ProvisionedThroughput given with PAY_PER_REQUEST is ignored, as
-//     DynamoDB Local does; the real service rejects it.
+//   - DeleteTable answers TableStatus DELETING (Local: ACTIVE), without the
+//     members the service leaves out then (key schema, indexes, ...).
+//   - A table is ACTIVE when CreateTable answers; the service says CREATING.
 //   - Tagging and DescribeEndpoints are not implemented by DynamoDB Local
-//     ("Tagging is not currently supported in DynamoDB Local."); ours
-//     follow the API model, messages unverified. Tag keys must be 1 to 128
-//     characters, values at most 256, 50 tags per table.
+//     ("Tagging is not currently supported in DynamoDB Local.").
+//     DescribeEndpoints answers the address the client used, unless
+//     Config.Endpoint gives another.
 //   - Index ItemCount and IndexSizeBytes are always 0 (Local counts them).
 //   - ItemCount and TableSizeBytes are exact and live (counters updated by
 //     every write), like DynamoDB Local; the real service refreshes them
@@ -178,7 +214,8 @@
 // # Global tables (package globaltables)
 //
 // globaltables.go: SetUpdateHook lets package globaltables take over an
-// UpdateTable with global tables members (after the TableName check);
+// UpdateTable with global tables members (after checkUpdate, before
+// the lookup);
 // SetDeleteHook runs in the DeleteTable transaction (a STRONG replica is
 // refused, an MREC replica leaves its group); CreateTableAs is CreateTable
 // with an ID chosen by the caller (idempotent for a job) and a callback on

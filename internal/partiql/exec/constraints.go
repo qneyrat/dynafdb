@@ -1,13 +1,17 @@
 package exec
 
 import (
-	"sort"
+	"context"
+	"encoding/json"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/qneyrat/dynafdb/internal/api"
+	"github.com/qneyrat/dynafdb/internal/javamap"
+	"github.com/qneyrat/dynafdb/internal/protocol"
 	"github.com/qneyrat/dynafdb/internal/types"
 )
 
@@ -111,16 +115,19 @@ func statementConstraints(in *api.ExecuteStatementInput) error {
 }
 
 // batchConstraints checks a BatchExecuteStatement request.
-func batchConstraints(in *api.BatchExecuteStatementInput) error {
+func batchConstraints(in *api.BatchExecuteStatementInput, body []byte) error {
 	var c constraints
 	c.capacity(in.ReturnConsumedCapacity)
 	switch {
 	case in.Statements == nil:
 		c.null("statements")
+	case len(in.Statements) == 0:
+		c.add("[]", "statements", consTooShort)
 	case len(in.Statements) > MaxBatch:
 		members := make([]string, len(in.Statements))
+		body := bodyList(body, "Statements")
 		for i, s := range in.Statements {
-			members[i] = "BatchStatementRequest(statement=" + echoString(s.Statement) + ", parameters=" + echoParams(s.Parameters) +
+			members[i] = "BatchStatementRequest(statement=" + echoString(s.Statement) + ", parameters=" + echoParams(s.Parameters, bodyParams(body, i)) +
 				", consistentRead=" + echoBool(s.ConsistentRead) + ", returnValuesOnConditionCheckFailure=" + echoOnFailure(s.ReturnValuesOnConditionCheckFailure) + ")"
 		}
 		c.add("["+strings.Join(members, ", ")+"]", "statements", "Member must have length less than or equal to "+strconv.Itoa(MaxBatch))
@@ -135,7 +142,7 @@ func batchConstraints(in *api.BatchExecuteStatementInput) error {
 }
 
 // transactionConstraints checks an ExecuteTransaction request.
-func transactionConstraints(in *api.ExecuteTransactionInput) error {
+func transactionConstraints(in *api.ExecuteTransactionInput, body []byte) error {
 	var c constraints
 	c.clientToken(in.ClientRequestToken)
 	switch {
@@ -145,8 +152,9 @@ func transactionConstraints(in *api.ExecuteTransactionInput) error {
 		c.add("[]", "transactStatements", consTooShort)
 	case len(in.TransactStatements) > MaxTransaction:
 		members := make([]string, len(in.TransactStatements))
+		body := bodyList(body, "TransactStatements")
 		for i, s := range in.TransactStatements {
-			members[i] = "ParameterizedStatement(statement=" + echoString(s.Statement) + ", parameters=" + echoParams(s.Parameters) +
+			members[i] = "ParameterizedStatement(statement=" + echoString(s.Statement) + ", parameters=" + echoParams(s.Parameters, bodyParams(body, i)) +
 				", returnValuesOnConditionCheckFailure=" + echoOnFailure(s.ReturnValuesOnConditionCheckFailure) + ")"
 		}
 		c.add("["+strings.Join(members, ", ")+"]", "transactStatements", "Member must have length less than or equal to "+strconv.Itoa(MaxTransaction))
@@ -185,13 +193,45 @@ func echoOnFailure(v *api.ReturnValuesOnConditionCheckFailure) string {
 	return string(*v)
 }
 
-func echoParams(p []types.AV) string {
+// requestBody is the body of the request being served, nil without.
+func requestBody(ctx context.Context) []byte {
+	if r, ok := protocol.RequestFromContext(ctx); ok {
+		return r.Body
+	}
+	return nil
+}
+
+// bodyMember is member name of a JSON object, nil when it has none.
+func bodyMember(raw json.RawMessage, name string) json.RawMessage {
+	var m map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &m)
+	return m[name]
+}
+
+func bodyList(raw json.RawMessage, name string) []json.RawMessage {
+	var l []json.RawMessage
+	_ = json.Unmarshal(bodyMember(raw, name), &l)
+	return l
+}
+
+func bodyParams(statements []json.RawMessage, i int) []json.RawMessage {
+	return bodyList(entryOf(statements, i), "Parameters")
+}
+
+func entryOf(l []json.RawMessage, i int) json.RawMessage {
+	if i >= len(l) {
+		return nil
+	}
+	return l[i]
+}
+
+func echoParams(p []types.AV, body []json.RawMessage) string {
 	if p == nil {
 		return "null"
 	}
 	out := make([]string, len(p))
 	for i, v := range p {
-		out[i] = echoAV(v)
+		out[i] = echoAV(v, entryOf(body, i))
 	}
 	return "[" + strings.Join(out, ", ") + "]"
 }
@@ -202,8 +242,10 @@ func echoBuffer(b []byte) string {
 }
 
 // echoAV prints an attribute value as the service's AttributeValue class:
-// every member, unset ones null.
-func echoAV(v types.AV) string {
+// every member, unset ones null. body is its JSON, which gives the members of
+// a map in the request's order: the service lists them as a java.util.HashMap
+// filled in that order does (package javamap).
+func echoAV(v types.AV, body json.RawMessage) string {
 	f := map[string]string{}
 	switch v.Kind {
 	case types.KindS:
@@ -223,16 +265,21 @@ func echoAV(v types.AV) string {
 		}
 		f["bS"] = "[" + strings.Join(bs, ", ") + "]"
 	case types.KindM:
-		keys := javaMapOrder(v.M)
+		keys := protocol.BodyKeys(body, "M")
+		if len(keys) != len(v.M) { // without its body
+			keys = slices.Sorted(maps.Keys(v.M))
+		}
+		m := bodyMember(body, "M")
 		ms := make([]string, len(keys))
-		for i, k := range keys {
-			ms[i] = k + "=" + echoAV(v.M[k])
+		for i, k := range javamap.Order(keys) {
+			ms[i] = k + "=" + echoAV(v.M[k], bodyMember(m, k))
 		}
 		f["m"] = "{" + strings.Join(ms, ", ") + "}"
 	case types.KindL:
+		l := bodyList(body, "L")
 		ls := make([]string, len(v.L))
 		for i, x := range v.L {
-			ls[i] = echoAV(x)
+			ls[i] = echoAV(x, entryOf(l, i))
 		}
 		f["l"] = "[" + strings.Join(ls, ", ") + "]"
 	case types.KindNULL:
@@ -250,48 +297,4 @@ func echoAV(v types.AV) string {
 		parts[i] = n + "=" + val
 	}
 	return "AttributeValue(" + strings.Join(parts, ", ") + ")"
-}
-
-// javaMapOrder is the iteration order of a java.util.HashMap filled with the
-// keys: by bucket of the spread String.hashCode, in a table that doubles
-// past three quarters full or when a bucket would hold more than eight keys
-// in a table of fewer than 64 buckets. Keys of one bucket keep the request's
-// order, which a Go map loses: they are taken in sorted order (not
-// verified); a bucket the service would make a tree is not modeled.
-func javaMapOrder(m map[string]types.AV) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	spread := make(map[string]uint32, len(keys))
-	for _, k := range keys {
-		var h int32
-		for _, u := range utf16.Encode([]rune(k)) {
-			h = 31*h + int32(u)
-		}
-		x := uint32(h)
-		spread[k] = x ^ (x >> 16)
-	}
-	n := uint32(16)
-	for n*3/4 < uint32(len(keys)) {
-		n *= 2
-	}
-	for n < 64 {
-		count := map[uint32]int{}
-		over := false
-		for _, k := range keys {
-			b := spread[k] & (n - 1)
-			count[b]++
-			if count[b] > 8 {
-				over = true
-			}
-		}
-		if !over {
-			break
-		}
-		n *= 2
-	}
-	sort.SliceStable(keys, func(i, j int) bool { return spread[keys[i]]&(n-1) < spread[keys[j]]&(n-1) })
-	return keys
 }

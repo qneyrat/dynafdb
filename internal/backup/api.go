@@ -22,17 +22,14 @@ import (
 
 // ---- CreateBackup.
 
-// tableNameOrARN validates a TableName that may also be the table's ARN
-// (CreateBackup accepts both, measured) and returns the table name.
-func (s *Service) tableNameOrARN(v *violations, name, path string) string {
-	if strings.HasPrefix(name, "arn:") {
-		parts := strings.SplitN(name, ":", 6)
-		if len(parts) == 6 && strings.HasPrefix(parts[5], "table/") && !strings.Contains(parts[5][len("table/"):], "/") {
-			return parts[5][len("table/"):]
-		}
+// tableName returns the table TableName designates, a name or an ARN of
+// this deployment. The fault of a plain name joins v.
+func (s *Service) tableName(v *violations, name *string) (string, error) {
+	if !strings.HasPrefix(*name, "arn:") {
+		v.name(*name, "tableName")
+		return *name, nil
 	}
-	v.name(name, path)
-	return name
+	return s.cat.BackupTableName(name)
 }
 
 // CreateBackup starts an on-demand backup: in one transaction the table's
@@ -46,7 +43,10 @@ func (s *Service) CreateBackup(ctx context.Context, in *api.CreateBackupInput) (
 		return nil, validation(MsgTableNameRequired)
 	}
 	var v violations
-	name := s.tableNameOrARN(&v, *in.TableName, "tableName")
+	name, err := s.tableName(&v, in.TableName)
+	if err != nil {
+		return nil, err
+	}
 	if in.BackupName == nil {
 		v.addNull("backupName")
 	} else {
@@ -255,7 +255,12 @@ func (s *Service) DeleteBackup(ctx context.Context, in *api.DeleteBackupInput) (
 func (s *Service) ListBackups(ctx context.Context, in *api.ListBackupsInput) (*api.ListBackupsOutput, error) {
 	var v violations
 	if in.TableName != nil {
-		v.name(*in.TableName, "tableName")
+		name, err := s.tableName(&v, in.TableName)
+		if err != nil {
+			return nil, err
+		}
+		byName := *in
+		byName.TableName, in = &name, &byName
 	}
 	limit := 100
 	if in.Limit != nil {
@@ -401,7 +406,7 @@ func (s *Service) RestoreTableFromBackup(ctx context.Context, in *api.RestoreTab
 		return nil, arnError(fault)
 	}
 	o := overrides{billing: in.BillingModeOverride, pt: in.ProvisionedThroughputOverride, onDemand: in.OnDemandThroughputOverride,
-		gsi: in.GlobalSecondaryIndexOverride, lsi: in.LocalSecondaryIndexOverride, sse: in.SSESpecificationOverride}
+		gsi: in.GlobalSecondaryIndexOverride, lsi: in.LocalSecondaryIndexOverride, sse: in.SSESpecificationOverride, vectors: in.VectorIndexOverride}
 	if err := checkTarget(in.TargetTableName, o); err != nil {
 		return nil, err
 	}
@@ -506,8 +511,8 @@ func (s *Service) restoreResponse(t *catalog.Table) *api.TableDescription {
 }
 
 // DescribeHook adds RestoreSummary to a table being restored (it is gone
-// once ACTIVE, measured) and SSEDescription to a table restored with
-// SSESpecificationOverride.
+// once ACTIVE, measured) and SSEDescription to a table that an earlier
+// version restored with SSESpecificationOverride (now catalog.Table.SSE).
 func (s *Service) DescribeHook() catalog.DescribeHook {
 	return func(t *catalog.Table, d *api.TableDescription) {
 		var re RestoreExt
@@ -543,7 +548,10 @@ func (s *Service) UpdateContinuousBackups(ctx context.Context, in *api.UpdateCon
 		return nil, validation(MsgTableNameRequired)
 	}
 	var v violations
-	v.name(*in.TableName, "tableName")
+	name, err := s.tableName(&v, in.TableName)
+	if err != nil {
+		return nil, err
+	}
 	if err := v.err(); err != nil {
 		return nil, err
 	}
@@ -569,7 +577,6 @@ func (s *Service) UpdateContinuousBackups(ctx context.Context, in *api.UpdateCon
 	if !enable && spec.RecoveryPeriodInDays != nil {
 		return nil, validation(MsgPeriodOnDisable)
 	}
-	name := *in.TableName
 	st, err := fdbx.Run(ctx, s.db, func(tr fdb.Transaction) (*PITR, error) {
 		t, err := s.cat.Lookup(tr, name)
 		if err != nil {
@@ -739,11 +746,13 @@ func (s *Service) DescribeContinuousBackups(ctx context.Context, in *api.Describ
 		return nil, validation(MsgTableNameRequired)
 	}
 	var v violations
-	v.name(*in.TableName, "tableName")
+	name, err := s.tableName(&v, in.TableName)
+	if err != nil {
+		return nil, err
+	}
 	if err := v.err(); err != nil {
 		return nil, err
 	}
-	name := *in.TableName
 	st, err := fdbx.Read(ctx, s.db, func(tr fdb.ReadTransaction) (*PITR, error) {
 		t, err := s.cat.Lookup(tr, name)
 		if err != nil {
@@ -770,7 +779,7 @@ func (s *Service) DescribeContinuousBackups(ctx context.Context, in *api.Describ
 func (s *Service) RestoreTableToPointInTime(ctx context.Context, in *api.RestoreTableToPointInTimeInput) (*api.RestoreTableToPointInTimeOutput, error) {
 	ctx = context.WithoutCancel(ctx) // runs to its end if the client goes away (measured on DynamoDB for restores)
 	o := overrides{billing: in.BillingModeOverride, pt: in.ProvisionedThroughputOverride, onDemand: in.OnDemandThroughputOverride,
-		gsi: in.GlobalSecondaryIndexOverride, lsi: in.LocalSecondaryIndexOverride, sse: in.SSESpecificationOverride}
+		gsi: in.GlobalSecondaryIndexOverride, lsi: in.LocalSecondaryIndexOverride, sse: in.SSESpecificationOverride, vectors: in.VectorIndexOverride}
 	if err := checkTarget(in.TargetTableName, o); err != nil {
 		return nil, err
 	}
@@ -780,13 +789,17 @@ func (s *Service) RestoreTableToPointInTime(ctx context.Context, in *api.Restore
 		return nil, validation("Invalid Request: Only one of SourceTableName or SourceTableArn can be specified") // not verified
 	case in.SourceTableName != nil:
 		source = *in.SourceTableName
+		var v violations
+		if v.name(source, "sourceTableName"); len(v) > 0 {
+			return nil, v.err()
+		}
 	case in.SourceTableArn != nil:
 		parts := strings.SplitN(*in.SourceTableArn, ":", 6)
 		if len(parts) != 6 || parts[0] != "arn" || parts[2] != "dynamodb" || !strings.HasPrefix(parts[5], "table/") || strings.Contains(parts[5][6:], "/") {
 			return nil, validation("Invalid Request: SourceTableArn is not valid") // not verified
 		}
 		if parts[4] != s.cat.Config().Account {
-			return nil, protocol.NewAccessDeniedException(MsgAccessDenied)
+			return nil, validation("This action is only supported by accounts that match the resource owner’s account.") // measured
 		}
 		source = parts[5][6:]
 	default:
@@ -938,6 +951,7 @@ type overrides struct {
 	onDemand *api.OnDemandThroughput
 	gsi, lsi any
 	sse      *api.SSESpecification
+	vectors  []api.VectorIndex
 }
 
 // checkTarget validates TargetTableName and the index override names
@@ -966,12 +980,29 @@ func checkTarget(name *string, o overrides) error {
 			}
 		}
 	}
-	return v.err()
+	if err := v.err(); err != nil {
+		return err
+	}
+	if err := catalog.CheckSSE(o.sse, "sSESpecificationOverride"); err != nil {
+		return err
+	}
+	if gsi, ok := o.gsi.([]api.GlobalSecondaryIndex); ok {
+		for _, g := range gsi {
+			if g.WarmThroughput != nil {
+				return validation("One or more parameter values were invalid: WarmThroughput is not supported on Global Secondary Indexes via RestoreTableFromBackup") // measured
+			}
+		}
+	}
+	// What a restored table would silently lack.
+	if o.vectors != nil {
+		return validation(catalog.MsgNoVectorIndex)
+	}
+	return catalog.CheckKMSKey(o.sse)
 }
 
 // buildTarget returns the descriptor of a table restored from src under
 // name with the overrides, validated by the CreateTable rules
-// (catalog.ValidateCreate), status CREATING.
+// (Catalog.ValidateCreate), status CREATING.
 func (s *Service) buildTarget(src *catalog.Table, name string, o overrides) (*catalog.Table, error) {
 	td := s.cat.Describe(src, 0, 0)
 	in := &api.CreateTableInput{TableName: api.Ptr(name), KeySchema: td.KeySchema}
@@ -1086,7 +1117,13 @@ func (s *Service) buildTarget(src *catalog.Table, name string, o overrides) (*ca
 	if o.onDemand != nil {
 		in.OnDemandThroughput = o.onDemand
 	}
-	t, err := catalog.ValidateCreate(in)
+	switch {
+	case o.sse != nil:
+		in.SSESpecification = o.sse
+	case td.SSEDescription != nil:
+		in.SSESpecification = &api.SSESpecification{Enabled: api.Ptr(true)}
+	}
+	t, err := s.cat.ValidateCreate(in)
 	if err != nil {
 		return nil, err
 	}
@@ -1097,18 +1134,6 @@ func (s *Service) buildTarget(src *catalog.Table, name string, o overrides) (*ca
 	}
 	for _, ix := range t.Indexes() {
 		ix.CreatedAt = now
-	}
-	if o.sse != nil && o.sse.Enabled != nil && *o.sse.Enabled {
-		sse := SSE{Type: "KMS"}
-		if o.sse.SSEType != nil {
-			sse.Type = string(*o.sse.SSEType)
-		}
-		if o.sse.KMSMasterKeyId != nil {
-			sse.KMSKeyArn = *o.sse.KMSMasterKeyId
-		}
-		if err := t.SetExt(SSEExtName, sse); err != nil {
-			return nil, err
-		}
 	}
 	return t, nil
 }

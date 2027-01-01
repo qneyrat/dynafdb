@@ -17,6 +17,8 @@
 #   FILES        regexp on test file names
 #   RESUME       set: keep earlier results and run only the files without any
 #   CONFORMANCE_OUT  results directory (default tmp/conformance)
+#   CONFORMANCE_ACCESS_KEY, CONFORMANCE_SECRET_KEY  the key the suites sign
+#                with (default x, x; a real one for a server with -auth sigv4)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -78,8 +80,10 @@ run() { # target url
 
 report() {
   "$PY" "$here/conformance.py" report --ref local --target dynafdb \
-    --markdown "$out/report.md" --failures "$out/dynafdb-failures.tsv"
+    --markdown "$out/report.md" --failures "$out/dynafdb-failures.tsv" \
+    --service-markdown "$out/service.md" --service-failures "$out/service-failures.tsv"
   echo "table: $out/report.md; dynafdb failures (reference tests only): $out/dynafdb-failures.tsv"
+  echo "service score: $out/service.md; its failures: $out/service-failures.tsv"
 }
 
 case "${1:-all}" in

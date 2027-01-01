@@ -10,13 +10,12 @@ import (
 // MemberFault holds the attribute value errors of one TransactItems entry:
 // in its ExpressionAttributeValues, and in its Item (Put) or Key.
 //
-// DynamoDB Local validates the values of a transaction entry by entry, in
-// its own phase: an entry's expressions (their ExpressionAttributeValues
+// The values of a transaction are validated entry by entry, in
+// their own phase: an entry's expressions (their ExpressionAttributeValues
 // first, then syntax and placeholders), then the values of its Item or
 // Key, before the next entry; the ExpressionAttributeValues of an entry
-// without any expression are not validated at all (the entry then fails
-// with "ExpressionAttributeValues can only be specified when using
-// expressions"). protocol.Unmarshal reports the first invalid value of the
+// without any expression are not read at all. checkEarlyFaults has what
+// comes before the expressions. protocol.Unmarshal reports the first invalid value of the
 // whole body instead, so the TransactWriteItems handler, on such an error,
 // decodes the entries again with MemberFaults and calls
 // TransactWriteItemsFaults.
@@ -61,10 +60,28 @@ func MemberFaults(body []byte) (faults []MemberFault, ok bool) {
 			if v, has := m[data]; has && f.Data == nil {
 				var item types.Item
 				f.Data = valueErr(protocol.Unmarshal(v, &item))
+				if f.Data != nil && hasLongName(v) {
+					f.Data = validation(types.MsgNameTooLarge)
+				}
 			}
 		}
 	}
 	return faults, true
+}
+
+// hasLongName reports an attribute whose name is too long: it comes before
+// what its Item holds.
+func hasLongName(item []byte) bool {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(item, &m) != nil {
+		return false
+	}
+	for name := range m {
+		if len(name) > types.MaxAttributeName {
+			return true
+		}
+	}
+	return false
 }
 
 // valueErr keeps a ValidationException (an invalid attribute value).

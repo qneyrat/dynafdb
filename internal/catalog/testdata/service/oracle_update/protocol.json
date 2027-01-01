@@ -1,0 +1,3 @@
+[
+  {"case":"pt_huge","type":"LimitExceededException","message":"The requested ReadCapacityUnits, 40001, is above the per table maximum for the account in ddblocal. Per table maximum: 40000. Refer to the Amazon DynamoDB Developer Guide for current limits and how to request higher limits.","why":"the quota of a table is a LimitExceededException (Amazon DynamoDB, ExtendDB suite, tests/test_capacity_figure_bounds.py)"}
+]

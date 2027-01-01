@@ -22,8 +22,10 @@ import (
 type outcome struct {
 	// ID identifies the transaction loop that wrote the record.
 	ID string `json:"id,omitempty"`
-	// Hash identifies the request content (ClientRequestToken).
-	Hash []byte `json:"h,omitempty"`
+	// Hash and Meaning identify the request (ClientRequestToken, identity).
+	// The records of older versions have no Meaning.
+	Hash    []byte `json:"h,omitempty"`
+	Meaning []byte `json:"m,omitempty"`
 	// T is the request time (Unix ms, Executor.Now) for the token expiry.
 	T int64 `json:"t"`
 	// Consumed holds the capacity per table, in first-charged order and
@@ -87,13 +89,11 @@ func (s *storedError) protocolError() *protocol.Error {
 	return pe
 }
 
-// RequestHash identifies the content of a TransactWriteItems request for
-// ClientRequestToken: SHA-256 of its TransactItems member, re-encoded with
-// sorted object keys and numbers kept as written. Observed on DynamoDB
-// Local: the order of members and attributes does not matter, the order of
-// the actions, the expressions' text and the numbers' text do ("1" and
-// "1.0" differ); ClientRequestToken, ReturnConsumedCapacity and
-// ReturnItemCollectionMetrics are not part of it.
+// RequestHash identifies the content of a TransactWriteItems request as
+// written: SHA-256 of its TransactItems member, re-encoded with sorted object
+// keys and numbers kept as written. It is how DynamoDB Local compares the
+// requests of a ClientRequestToken; ours compares it with a record that has
+// no Meaning only (identity).
 func RequestHash(body []byte) ([]byte, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(body, &top); err != nil {

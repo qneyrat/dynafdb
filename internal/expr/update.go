@@ -180,7 +180,7 @@ func (u *Update) ApplyUpdate(old types.Item, ks types.KeySchema) (types.Item, er
 	applyMap(out, root)
 	// 7. and 8. limits of the new item.
 	for _, v := range out {
-		if depth(v) > types.MaxNesting {
+		if types.TooDeep(v) {
 			return nil, errorf("%s", types.MsgNestingShort)
 		}
 	}
@@ -441,43 +441,35 @@ func applyList(l []types.AV, node *editNode) []types.AV {
 	return out
 }
 
-// depth is the number of lists and maps nested around the deepest value in v (a
-// scalar is 0, [1] is 1).
-func depth(v types.AV) int {
-	d := 0
-	switch v.Kind {
-	case types.KindL:
-		for _, x := range v.L {
-			d = max(d, depth(x))
+// OnlyRemoves reports whether u only removes data (REMOVE and DELETE actions, at least
+// one). On a key that holds no item such an update writes nothing: the item is not
+// created and no action runs, not even to refuse a path (the service, measured by the
+// ExtendDB suite, tests/test_update_remove_only_missing_item.py; DynamoDB Local creates
+// the item from its key).
+func (u *Update) OnlyRemoves() bool {
+	for _, a := range u.Actions {
+		if a.Kind != ActionRemove && a.Kind != ActionDelete {
+			return false
 		}
-		return d + 1
-	case types.KindM:
-		for _, x := range v.M {
-			d = max(d, depth(x))
-		}
-		return d + 1
 	}
-	return 0
+	return len(u.Actions) > 0
 }
 
-// ReturnedAttributes returns the attributes DynamoDB Local sends back for
-// ReturnValues UPDATED_OLD (item = old item) or UPDATED_NEW (item = new item): every
-// top-level attribute, whole, of which an action path exists in item ("SET m.a = :v"
-// returns all of m; "SET l[9] = :v" on a short list returns nothing new since l[9]
-// does not exist afterwards). The result is nil when no path exists, and shares no
-// memory with item. For UPDATED_OLD on an item that did not exist, pass nil (not the
-// Key given to ApplyUpdate).
+// ReturnedAttributes returns the attributes of ReturnValues UPDATED_OLD (item = old
+// item) or UPDATED_NEW (item = new item): what the paths of the actions select in item,
+// inside its maps and lists, like a projection ("SET m.a = :v" returns {m: {a: ...}},
+// "SET l[9] = :v" on a short list nothing). The result is nil when no path exists, and
+// shares no memory with item. For UPDATED_OLD on an item that did not exist, pass nil
+// (not the Key given to ApplyUpdate). DynamoDB Local returns the whole top-level
+// attributes (ExtendDB suite, tests/test_update_remove_list_indexes.py).
 func (u *Update) ReturnedAttributes(item types.Item) types.Item {
-	var out types.Item
-	for _, a := range u.Actions {
-		if _, ok := resolve(item, a.Path); !ok {
-			continue
-		}
-		if out == nil {
-			out = types.Item{}
-		}
-		name := a.Path[0].Name
-		out[name] = types.Clone(item[name])
+	paths := make([]Path, len(u.Actions))
+	for i, a := range u.Actions {
+		paths[i] = a.Path
+	}
+	out := Project(item, paths)
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

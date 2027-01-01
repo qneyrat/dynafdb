@@ -48,10 +48,12 @@
 //
 // # Decoding and validation order
 //
-// Handlers use protocol.Typed, or protocol.TypedPrecheck for single-table
-// item operations (TableName, table existence and ReturnValues are checked
-// before attribute values, as DynamoDB does). Validation messages come from
-// the catalog and engine packages and are checked against DynamoDB Local.
+// Handlers use protocol.Typed, or protocol.TypedPrecheck for the single-item
+// operations, Query and Scan: the service checks other members before it
+// reports an attribute value that does not decode, and all of that before it
+// looks the table up (package engine, request.go). Validation messages come
+// from the catalog and engine packages; the measured suite
+// (test/conformance) decides them, DynamoDB Local is the fast check.
 //
 // # Interception (Intercept)
 //
@@ -121,8 +123,8 @@
 // MissingAuthenticationTokenException, any key and signature are accepted;
 // test/conformance needs it for the rows that send unsigned requests.
 //
-// stringbool.go registers the boolean members DynamoDB also reads from a
-// JSON string (protocol.RegisterStringBool: SSESpecification.Enabled).
+// shapes.go registers the structures the service reads in a way of their own
+// (protocol.RegisterShape: the entries of BatchWriteItem).
 // conf_misc_test.go holds the answers found by the external suites outside
 // PartiQL (transactions, expression sizes, table ARNs, stream forms).
 //

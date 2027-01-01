@@ -11,37 +11,10 @@ import (
 
 // Legacy parameters (Expected, ConditionalOperator, AttributeUpdates,
 // AttributesToGet) are translated to expression trees, so that the write
-// path has a single evaluator. Messages from DynamoDB Local
-// (testdata/oracle_items.json).
+// path has a single evaluator. Messages from the service where the ExtendDB
+// suite measured them, else from DynamoDB Local (testdata/oracle_items.json).
 
 const msgInvalidParams = "One or more parameter values were invalid: "
-
-// legacyTypeName is the type name DynamoDB uses in legacy messages.
-func legacyTypeName(k types.Kind) string {
-	switch k {
-	case types.KindS:
-		return "STRING"
-	case types.KindN:
-		return "NUMBER"
-	case types.KindB:
-		return "BINARY"
-	case types.KindBOOL:
-		return "BOOLEAN"
-	case types.KindNULL:
-		return "NULL"
-	case types.KindM:
-		return "MAP"
-	case types.KindL:
-		return "LIST"
-	case types.KindSS:
-		return "STRING_SET"
-	case types.KindNS:
-		return "NUMBER_SET"
-	case types.KindBS:
-		return "BINARY_SET"
-	}
-	return k.String()
-}
 
 func sortedNames[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
@@ -76,13 +49,13 @@ var (
 	containsKinds = []types.Kind{types.KindS, types.KindN, types.KindB, types.KindBOOL, types.KindNULL}
 )
 
-// checkExpectedSize refuses an Expected map larger than an item: the bytes
-// of every attribute name plus the size of every value (Value and
-// AttributeValueList), MsgItemTooLarge for PutItem, UpdateItem and
-// DeleteItem alike, after the key checks (Amazon DynamoDB, measured by the
-// ExtendDB suite, tests/test_legacy_condition_many_entries.py; DynamoDB
-// Local answers the same).
-func checkExpectedSize(expected map[string]api.ExpectedAttributeValue) error {
+// expectedSize is the size of an Expected map: the bytes of every attribute
+// name plus the size of every value (Value and AttributeValueList). Larger
+// than an item, it is MsgItemTooLarge for PutItem, UpdateItem and DeleteItem
+// alike, after the key checks (the service, measured by the ExtendDB suite,
+// tests/test_legacy_condition_many_entries.py; DynamoDB Local answers the
+// same).
+func expectedSize(expected map[string]api.ExpectedAttributeValue) int {
 	n := 0
 	for name, e := range expected {
 		n += len(name)
@@ -93,32 +66,40 @@ func checkExpectedSize(expected map[string]api.ExpectedAttributeValue) error {
 			n += types.ValueSize(v)
 		}
 	}
-	if n > types.MaxItemSize {
-		return validation(types.MsgItemTooLarge)
+	return n
+}
+
+// checkConditionalOperator refuses a ConditionalOperator beside fewer than
+// two conditions (Expected, QueryFilter or ScanFilter), then a value outside
+// its enum.
+func checkConditionalOperator(op *api.ConditionalOperator, conditions int) error {
+	switch {
+	case op == nil:
+		return nil
+	case conditions == 0:
+		return validation(MsgCondOpWithoutExpected)
+	case conditions == 1:
+		return validation(MsgCondOpTwoElements)
+	}
+	return checkEnum("conditionalOperator", op, "AND", "OR")
+}
+
+// checkExpectedFields runs expectedFields on every entry: the service
+// reports them before the values of any entry.
+func checkExpectedFields(expected map[string]api.ExpectedAttributeValue) error {
+	for _, name := range sortedNames(expected) {
+		if err := expectedFields(name, expected[name]); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // legacyCondition translates Expected and ConditionalOperator (nil when
-// there is no condition).
+// there is no condition), once checkConditionalOperator and
+// checkExpectedFields passed.
 func legacyCondition(expected map[string]api.ExpectedAttributeValue, condOp *api.ConditionalOperator) (expr.Condition, error) {
-	if len(expected) == 0 {
-		// An empty Expected is no condition (DynamoDB Local).
-		if condOp != nil {
-			return nil, validation(MsgCondOpWithoutExpected)
-		}
-		return nil, nil
-	}
-	or := false
-	if condOp != nil {
-		switch *condOp {
-		case "AND":
-		case "OR":
-			or = true
-		default:
-			return nil, validation("1 validation error detected: Value '" + string(*condOp) + "' at 'conditionalOperator' failed to satisfy constraint: Member must satisfy enum value set: [AND, OR]")
-		}
-	}
+	or := condOp != nil && *condOp == "OR"
 	var out expr.Condition
 	for _, name := range sortedNames(expected) {
 		c, err := expectedCondition(name, expected[name])
@@ -137,43 +118,76 @@ func legacyCondition(expected map[string]api.ExpectedAttributeValue, condOp *api
 	return out, nil
 }
 
-func expectedCondition(name string, e api.ExpectedAttributeValue) (expr.Condition, error) {
-	p := pathOf(name)
+// expectedFields checks which members an Expected entry gives, not their
+// values.
+func expectedFields(name string, e api.ExpectedAttributeValue) error {
 	if e.ComparisonOperator == nil {
 		exists := e.Exists == nil || *e.Exists
 		switch {
 		case e.Value != nil && e.AttributeValueList != nil:
-			return nil, validation(msgInvalidParams + "Value and AttributeValueList cannot be used together for Attribute: " + name)
+			return validation(msgInvalidParams + "Value and AttributeValueList cannot be used together for Attribute: " + name)
 		case e.AttributeValueList != nil:
-			return nil, validation(msgInvalidParams + "AttributeValueList can only be used with a ComparisonOperator for Attribute: " + name)
+			return validation(msgInvalidParams + "AttributeValueList can only be used with a ComparisonOperator for Attribute: " + name)
 		case e.Exists == nil && e.Value == nil:
-			return nil, validation(msgInvalidParams + "Value must be provided when Exists is null for Attribute: " + name)
+			return validation(msgInvalidParams + "Value must be provided when Exists is null for Attribute: " + name)
 		case exists && e.Value == nil:
-			return nil, validation(msgInvalidParams + "Value must be provided when Exists is true for Attribute: " + name)
+			return validation(msgInvalidParams + "Value must be provided when Exists is true for Attribute: " + name)
 		case !exists && e.Value != nil:
-			return nil, validation(msgInvalidParams + "Value cannot be used when Exists is false for Attribute: " + name)
-		case !exists:
+			return validation(msgInvalidParams + "Value cannot be used when Exists is false for Attribute: " + name)
+		}
+		return nil
+	}
+	op := string(*e.ComparisonOperator)
+	if e.Exists != nil {
+		return validation(msgInvalidParams + "Exists and ComparisonOperator cannot be used together for Attribute: " + name)
+	}
+	spec := legacyArgs[op] // none for an unknown one: checkExpectedOperators
+	if e.Value != nil && e.AttributeValueList != nil {
+		return validation(msgInvalidParams + "Value and AttributeValueList cannot be used together for Attribute: " + name)
+	}
+	if spec.min > 0 && e.Value == nil && e.AttributeValueList == nil {
+		return validation(msgInvalidParams + "Value or AttributeValueList must be used with ComparisonOperator: " + op + " for Attribute: " + name)
+	}
+	return nil
+}
+
+// comparisonOperators in the order the service lists them.
+var comparisonOperators = []string{"IN", "NULL", "BETWEEN", "LT", "NOT_CONTAINS", "EQ", "GT", "NOT_NULL", "NE", "LE", "BEGINS_WITH", "GE", "CONTAINS"}
+
+// checkExpectedOperators refuses an unknown ComparisonOperator of Expected,
+// after the values of every entry are read (ExtendDB suite,
+// tests/test_item_operations.py, test_expected_value_nesting).
+func checkExpectedOperators(expected map[string]api.ExpectedAttributeValue) error {
+	for _, name := range sortedNames(expected) {
+		if err := checkEnum("expected."+name+".member.comparisonOperator", expected[name].ComparisonOperator, comparisonOperators...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// msgBadOperator is an unknown ComparisonOperator of QueryFilter or
+// ScanFilter (legacyKeyConditions quotes that of KeyConditions).
+const msgBadOperator = msgInvalidParams + "Invalid comparison operator"
+
+// expectedCondition checks the values of an Expected entry (expectedFields
+// passed) and translates it.
+func expectedCondition(name string, e api.ExpectedAttributeValue) (expr.Condition, error) {
+	p := pathOf(name)
+	if e.ComparisonOperator == nil {
+		if e.Exists != nil && !*e.Exists {
 			return &expr.FuncCondition{Func: expr.FuncAttributeNotExists, Args: []expr.Operand{p}}, nil
 		}
 		return &expr.CompareCondition{Op: expr.CmpEQ, Left: p, Right: valueOf(*e.Value)}, nil
 	}
 	op := string(*e.ComparisonOperator)
-	if e.Exists != nil {
-		return nil, validation(msgInvalidParams + "Exists and ComparisonOperator cannot be used together for Attribute: " + name)
-	}
 	spec, ok := legacyArgs[op]
 	if !ok {
-		return nil, validation("Comparison type does not exist in DynamoDB")
-	}
-	if e.Value != nil && e.AttributeValueList != nil {
-		return nil, validation(msgInvalidParams + "Value and AttributeValueList cannot be used together for Attribute: " + name)
+		return nil, validation(msgBadOperator)
 	}
 	args := e.AttributeValueList
 	if e.Value != nil {
 		args = []types.AV{*e.Value}
-	}
-	if spec.min > 0 && args == nil {
-		return nil, validation(msgInvalidParams + "Value or AttributeValueList must be used with ComparisonOperator: " + op + " for Attribute: " + name)
 	}
 	if len(args) < spec.min || len(args) > spec.max {
 		return nil, validation(msgInvalidParams + "Invalid number of argument(s) for the " + op + " ComparisonOperator")
@@ -227,11 +241,11 @@ func expectedCondition(name string, e api.ExpectedAttributeValue) (expr.Conditio
 		return in, nil
 	case "BETWEEN":
 		if args[0].Kind == args[1].Kind && compareScalar(args[0], args[1]) > 0 {
-			return nil, validation("The BETWEEN condition was provided a range where the lower bound is greater than the upper bound")
+			return nil, validation(msgInvalidParams + "The BETWEEN condition was provided a range where the lower bound is greater than the upper bound")
 		}
 		return &expr.BetweenCondition{Value: p, Low: valueOf(args[0]), High: valueOf(args[1])}, nil
 	}
-	return nil, validation("Comparison type does not exist in DynamoDB")
+	return nil, validation(msgBadOperator)
 }
 
 // compareScalar orders two S, N or B values of the same kind.
@@ -243,7 +257,6 @@ func compareScalar(a, b types.AV) int {
 	return 0
 }
 
-// legacyUpdate translates AttributeUpdates (nil when absent).
 // legacyStatementSize is expr.Update.StatementSize for AttributeUpdates: each PUT
 // or ADD counts its attribute name and the value given; a DELETE counts nothing.
 func legacyStatementSize(updates map[string]api.AttributeValueUpdate) int {
@@ -257,41 +270,28 @@ func legacyStatementSize(updates map[string]api.AttributeValueUpdate) int {
 	return n
 }
 
-// legacyUpdate translates AttributeUpdates. An update of a key attribute
-// is an error, or with deferKey the returned keyErr (the first such
-// attribute, the others go on being translated without it).
-func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchema, deferKey bool) (_ *expr.Update, keyErr, _ error) {
+// legacyUpdate translates AttributeUpdates (nil when absent), the updates of
+// key attributes included (legacyKeyUpdate).
+func legacyUpdate(updates map[string]api.AttributeValueUpdate) (*expr.Update, error) {
 	if updates == nil {
-		return nil, nil, nil
+		return nil, nil
 	}
 	u := &expr.Update{}
 	for _, name := range sortedNames(updates) {
 		a := updates[name]
 		if name == "" {
-			return nil, nil, validation(types.MsgEmptyName)
+			return nil, validation(types.MsgEmptyName)
 		}
-		if name == ks.PartitionKey || name == ks.SortKey {
-			err := validation(msgInvalidParams + "Cannot update attribute " + name + ". This attribute is part of the key")
-			if !deferKey {
-				return nil, nil, err
-			}
-			if keyErr == nil {
-				keyErr = err
-			}
-			continue
+		if len(name) > types.MaxAttributeName {
+			return nil, validation(types.MsgNameTooLarge)
 		}
 		action := "PUT"
 		if a.Action != nil {
-			action = string(*a.Action)
-		}
-		switch action {
-		case "PUT", "ADD", "DELETE":
-		default:
-			return nil, nil, validation("Member must satisfy enum value set: [ADD, DELETE, PUT]")
+			action = string(*a.Action) // valid: checkMembers
 		}
 		if a.Value == nil {
 			if action != "DELETE" {
-				return nil, nil, validation(msgInvalidParams + "Only DELETE action is allowed when no attribute value is specified")
+				return nil, validation(msgInvalidParams + "Only DELETE action is allowed when no attribute value is specified")
 			}
 			u.Actions = append(u.Actions, expr.UpdateAction{Kind: expr.ActionRemove, Path: expr.Path{{Name: name}}})
 			continue
@@ -306,7 +306,7 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchem
 			case types.KindSS, types.KindNS, types.KindBS:
 				u.Actions = append(u.Actions, expr.UpdateAction{Kind: expr.ActionDelete, Path: path, Value: valueOf(v)})
 			default:
-				return nil, nil, validation(msgInvalidParams + "DELETE action with value is not supported for the type " + legacyTypeName(v.Kind))
+				return nil, validation(msgInvalidParams + "DELETE action with value is not supported for the type " + v.Kind.String())
 			}
 		case "ADD":
 			switch v.Kind {
@@ -322,9 +322,19 @@ func legacyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchem
 					},
 				}})
 			default:
-				return nil, nil, validation(msgInvalidParams + "ADD action is not supported for the type " + legacyTypeName(v.Kind))
+				return nil, validation(msgInvalidParams + "ADD action is not supported for the type " + v.Kind.String())
 			}
 		}
 	}
-	return u, keyErr, nil
+	return u, nil
+}
+
+// legacyKeyUpdate returns the error of the first update of a key attribute.
+func legacyKeyUpdate(updates map[string]api.AttributeValueUpdate, ks types.KeySchema) error {
+	for _, name := range sortedNames(updates) {
+		if name == ks.PartitionKey || name == ks.SortKey {
+			return validation(msgInvalidParams + "Cannot update attribute " + name + ". This attribute is part of the key")
+		}
+	}
+	return nil
 }
