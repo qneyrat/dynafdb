@@ -81,7 +81,7 @@ func newEnv(t *testing.T, cfg backup.Config) *env {
 	if cfg.Now == nil {
 		cfg.Now = clk.Now
 	}
-	srv, err := server.New(server.Config{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: reg, Backup: cfg}, cat, eng)
+	srv, err := server.New(server.Config{Logger: slog.New(slog.NewTextHandler(stressLog, &slog.HandlerOptions{Level: slog.LevelWarn})), Jobs: reg, Backup: cfg}, cat, eng)
 	if err != nil {
 		t.Fatal(err)
 	}

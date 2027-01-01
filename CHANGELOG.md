@@ -23,4 +23,5 @@ Limites connues :
 
 - Après un 503, l'écriture a pu passer. Le SDK la renvoie, et une mise à jour comme `ADD` peut s'appliquer deux fois : utiliser une condition, ou `TransactWriteItems` avec `ClientRequestToken`.
 - Pas d'IAM ni de STS. Les droits se règlent par clé, action et table.
+- Un item dont les clés (table et GSI) contiennent des milliers d'octets nuls est refusé s'il dépasse la taille de clé de FoundationDB (10 000 octets) : DynamoDB l'accepte.
 - Expérimental : `-cells`, `-peer-regions`, `-mrsc-cell`.

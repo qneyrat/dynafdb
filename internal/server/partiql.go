@@ -56,6 +56,9 @@ func textOrder(h protocol.Handler) protocol.Handler {
 			}
 			return out, err
 		}
+		if err != nil { // out is a nil pointer of the output's type
+			return nil, err
+		}
 		switch out := out.(type) {
 		case *api.ExecuteStatementOutput:
 			for i, it := range out.Items {
@@ -74,6 +77,6 @@ func textOrder(h protocol.Handler) protocol.Handler {
 				out.Responses[i].Item = types.TextOrder(out.Responses[i].Item)
 			}
 		}
-		return out, err
+		return out, nil
 	}
 }

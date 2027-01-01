@@ -11,6 +11,11 @@
 // the declared type, not empty, within 2048 bytes (partition key) or
 // 1024 bytes (sort key). Otherwise the index is sparse for it.
 //
+// A GSI entry holds four key values, and a 0x00 byte takes two in a key:
+// keys of thousands of 0x00 bytes, valid on DynamoDB, go over
+// FoundationDB's 10,000 bytes. ValidateItem refuses such an item
+// (MsgEntryTooLarge), and the backfill skips one written before the index.
+//
 // A GSI with a multi-attribute key (catalog.Index.Multi) has
 // keys.GSIMultiKey entries. An item conforms when every HASH and RANGE
 // attribute does and the HASH values add up to at most 2048 bytes, the
